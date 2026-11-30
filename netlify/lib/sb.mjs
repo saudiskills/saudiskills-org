@@ -18,7 +18,7 @@ export const admin = {
   createUser: (email, password) => call('/auth/v1/admin/users', { method: 'POST', body: JSON.stringify({ email, password, email_confirm: true }) }),
   setPassword: (id, password) => call('/auth/v1/admin/users/' + id, { method: 'PUT', body: JSON.stringify({ password }) }),
   findByEmail: async (email) => { const r = await call('/rest/v1/profiles?select=*&email=eq.' + encodeURIComponent(email.toLowerCase())); return r.ok && r.body && r.body[0] || null; },
-  profile: async (id) => { const r = await call('/rest/v1/profiles?select=*&id=eq.' + id); return r.ok && r.body && r.body[0] || null; },
+  profile: async (id) => { const r = await call('/rest/v1/profiles?select=*&id=eq.' + id); if (!r.ok || !r.body || !r.body[0]) console.log('profile read', r.status, JSON.stringify(r.body).slice(0, 300), 'urlset', !!URL_, 'keylen', SRV ? SRV.length : 0); return r.ok && r.body && r.body[0] || null; },
   upsertProfile: (p) => call('/rest/v1/profiles?on_conflict=id', { method: 'POST', headers: { prefer: 'resolution=merge-duplicates,return=representation' }, body: JSON.stringify(p) }),
   patchProfile: (id, p) => call('/rest/v1/profiles?id=eq.' + id, { method: 'PATCH', headers: { prefer: 'return=representation' }, body: JSON.stringify({ ...p, updated_at: new Date().toISOString() }) }),
   log: (by, target, action, detail) => call('/rest/v1/role_log', { method: 'POST', body: JSON.stringify({ by_email: by, target_email: target, action, detail }) })
