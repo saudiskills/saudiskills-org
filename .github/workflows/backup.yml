@@ -1,6 +1,7 @@
-# Weekly backup of the database (documents, accounts' roles, access log) as a private
-# GitHub Actions artifact kept for 90 days. Runs every Friday 01:00 UTC and on demand.
-# Needs repository secrets: SUPABASE_URL, SUPABASE_SECRET_KEY (service role / secret key).
+# Weekly backup of the database (documents, accounts' roles, access log), ENCRYPTED with a
+# passphrase (AES-256) before it is stored as a GitHub Actions artifact for 90 days.
+# The repository is public, so the artifact is useless without the passphrase.
+# Needs repository secrets: SUPABASE_URL, SUPABASE_SECRET_KEY, BACKUP_PASSPHRASE.
 name: backup
 on:
   schedule: [{ cron: '0 1 * * 5' }]
@@ -28,11 +29,20 @@ jobs:
               [ "$n" -lt 1000 ] && break; from=$((from+1000))
             done
             echo ']' >> out/$t.json
-            jq 'length' out/$t.json
+            echo "$t exported"
           done
           date -u +%FT%TZ > out/exported_at.txt
+      - name: Encrypt
+        env:
+          PASS: ${{ secrets.BACKUP_PASSPHRASE }}
+        run: |
+          set -euo pipefail
+          [ -n "$PASS" ] || { echo "BACKUP_PASSPHRASE is not set"; exit 1; }
+          tar czf backup.tgz out
+          gpg --batch --yes --pinentry-mode loopback --passphrase "$PASS" --symmetric --cipher-algo AES256 -o backup.tgz.gpg backup.tgz
+          rm -rf out backup.tgz
       - uses: actions/upload-artifact@v4
         with:
           name: saudiskills-backup-${{ github.run_number }}
-          path: out/
+          path: backup.tgz.gpg
           retention-days: 90

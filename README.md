@@ -41,8 +41,10 @@ Netlify → Deploys → اختيار نشر سابق ناجح → **Publish depl
 
 ## النسخ الاحتياطي والاستعادة
 
-- أسبوعياً (الجمعة) تُصدَّر الجداول إلى GitHub Actions → backup → Artifacts، وتُحفظ 90 يوماً. يمكن تشغيله يدوياً من Run workflow.
-- الاستعادة: `SUPABASE_URL=... SUPABASE_SECRET_KEY=... python3 tools/restore.py docs.json`
+- أسبوعياً (الجمعة) تُصدَّر الجداول **مشفّرة** إلى GitHub Actions → backup → Artifacts، وتُحفظ 90 يوماً. يمكن تشغيله يدوياً من Run workflow.
+- أسرار المستودع المطلوبة: `SUPABASE_URL` و`SUPABASE_SECRET_KEY` و`BACKUP_PASSPHRASE` (عبارة التشفير، تُحفظ عند مدير النظام).
+- فك التشفير: `gpg -d backup.tgz.gpg > backup.tgz && tar xzf backup.tgz`
+- الاستعادة: `SUPABASE_URL=... SUPABASE_SECRET_KEY=... python3 tools/restore.py out/docs.json`
 
 ## أمان
 
