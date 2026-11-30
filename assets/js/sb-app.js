@@ -334,6 +334,138 @@
     reloadUsers(); if (made.length) showPw(made, tx(`أُنشئ ${made.length} حساباً`, `${made.length} accounts created`)); else toast(tx('لم يُنشأ أي حساب', 'No accounts created'));
   };
 
+  /* ---------- Management tasks & correspondence (administrator + official delegate only) ----------
+     Stored in docs(col='mtasks'); experts and competitors cannot read this collection. */
+  const MT = { list: null, loading: false, at: 0, arch: false };
+  const mtStaff = () => ['admin', 'od'].includes(role());
+  const mtMe = () => role();
+  const mtName = () => (P() && (P().name || P().email)) || '';
+  const RL2 = { admin: ['المندوب الفني', 'Technical Delegate'], od: ['المندوب الرسمي', 'Official Delegate'], agent: ['وكيل المراسلات', 'Correspondence agent'] };
+  const rl2 = r => tx((RL2[r] || [r, r])[0], (RL2[r] || [r, r])[1]);
+  const PR = { urgent: ['عاجل', 'Urgent', 0], important: ['مهم', 'Important', 1], info: ['للعلم', 'For information', 2] };
+  const DEC = { approve: ['موافقة', 'Approve'], reject: ['رفض', 'Reject'], defer: ['تأجيل', 'Defer'], assign: ['تكليف', 'Assign'] };
+  async function mtLoad(force) {
+    if (!mtStaff() || MT.loading) return; if (!force && MT.list && Date.now() - MT.at < 30000) return;
+    MT.loading = true; const r = await sb.from('docs').select('id,data,updated_at').eq('col', 'mtasks');
+    MT.loading = false; MT.at = Date.now(); if (r.error) { if (!MT.list) MT.list = []; return; }
+    MT.list = (r.data || []).map(x => Object.assign({ id: x.id }, x.data)); scheduleRender();
+  }
+  let mtChan = null;
+  function mtWatch() { if (mtChan || !mtStaff()) return; mtChan = sb.channel('mtasks-' + Math.random().toString(36).slice(2)).on('postgres_changes', { event: '*', schema: 'public', table: 'docs', filter: 'col=eq.mtasks' }, () => mtLoad(true)).subscribe(); }
+  async function mtPut(id, data) {
+    const d = Object.assign({}, data); delete d.id;
+    const r = await sb.from('docs').upsert({ col: 'mtasks', id, data: d }, { onConflict: 'col,id' });
+    if (r.error) { toast(tx('تعذّر الحفظ', 'Could not save') + ' (' + r.error.message + ')'); return false; }
+    const i = (MT.list || []).findIndex(x => x.id === id); const row = Object.assign({ id }, d);
+    if (i >= 0) MT.list[i] = row; else (MT.list = MT.list || []).push(row); return true;
+  }
+  const mtGet = id => (MT.list || []).find(x => x.id === id);
+  const mtDays = t => t.due ? Math.round((new Date(t.due) - new Date(todayISO())) / 864e5) : null;
+  const mtColor = t => { if (t.status === 'done') return '#1f8a4c'; const d = mtDays(t); return (t.prio === 'urgent' || (d != null && d <= 3)) ? 'var(--red)' : '#c77700'; };
+  const mtNew = t => (t.notes || []).some(n => n.role !== mtMe() && String(n.at) > String((t.seen || {})[mtMe()] || ''));
+  const mtDue = t => { const d = mtDays(t); if (d == null) return ''; return fmtDate(t.due) + ' — ' + (d < 0 ? tx(`متأخرة ${-d} يوماً`, `${-d}d overdue`) : d === 0 ? tx('اليوم', 'today') : tx(`بعد ${d} ${d === 1 ? 'يوم' : d === 2 ? 'يومين' : d <= 10 ? 'أيام' : 'يوماً'}`, `in ${d}d`)); };
+  const mtSort = (a, b) => ((a.status === 'done') - (b.status === 'done')) || ((PR[a.prio] || PR.info)[2] - (PR[b.prio] || PR.info)[2]) || String(a.due || '9999').localeCompare(String(b.due || '9999')) || String(a.createdAt || '').localeCompare(String(b.createdAt || ''));
+  const mtOld = t => t.status === 'done' && t.doneAt && (Date.now() - new Date(t.doneAt).getTime()) > 7 * 864e5;
+
+  function mtCard(sysAlerts) {
+    if (!MT.list) { mtLoad(); return `<div class="card"><h3>${tx('المهام والتنبيهات', 'Tasks and alerts')}</h3><p class="stat-l">${tx('جارٍ التحميل…', 'Loading…')}</p></div>`; }
+    mtLoad(); mtWatch();
+    const all = MT.list, prop = all.filter(t => t.proposed && !t.deleted);
+    const act = all.filter(t => !t.proposed && !t.deleted && !mtOld(t)).sort(mtSort);
+    const arch = all.filter(t => !t.proposed && (t.deleted || mtOld(t)));
+    const open = act.filter(t => t.status !== 'done').length, fresh = act.filter(mtNew).length;
+    const row = t => `<div class="task" style="cursor:pointer;gap:10px" onclick="mtOpen('${t.id}')"><span style="display:flex;align-items:flex-start;gap:8px;color:${mtColor(t)};min-width:0"><span class="dot" style="background:${mtColor(t)};margin-top:8px;flex:none"></span><span style="min-width:0"><b style="${t.status === 'done' ? 'text-decoration:line-through;font-weight:500' : ''}">${esc(t.title || '')}</b>${mtNew(t) ? ` <span class="badge b-amber">${tx('ملاحظة جديدة', 'New note')}</span>` : ''}${t.decision && t.decision.type ? ` <span class="badge">${tx(DEC[t.decision.type][0], DEC[t.decision.type][1])}</span>` : ''}<span class="stat-l" style="display:block;color:var(--muted)">${[tx((PR[t.prio] || PR.info)[0], (PR[t.prio] || PR.info)[1]), esc(t.src || ''), t.status === 'done' ? tx('مكتملة', 'Done') : mtDue(t), (t.notes || []).length ? tx(`${t.notes.length} ملاحظة`, `${t.notes.length} notes`) : ''].filter(Boolean).join(' · ')}</span></span></span></div>`;
+    return `<div class="card"><div class="wk-h" style="gap:8px;flex-wrap:wrap"><h3 style="margin:0">${tx('المهام والتنبيهات', 'Tasks and alerts')} ${open ? `<span class="badge b-amber">${open}</span>` : ''}${fresh ? ` <span class="badge b-red">${tx(`${fresh} ملاحظة جديدة`, `${fresh} new`)}</span>` : ''}</h3><div style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn sm" onclick="mtEdit()">${tx('مهمة جديدة', 'New task')}</button><button class="btn sec sm" onclick="mtImport()">${tx('استيراد مقترحات', 'Import proposals')}</button></div></div>
+      ${prop.length ? `<div style="background:#f4f1fb;border:1px solid #ddd5f3;border-radius:12px;padding:10px 12px;margin:10px 0"><div class="wk-h" style="gap:8px"><b>${tx('مقترحات وكيل المراسلات', 'Proposed by the correspondence agent')} (${prop.length})</b><button class="btn sec sm" onclick="mtAcceptAll()">${tx('قبول الكل', 'Accept all')}</button></div>${prop.sort(mtSort).map(t => `<div class="task" style="gap:8px"><span style="min-width:0"><b>${esc(t.title || '')}</b><span class="stat-l" style="display:block">${[tx((PR[t.prio] || PR.info)[0], (PR[t.prio] || PR.info)[1]), esc(t.src || ''), mtDue(t)].filter(Boolean).join(' · ')}${t.need ? ' — ' + esc(t.need) : ''}</span></span><span style="white-space:nowrap"><button class="btn sm" onclick="mtAccept('${t.id}')">${tx('قبول', 'Accept')}</button> <button class="btn sec sm" onclick="mtReject('${t.id}')">${tx('رفض', 'Reject')}</button></span></div>`).join('')}</div>` : ''}
+      ${act.length ? act.map(row).join('') : `<p class="stat-l">${tx('لا توجد مهام.', 'No tasks.')}</p>`}
+      ${sysAlerts.length ? `<div style="margin-top:12px;border-top:1px solid var(--line);padding-top:8px"><div class="stat-l" style="margin-bottom:4px">${tx('تنبيهات النظام', 'System alerts')}</div>${sysAlerts.map(a => `<div class="task"><span style="display:flex;align-items:center;color:var(--red)"><span class="dot" style="background:var(--red)"></span>${esc(a)}</span></div>`).join('')}</div>` : ''}
+      ${arch.length ? `<p style="margin:10px 0 0"><a href="javascript:void 0" onclick="mtArch()">${tx('الأرشيف', 'Archive')} (${arch.length})</a></p>` : ''}</div>`;
+  }
+  window.mtArch = function () {
+    const arch = (MT.list || []).filter(t => !t.proposed && (t.deleted || mtOld(t)));
+    modal(tx('أرشيف المهام', 'Task archive'), arch.map(t => `<div class="task" style="gap:8px"><span><b>${esc(t.title || '')}</b><span class="stat-l" style="display:block">${t.deleted ? tx('محذوفة', 'Deleted') + ' · ' + esc(t.deletedBy || '') + ' · ' + fmtDate(t.deletedAt) : tx('مكتملة', 'Done') + ' · ' + fmtDate(t.doneAt)}</span></span><button class="btn sec sm" onclick="mtRestore('${t.id}')">${tx('استرجاع', 'Restore')}</button></div>`).join('') || `<p class="stat-l">—</p>`, `<button class="btn" onclick="closeModal()">${tx('إغلاق', 'Close')}</button>`);
+  };
+  window.mtRestore = async function (id) { const t = mtGet(id); if (!t) return; const n = Object.assign({}, t, { deleted: false, status: t.deleted ? t.status : 'progress', doneAt: t.deleted ? t.doneAt : null }); if (await mtPut(id, n)) { closeModal(); render(); } };
+  window.mtEdit = function (id) {
+    const t = id ? mtGet(id) : { prio: 'important' };
+    modal(id ? tx('تعديل المهمة', 'Edit task') : tx('مهمة جديدة', 'New task'), `<div class="form">
+      ${fld(tx('العنوان', 'Title'), `<input id="mt-t" value="${esc(t.title || '')}">`, { req: 1, full: 1 })}
+      ${fld(tx('المطلوب', 'What is needed'), `<textarea id="mt-n" rows="3">${esc(t.need || '')}</textarea>`, { full: 1 })}
+      ${fld(tx('المصدر (الجهة / المرسل)', 'Source'), `<input id="mt-s" value="${esc(t.src || '')}">`)}
+      ${fld(tx('الموعد النهائي', 'Deadline'), `<input id="mt-d" type="date" value="${esc(t.due || '')}">`)}
+      ${fld(tx('الأولوية', 'Priority'), `<select id="mt-p">${Object.keys(PR).map(k => `<option value="${k}" ${t.prio === k ? 'selected' : ''}>${tx(PR[k][0], PR[k][1])}</option>`).join('')}</select>`)}</div>`,
+      `<button class="btn sec" onclick="${id ? `mtOpen('${id}')` : 'closeModal()'}">${tx('إلغاء', 'Cancel')}</button><button class="btn" onclick="mtSave('${id || ''}')">${tx('حفظ', 'Save')}</button>`);
+  };
+  window.mtSave = async function (id) {
+    const title = document.getElementById('mt-t').value.trim(); if (!title) { toast(tx('العنوان مطلوب', 'Title is required')); return; }
+    const base = id ? mtGet(id) : { status: 'new', notes: [], createdAt: new Date().toISOString(), createdBy: mtName(), createdRole: mtMe(), seen: {} };
+    const t = Object.assign({}, base, { title, need: document.getElementById('mt-n').value.trim(), src: document.getElementById('mt-s').value.trim(), due: document.getElementById('mt-d').value, prio: document.getElementById('mt-p').value });
+    const nid = id || ('mt' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6));
+    if (await mtPut(nid, t)) { if (id) mtOpen(id); else { closeModal(); render(); } }
+  };
+  window.mtOpen = async function (id) {
+    const t = mtGet(id); if (!t) return;
+    if (mtNew(t) || !(t.seen || {})[mtMe()]) { const s = Object.assign({}, t.seen || {}); s[mtMe()] = new Date().toISOString(); mtPut(id, Object.assign({}, t, { seen: s })).then(() => scheduleRender()); }
+    const d = t.decision || {}; const done = t.status === 'done';
+    modal(esc(t.title || ''), `<p class="stat-l">${[tx((PR[t.prio] || PR.info)[0], (PR[t.prio] || PR.info)[1]), esc(t.src || ''), mtDue(t), done ? tx('مكتملة', 'Done') + ' ' + fmtDate(t.doneAt) : ''].filter(Boolean).join(' · ')}</p>
+      ${t.need ? `<p style="white-space:pre-wrap">${esc(t.need)}</p>` : ''}
+      <div class="form" style="margin-top:8px">${fld(tx('القرار', 'Decision'), `<select id="mt-dt"><option value="">—</option>${Object.keys(DEC).map(k => `<option value="${k}" ${d.type === k ? 'selected' : ''}>${tx(DEC[k][0], DEC[k][1])}</option>`).join('')}</select>`)}${fld(tx('المكلّف', 'Assignee'), `<input id="mt-da" value="${esc(d.assignee || '')}">`)}${fld(tx('موعد التنفيذ', 'Due'), `<input id="mt-dd" type="date" value="${esc(d.due || '')}">`)}</div>
+      <div style="display:flex;justify-content:flex-end;margin-top:6px"><button class="btn sec sm" onclick="mtDecide('${id}')">${tx('حفظ القرار', 'Save decision')}</button></div>${d.by ? `<p class="stat-l">${tx('آخر قرار:', 'Last decision:')} ${esc(d.by)} · ${fmtDate(d.at)}</p>` : ''}
+      <h4 style="margin:14px 0 6px">${tx('الملاحظات والتوصيات', 'Notes and recommendations')}</h4>
+      <div style="max-height:240px;overflow:auto">${(t.notes || []).map(n => `<div style="border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin-bottom:6px;background:${n.role === mtMe() ? '#f7f5fd' : '#fff'}"><div class="stat-l">${esc(n.by || '')} — ${rl2(n.role)} · ${esc(String(n.at || '').slice(0, 16).replace('T', ' '))}</div><div style="white-space:pre-wrap">${esc(n.text || '')}</div></div>`).join('') || `<p class="stat-l">${tx('لا توجد ملاحظات بعد.', 'No notes yet.')}</p>`}</div>
+      <textarea id="mt-x" rows="3" style="width:100%;margin-top:6px" placeholder="${tx('اكتب ملاحظتك أو توصيتك…', 'Write your note or recommendation…')}"></textarea>`,
+      `<button class="btn sec" onclick="mtDel('${id}')" style="color:var(--red)">${tx('حذف', 'Delete')}</button><button class="btn sec" onclick="mtEdit('${id}')">${tx('تعديل', 'Edit')}</button><button class="btn sec" onclick="mtDone('${id}')">${done ? tx('إعادة فتح', 'Reopen') : tx('مكتملة', 'Mark done')}</button><button class="btn" onclick="mtSend('${id}')">${tx('إرسال', 'Send')}</button>`);
+  };
+  window.mtSend = async function (id) {
+    const t = mtGet(id), v = document.getElementById('mt-x').value.trim(); if (!t) return; if (!v) { toast(tx('اكتب الملاحظة أولاً', 'Write a note first')); return; }
+    const now = new Date().toISOString(); const s = Object.assign({}, t.seen || {}); s[mtMe()] = now;
+    const n = Object.assign({}, t, { notes: (t.notes || []).concat([{ by: mtName(), role: mtMe(), at: now, text: v }]), seen: s, status: t.status === 'new' ? 'progress' : t.status });
+    if (await mtPut(id, n)) { toast(tx('أُرسلت الملاحظة', 'Note sent')); mtOpen(id); scheduleRender(); }
+  };
+  window.mtDecide = async function (id) {
+    const t = mtGet(id); if (!t) return; const type = document.getElementById('mt-dt').value;
+    const n = Object.assign({}, t, { decision: type ? { type, assignee: document.getElementById('mt-da').value.trim(), due: document.getElementById('mt-dd').value, by: mtName() + ' — ' + rl2(mtMe()), at: new Date().toISOString() } : null, status: t.status === 'new' ? 'progress' : t.status });
+    if (await mtPut(id, n)) { toast(tx('حُفظ القرار', 'Decision saved')); mtOpen(id); scheduleRender(); }
+  };
+  window.mtDone = async function (id) {
+    const t = mtGet(id); if (!t) return; const done = t.status === 'done';
+    if (await mtPut(id, Object.assign({}, t, { status: done ? 'progress' : 'done', doneAt: done ? null : new Date().toISOString(), doneBy: done ? null : mtName() }))) { closeModal(); render(); }
+  };
+  window.mtDel = async function (id) {
+    const t = mtGet(id); if (!t) return; if (!(await confirmBox(tx('حذف المهمة؟ تنتقل إلى الأرشيف ويمكن استرجاعها.', 'Delete the task? It moves to the archive.')))) { mtOpen(id); return; }
+    if (await mtPut(id, Object.assign({}, t, { deleted: true, deletedBy: mtName(), deletedAt: new Date().toISOString() }))) { closeModal(); render(); }
+  };
+  window.mtAccept = async function (id, quiet) { const t = mtGet(id); if (!t) return; const n = Object.assign({}, t, { proposed: false, acceptedBy: mtName(), acceptedAt: new Date().toISOString() }); if (await mtPut(id, n) && !quiet) render(); };
+  window.mtAcceptAll = async function () { for (const t of (MT.list || []).filter(x => x.proposed && !x.deleted)) await mtAccept(t.id, true); render(); };
+  window.mtReject = async function (id) { const t = mtGet(id); if (!t) return; if (await mtPut(id, Object.assign({}, t, { deleted: true, deletedBy: mtName(), deletedAt: new Date().toISOString() }))) render(); };
+  /* proposals prepared by the daily correspondence review: one task per line, fields separated by TAB or "|":
+     title | what is needed | source | deadline YYYY-MM-DD | priority (عاجل/مهم/للعلم) */
+  window.mtImport = function () {
+    modal(tx('استيراد مقترحات وكيل المراسلات', 'Import agent proposals'), `<p class="stat-l">${tx('الصق الصفوف من تبويب «مهام الموقع» في سجل الاجتماعات والمراسلات. كل سطر مهمة، والحقول: العنوان | المطلوب | المصدر | الموعد | الأولوية. تدخل كمقترحات تقبلها أو ترفضها.', 'Paste rows from the “site tasks” tab. One task per line: title | needed | source | deadline | priority.')}</p><textarea id="mt-imp" rows="9" style="width:100%" dir="auto"></textarea>`,
+      `<button class="btn sec" onclick="closeModal()">${tx('إلغاء', 'Cancel')}</button><button class="btn" onclick="mtImportGo()">${tx('استيراد', 'Import')}</button>`);
+  };
+  window.mtImportGo = async function () {
+    const lines = document.getElementById('mt-imp').value.split(/\r?\n/).map(l => l.trim()).filter(Boolean); let n = 0, dup = 0;
+    const have = new Set((MT.list || []).map(t => (t.title || '').trim()));
+    for (const l of lines) {
+      const f = l.split(/\t|\s*\|\s*/).map(x => x.trim()); const title = f[0]; if (!title || /^(العنوان|title)$/i.test(title)) continue;
+      if (have.has(title)) { dup++; continue; }
+      const pr = /عاجل|urgent/i.test(f[4] || '') ? 'urgent' : /علم|info/i.test(f[4] || '') ? 'info' : 'important';
+      const due = /^\d{4}-\d{2}-\d{2}/.test(f[3] || '') ? f[3].slice(0, 10) : '';
+      const ok = await mtPut('mt' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), { title, need: f[1] || '', src: f[2] || '', due, prio: pr, status: 'new', proposed: true, notes: [], seen: {}, createdAt: new Date().toISOString(), createdBy: tx('وكيل المراسلات', 'Correspondence agent'), createdRole: 'agent' });
+      if (ok) { n++; have.add(title); }
+    }
+    closeModal(); toast(tx(`أُضيف ${n} مقترحاً${dup ? '، وتُجوهل ' + dup + ' مكرراً' : ''}`, `${n} proposals added`)); render();
+  };
+  const _pOverview = pOverview;
+  pOverview = function () {
+    if (!mtStaff()) return _pOverview();
+    const _aa = admAlerts; const sys = _aa(); let html;
+    admAlerts = () => []; try { html = _pOverview(); } finally { admAlerts = _aa; }
+    const empty = `<div class="card"><h3>${tx('التنبيهات', 'Alerts')}</h3><p class="stat-l">${tx('لا توجد تنبيهات.', 'No alerts.')}</p></div>`;
+    return html.includes(empty) ? html.replace(empty, mtCard(sys)) : html + mtCard(sys);
+  };
+
   /* add the page to the administrator menu */
   if (Array.isArray(PORTAL) && !PORTAL.some(p => p[0] === 'users')) { const i = PORTAL.findIndex(p => p[0] === 'settings'); PORTAL.splice(i < 0 ? PORTAL.length : i, 0, ['users', 'الصلاحيات', 'Permissions']); }
   const _pp = pagePortal;
