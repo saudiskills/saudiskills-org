@@ -1,0 +1,38 @@
+# Weekly backup of the database (documents, accounts' roles, access log) as a private
+# GitHub Actions artifact kept for 90 days. Runs every Friday 01:00 UTC and on demand.
+# Needs repository secrets: SUPABASE_URL, SUPABASE_SECRET_KEY (service role / secret key).
+name: backup
+on:
+  schedule: [{ cron: '0 1 * * 5' }]
+  workflow_dispatch: {}
+permissions: { contents: read }
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Export tables
+        env:
+          URL: ${{ secrets.SUPABASE_URL }}
+          KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+        run: |
+          set -euo pipefail
+          mkdir -p out
+          for t in docs profiles role_log; do
+            from=0; echo '[' > out/$t.json; first=1
+            while :; do
+              page=$(curl -sf "$URL/rest/v1/$t?select=*" -H "apikey: $KEY" -H "Range-Unit: items" -H "Range: $from-$((from+999))")
+              n=$(echo "$page" | jq 'length')
+              [ "$n" -eq 0 ] && break
+              body=$(echo "$page" | jq -c '.[]' | paste -sd, -)
+              [ $first -eq 1 ] || echo ',' >> out/$t.json; echo "$body" >> out/$t.json; first=0
+              [ "$n" -lt 1000 ] && break; from=$((from+1000))
+            done
+            echo ']' >> out/$t.json
+            jq 'length' out/$t.json
+          done
+          date -u +%FT%TZ > out/exported_at.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: saudiskills-backup-${{ github.run_number }}
+          path: out/
+          retention-days: 90

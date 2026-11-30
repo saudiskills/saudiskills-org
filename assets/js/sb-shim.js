@@ -1,0 +1,140 @@
+/* Saudi Skills — data/auth bridge.
+   The portal talks to window.claude.use('db' | 'user' | 'assets' | 'downloads').
+   This file provides the same interface on top of Supabase (Auth + Postgres + Storage),
+   so the screens stay exactly as they are. Security is enforced by Row Level Security in the database. */
+(function () {
+  const C = window.SS_CONFIG || {};
+  const ready = !!(C.SUPABASE_URL && C.SUPABASE_ANON_KEY && window.supabase);
+  const sb = ready ? window.supabase.createClient(C.SUPABASE_URL, C.SUPABASE_ANON_KEY, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true } }) : null;
+  window.SB = sb;
+  const AUTH = window.SS_AUTH = { session: null, profile: null, ready: false, recovery: false, err: '' };
+
+  async function loadProfile() {
+    AUTH.profile = null;
+    if (!AUTH.session) return;
+    const { data, error } = await sb.from('profiles').select('*').eq('id', AUTH.session.user.id).maybeSingle();
+    if (!error) AUTH.profile = data || null;
+  }
+  const authReady = (async () => {
+    if (!sb) { AUTH.ready = true; AUTH.err = 'config'; return; }
+    try { const { data } = await sb.auth.getSession(); AUTH.session = data.session; await loadProfile(); } catch (e) { AUTH.err = 'net'; }
+    AUTH.ready = true;
+    sb.auth.onAuthStateChange(async (ev, session) => {
+      const prev = AUTH.session && AUTH.session.user.id; AUTH.session = session;
+      if (ev === 'PASSWORD_RECOVERY') AUTH.recovery = true;
+      if (ev === 'SIGNED_OUT' || (session && session.user.id !== prev) || ev === 'USER_UPDATED') { await loadProfile(); location.reload(); }
+    });
+  })();
+  AUTH.whenReady = authReady;
+  AUTH.ok = () => !!(AUTH.profile && AUTH.profile.active && !AUTH.profile.must_change);
+  AUTH.reloadProfile = loadProfile;
+
+  /* ---------- db: collection(c).onSnapshot / doc(id).set / doc(id).delete ---------- */
+  function makeDb() {
+    return {
+      collection(col) {
+        return {
+          onSnapshot(cb, onErr) {
+            const map = new Map(); let alive = true;
+            const emit = () => cb({ docs: [...map.values()].map(r => ({ id: r.id, data: () => r.data })), metadata: { fromCache: false } });
+            (async () => {
+              try {
+                let from = 0; const step = 1000;
+                for (;;) {
+                  const { data, error } = await sb.from('docs').select('id,data').eq('col', col).range(from, from + step - 1);
+                  if (error) throw error;
+                  data.forEach(r => map.set(r.id, r));
+                  if (data.length < step) break; from += step;
+                }
+                emit();
+              } catch (e) { if (onErr) onErr({ code: e.code || 'error' }); return; }
+              if (!alive) return;
+              sb.channel('docs-' + col + '-' + Math.random().toString(36).slice(2))
+                .on('postgres_changes', { event: '*', schema: 'public', table: 'docs', filter: 'col=eq.' + col }, p => {
+                  if (p.eventType === 'DELETE') { if (p.old && p.old.id) map.delete(p.old.id); }
+                  else if (p.new) map.set(p.new.id, { id: p.new.id, data: p.new.data });
+                  emit();
+                }).subscribe();
+            })();
+            return () => { alive = false; };
+          },
+          doc(id) {
+            return {
+              async set(body) {
+                const row = { col, id, data: body };
+                const anon = !AUTH.session;
+                const q = anon ? sb.from('docs').insert(row) : sb.from('docs').upsert(row, { onConflict: 'col,id' });
+                const { error } = await q;
+                if (error) { const e = new Error(error.code === '23505' ? 'يوجد طلب مسجل بنفس البريد الإلكتروني.' : error.code === '42501' ? 'لا تملك صلاحية حفظ هذا السجل.' : 'تعذّر الحفظ. حاول مرة أخرى.'); e.code = error.code === '42501' ? 'invalid_argument' : (error.code === '23505' ? 'duplicate' : 'error'); throw e; }
+              },
+              async delete() { const { error } = await sb.from('docs').delete().eq('col', col).eq('id', id); if (error) throw new Error(error.message); }
+            };
+          }
+        };
+      }
+    };
+  }
+
+  /* ---------- user ---------- */
+  function makeUser() {
+    return {
+      isOwner: () => !!(AUTH.ok() && AUTH.profile.role === 'admin'),
+      me: async () => AUTH.session ? { id: AUTH.session.user.id, email: AUTH.session.user.email } : null,
+      can: async () => !!AUTH.ok() || !AUTH.session
+    };
+  }
+
+  /* ---------- assets: private bucket, link resolved to a signed URL on click ---------- */
+  function makeAssets() {
+    return {
+      async upload(file) {
+        const role = AUTH.ok() ? AUTH.profile.role : 'anon';
+        const dir = role === 'anon' ? 'reg' : role === 'competitor' ? 'c' : 'shared';
+        const safe = String(file.name || 'file').replace(/[^\w.\-]+/g, '_').slice(-80);
+        const path = `${dir}/${crypto.randomUUID()}/${safe}`;
+        const { error } = await sb.storage.from('files').upload(path, file, { contentType: file.type || 'application/octet-stream', upsert: false });
+        if (error) throw new Error(error.message);
+        return { url: '#sbfile:' + path, name: file.name, size: file.size, type: file.type, path };
+      }
+    };
+  }
+  document.addEventListener('click', async e => {
+    const a = e.target.closest && e.target.closest('a[href^="#sbfile:"]'); if (!a) return;
+    e.preventDefault(); e.stopPropagation();
+    const path = decodeURIComponent(a.getAttribute('href').slice(8));
+    const w = window.open('', '_blank');
+    const { data, error } = await sb.storage.from('files').createSignedUrl(path, 300);
+    if (error || !data) { if (w) w.close(); alert('تعذّر فتح الملف. قد لا تكون لديك صلاحية الاطلاع عليه.'); return; }
+    if (w) w.location = data.signedUrl; else location.href = data.signedUrl;
+  }, true);
+
+  /* ---------- downloads ---------- */
+  function makeDownloads() {
+    return { async save({ filename, data }) { const b = data instanceof Blob ? data : new Blob([data]); const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = filename; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 800); return true; } };
+  }
+
+  window.claude = {
+    async use(name) {
+      if (!sb) return null;
+      await authReady;
+      if (name === 'db') return makeDb();
+      if (name === 'user') return makeUser();
+      if (name === 'assets') return makeAssets();
+      if (name === 'downloads') return makeDownloads();
+      return null;
+    }
+  };
+
+  /* ---------- server calls ---------- */
+  window.SS_API = async function (path, body) {
+    const tok = AUTH.session && AUTH.session.access_token;
+    const r = await fetch('/api/' + path, { method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + (tok || '') }, body: JSON.stringify(body || {}) });
+    let j = null; try { j = await r.json(); } catch (e) {}
+    return { ok: r.ok, status: r.status, body: j || {} };
+  };
+  window.SS_TRACK = async function (email, last4) {
+    if (!sb) return null;
+    const { data, error } = await sb.rpc('track_lookup', { p_email: email, p_last4: last4 });
+    return error ? null : data;
+  };
+})();

@@ -1,0 +1,11 @@
+.env
+.env.*
+*.key
+*.pem
+node_modules/
+.netlify/
+backups/
+*.sql.gz
+*.dump
+exports/
+.DS_Store

@@ -1,0 +1,37 @@
+// Server-side helpers. The service-role key lives ONLY in Netlify environment variables.
+const URL_ = process.env.SUPABASE_URL;
+const SRV = process.env.SUPABASE_SERVICE_ROLE_KEY;
+const ANON = process.env.SUPABASE_ANON_KEY;
+export const INITIAL = process.env.INITIAL_PASSWORD || '';
+
+export const json = (status, body) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' } });
+
+export function cfgOk() { return !!(URL_ && SRV && ANON); }
+
+async function call(path, opt = {}) {
+  const r = await fetch(URL_ + path, { ...opt, headers: { apikey: SRV, ...(SRV && SRV.startsWith('sb_secret_') ? {} : { authorization: 'Bearer ' + SRV }), 'content-type': 'application/json', ...(opt.headers || {}) } });
+  const t = await r.text(); let b = null; try { b = t ? JSON.parse(t) : null; } catch (e) { b = t; }
+  return { ok: r.ok, status: r.status, body: b };
+}
+export const admin = {
+  createUser: (email, password) => call('/auth/v1/admin/users', { method: 'POST', body: JSON.stringify({ email, password, email_confirm: true }) }),
+  setPassword: (id, password) => call('/auth/v1/admin/users/' + id, { method: 'PUT', body: JSON.stringify({ password }) }),
+  findByEmail: async (email) => { const r = await call('/rest/v1/profiles?select=*&email=eq.' + encodeURIComponent(email.toLowerCase())); return r.ok && r.body && r.body[0] || null; },
+  profile: async (id) => { const r = await call('/rest/v1/profiles?select=*&id=eq.' + id); return r.ok && r.body && r.body[0] || null; },
+  upsertProfile: (p) => call('/rest/v1/profiles?on_conflict=id', { method: 'POST', headers: { prefer: 'resolution=merge-duplicates,return=representation' }, body: JSON.stringify(p) }),
+  patchProfile: (id, p) => call('/rest/v1/profiles?id=eq.' + id, { method: 'PATCH', headers: { prefer: 'return=representation' }, body: JSON.stringify({ ...p, updated_at: new Date().toISOString() }) }),
+  log: (by, target, action, detail) => call('/rest/v1/role_log', { method: 'POST', body: JSON.stringify({ by_email: by, target_email: target, action, detail }) })
+};
+
+// Identify the caller from his access token (never trust the browser for the role).
+export async function caller(req) {
+  const h = req.headers.get('authorization') || ''; const tok = h.replace(/^Bearer\s+/i, '');
+  if (!tok) return null;
+  const r = await fetch(URL_ + '/auth/v1/user', { headers: { apikey: ANON, authorization: 'Bearer ' + tok } });
+  if (!r.ok) return null; const u = await r.json();
+  let amr = []; try { amr = JSON.parse(Buffer.from(tok.split('.')[1], 'base64url').toString()).amr || []; } catch (e) {}
+  const p = await admin.profile(u.id);
+  return { user: u, profile: p, recovery: amr.some(a => a && a.method === 'recovery') };
+}
+
+export function strong(pw) { return typeof pw === 'string' && pw.length >= 8 && /[A-Za-z]/.test(pw) && /\d/.test(pw) && /[^A-Za-z0-9]/.test(pw); }
