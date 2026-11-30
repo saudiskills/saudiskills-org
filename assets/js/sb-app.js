@@ -108,8 +108,32 @@
 
   /* ---------- route guard ---------- */
   const guarded = r => r === 'login' || r.startsWith('portal') || r === 'me' || r.startsWith('me-');
+  /* ---------- stand-alone pages for the poster QR codes: ?p=register and ?p=skills ----------
+     Only the registration form, or only the skills, with no header, footer or links into the site. */
+  const KIOSK = (() => { const p = new URLSearchParams(location.search).get('p'); return p === 'register' ? 'reg' : p === 'skills' ? 'skills' : null; })();
+  const kioskOk = r => KIOSK === 'reg' ? r === 'register' : (r === 'skills' || r.startsWith('skill-') || r === 'register');
+  function kioskClean() {
+    document.body.classList.add('ss-kiosk');
+    $('#hdr').innerHTML = ''; $('#ftr').innerHTML = '';
+    document.querySelectorAll('#app a[href^="#"]').forEach(a => {
+      const t = (a.getAttribute('href') || '').slice(1);
+      if (t && kioskOk(t)) return;
+      const blk = a.closest('p,li') ; if (blk && blk.querySelectorAll('a').length === 1 && blk.textContent.trim().length < 140) blk.remove(); else a.remove();
+    });
+    if (KIOSK === 'skills' && route() === 'register' && !document.getElementById('ss-kback')) {
+      const b = document.createElement('p'); b.id = 'ss-kback'; b.style.cssText = 'max-width:1100px;margin:14px auto 0;padding:0 18px';
+      b.innerHTML = '<a href="#skills" class="btn sec sm">' + tx('→ استعراض المهارات', '← Browse the skills') + '</a>'; $('#app').prepend(b);
+    }
+  }
+  if (KIOSK) { const st = document.createElement('style'); st.textContent = 'body.ss-kiosk #hdr,body.ss-kiosk #ftr,body.ss-kiosk .pvbar{display:none!important}body.ss-kiosk #app{padding-top:8px}'; document.head.appendChild(st); }
+
   const _render = render;
   render = function () {
+    if (KIOSK) {
+      const r0 = route();
+      if (!kioskOk(r0)) { location.replace(location.pathname + location.search + (KIOSK === 'reg' ? '#register' : '#skills')); return; }
+      _render(); kioskClean(); return;
+    }
     let r = route();
     if (/access_token|type=recovery/.test(r)) { r = 'login'; }
     if (!guarded(r)) return _render();
