@@ -6,6 +6,7 @@ export const INITIAL = process.env.INITIAL_PASSWORD || '';
 
 export const json = (status, body) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' } });
 
+export function keyType() { return !SRV ? 'missing' : SRV.startsWith('sb_secret_') ? 'secret' : SRV.startsWith('sb_publishable_') ? 'PUBLISHABLE(wrong)' : SRV.startsWith('eyJ') ? 'legacy-jwt' : 'unknown'; }
 export function cfgOk() { return !!(URL_ && SRV && ANON); }
 
 async function call(path, opt = {}) {

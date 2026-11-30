@@ -1,5 +1,5 @@
 // Administrator-only account management: create, reset password, change role/skills, enable/disable.
-import { json, cfgOk, admin, caller, INITIAL } from './_sb.mjs';
+import { json, cfgOk, admin, caller, INITIAL } from '../lib/sb.mjs';
 const ROLES = ['admin', 'od', 'expert', 'competitor'];
 
 export default async (req) => {

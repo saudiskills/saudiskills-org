@@ -78,7 +78,7 @@
     if (!(n1.length >= 8 && /[A-Za-z]/.test(n1) && /\d/.test(n1) && /[^A-Za-z0-9]/.test(n1))) { toast(tx('8 أحرف على الأقل، وفيه حرف ورقم ورمز.', 'At least 8 characters with a letter, a number and a symbol.')); return false; }
     const b = document.getElementById('ss-cg'); b.disabled = true;
     const r = await window.SS_API('password', { password: n1 }); b.disabled = false;
-    if (!r.ok) { const m = { weak: tx('الرقم ضعيف.', 'Weak password.'), same_as_initial: tx('اختر رقماً مختلفاً عن الرقم الأولي.', 'Choose a password different from the initial one.'), temp_expired: tx('انتهت صلاحية الرقم الأولي.', 'The initial password has expired.') }[r.body.error]; toast(m || tx('تعذّر الحفظ.', 'Could not save.')); return false; }
+    if (!r.ok) { const m = { weak: tx('الرقم ضعيف.', 'Weak password.'), same_as_initial: tx('اختر رقماً مختلفاً عن الرقم الأولي.', 'Choose a password different from the initial one.'), temp_expired: tx('انتهت صلاحية الرقم الأولي.', 'The initial password has expired.') }[r.body.error]; toast(m || (tx('تعذّر الحفظ', 'Could not save') + ' (' + (r.body.error || r.status) + (r.body.step ? '/' + r.body.step : '') + (r.body.status ? '/' + r.body.status : '') + ')')); return false; }
     try { sessionStorage.removeItem('ss_recovery'); } catch (e) {}
     await sb.auth.signInWithPassword({ email: A.session.user.email, password: n1 }).catch(() => {});
     location.hash = '#portal'; location.reload(); return false;
