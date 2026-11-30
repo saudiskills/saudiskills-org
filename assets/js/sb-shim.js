@@ -30,13 +30,21 @@
   AUTH.reloadProfile = loadProfile;
 
   /* ---------- db: collection(c).onSnapshot / doc(id).set / doc(id).delete ---------- */
+  const KTK = {};
   function makeDb() {
     return {
       collection(col) {
         return {
           onSnapshot(cb, onErr) {
             const map = new Map(); let alive = true;
-            const emit = () => cb({ docs: [...map.values()].map(r => ({ id: r.id, data: () => r.data })), metadata: { fromCache: false } });
+            // knowledge-test answer keys live in ktk__<skill> (staff only); merge them for staff, hide the key rows
+            const view = r => {
+              if (col !== 'flow' || !r.id.startsWith('kt__')) return r.data;
+              const k = map.get('ktk__' + r.id.slice(4)); const ans = (k && k.data && k.data.ans) || KTK[r.id.slice(4)];
+              if (!ans || !r.data || !Array.isArray(r.data.questions)) return r.data;
+              return Object.assign({}, r.data, { questions: r.data.questions.map(q => Object.assign({}, q, { ans: ans[q.id] || '' })) });
+            };
+            const emit = () => cb({ docs: [...map.values()].filter(r => !(col === 'flow' && r.id.startsWith('ktk__'))).map(r => ({ id: r.id, data: () => view(r) })), metadata: { fromCache: false } });
             (async () => {
               try {
                 let from = 0; const step = 1000;
@@ -61,6 +69,13 @@
           doc(id) {
             return {
               async set(body) {
+                if (col === 'flow' && id.startsWith('kt__') && body && Array.isArray(body.questions) && AUTH.session) {
+                  const ans = {}; body.questions.forEach(q => { if (q && q.id) ans[q.id] = q.ans || ''; });
+                  KTK[id.slice(4)] = ans;
+                  const k = await sb.from('docs').upsert({ col, id: 'ktk__' + id.slice(4), data: { ans } }, { onConflict: 'col,id' });
+                  if (k.error) throw new Error('تعذّر حفظ مفتاح الإجابات.');
+                  body = Object.assign({}, body, { questions: body.questions.map(q => { const c = Object.assign({}, q); delete c.ans; return c; }) });
+                }
                 const row = { col, id, data: body };
                 const anon = !AUTH.session;
                 const q = anon ? sb.from('docs').insert(row) : sb.from('docs').upsert(row, { onConflict: 'col,id' });
@@ -89,6 +104,8 @@
     return {
       async upload(file) {
         const role = AUTH.ok() ? AUTH.profile.role : 'anon';
+        if (role === 'anon' && file.size > 10 * 1024 * 1024) throw new Error('حجم الملف يتجاوز 10 ميجابايت.');
+        if (role === 'anon' && !/\.(pdf|jpe?g|png|webp|docx?)$/i.test(file.name || '')) throw new Error('الملفات المسموحة: PDF أو صورة أو Word.');
         const dir = role === 'anon' ? 'reg' : role === 'competitor' ? 'c' : 'shared';
         const safe = String(file.name || 'file').replace(/[^\w.\-]+/g, '_').slice(-80);
         const path = `${dir}/${crypto.randomUUID()}/${safe}`;

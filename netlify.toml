@@ -2,10 +2,6 @@
   publish = "."
   command = ""
 
-[functions]
-  directory = "netlify/functions"
-  node_bundler = "esbuild"
-
 [[headers]]
   for = "/*"
   [headers.values]
@@ -25,3 +21,35 @@
   for = "/supabase/*"
   [headers.values]
     X-Robots-Tag = "noindex"
+
+# internal project files are not part of the public site
+[[redirects]]
+  from = "/supabase/*"
+  to = "/index.html"
+  status = 404
+  force = true
+[[redirects]]
+  from = "/tools/*"
+  to = "/index.html"
+  status = 404
+  force = true
+[[redirects]]
+  from = "/docs/*"
+  to = "/index.html"
+  status = 404
+  force = true
+[[redirects]]
+  from = "/netlify/*"
+  to = "/index.html"
+  status = 404
+  force = true
+[[redirects]]
+  from = "/README.md"
+  to = "/index.html"
+  status = 404
+  force = true
+[[redirects]]
+  from = "/readme.md"
+  to = "/index.html"
+  status = 404
+  force = true
