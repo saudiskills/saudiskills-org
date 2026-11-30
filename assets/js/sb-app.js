@@ -15,6 +15,23 @@
   /* former / not-approved experts kept for the record */
   if (Array.isArray(EXP_STATUS) && !EXP_STATUS.some(x => x[0] === 'inactive')) EXP_STATUS.push(['inactive', 'غير نشط', 'Inactive', 'b-red']);
 
+  /* file viewer: files stored in the private bucket are opened through a short-lived signed link */
+  const sbPath = u => (typeof u === 'string' && u.indexOf('#sbfile:') === 0) ? decodeURIComponent(u.slice(8)) : null;
+  async function sbSigned(u) { const r = await sb.storage.from('files').createSignedUrl(sbPath(u), 300); return r.data ? r.data.signedUrl : null; }
+  const _fileView = fileView;
+  fileView = function (fid, key) {
+    _fileView(fid, key);
+    const f = filesList().find(x => x.id === fid); const u = f && f.file && f.file.url; if (!sbPath(u)) return;
+    const el = document.querySelector('#fv iframe, #fv .fv-b img'); if (el) el.removeAttribute('src');
+    sbSigned(u).then(s => { const e2 = document.querySelector('#fv iframe, #fv .fv-b img'); if (!e2) return; if (s) e2.src = s; else e2.outerHTML = '<div style="padding:30px;text-align:center" class="stat-l">' + tx('تعذّر فتح الملف. قد لا تكون لديك صلاحية الاطلاع عليه.', 'Could not open the file.') + '</div>'; });
+  };
+  const _fileDl = fileDl;
+  fileDl = async function (fid) {
+    const f = filesList().find(x => x.id === fid); const u = f && f.file && f.file.url; if (!sbPath(u)) return _fileDl(fid);
+    const s = await sbSigned(u); if (!s) { toast(tx('تعذّر تنزيل الملف.', 'Download failed.')); return; }
+    try { const r = await fetch(s); await saveFile(f.file.name || f.title, await r.blob()); } catch (e) { window.open(s, '_blank'); }
+  };
+
   /* ---------- identity mapping for existing screens ---------- */
   ROLE.admin = false;
   A.whenReady.then(() => { ROLE.known = true; if (A.session) ROLE.email = A.session.user.email; ROLE.admin = role() === 'admin' || role() === 'od'; if (role() === 'od') ROLE.odOnly = true; scheduleRender(); });
