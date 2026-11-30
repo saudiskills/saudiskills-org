@@ -1,7 +1,7 @@
 // Server-side helpers. The service-role key lives ONLY in Netlify environment variables.
-const URL_ = process.env.SUPABASE_URL;
-const SRV = process.env.SUPABASE_SERVICE_ROLE_KEY;
-const ANON = process.env.SUPABASE_ANON_KEY;
+const URL_ = (process.env.SUPABASE_URL || '').trim().replace(/\/+$/, '');
+const SRV = (process.env.SUPABASE_SERVICE_ROLE_KEY || '').replace(/[\s\u200b-\u200f\u202a-\u202e\ufeff"']/g, '');
+const ANON = (process.env.SUPABASE_ANON_KEY || '').trim();
 export const INITIAL = process.env.INITIAL_PASSWORD || '';
 
 export const json = (status, body) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' } });
