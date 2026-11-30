@@ -24,7 +24,8 @@ begin
   select count(*) into n from public.docs where id='prt__05'; out := out || ' comp_prt_future=' || n;
   insert into public.docs(col,id,data) values ('flow','kta__05__t_c1','{"cid":"t_c1","n":"05","startedAt":"2099-01-01T00:00:00Z","choices":{"q1":"a"},"done":false}');
   select data->>'startedAt' into t from public.docs where id='kta__05__t_c1'; out := out || ' kta_start_server=' || (t < '2090');
-  update public.docs set data = data || '{"choices":{"q1":"b"}}' where id='kta__05__t_c1';
+  insert into public.docs(col,id,data) values ('flow','kta__05__t_c1','{"cid":"t_c1","n":"05","startedAt":"2099-01-01T00:00:00Z","choices":{"q1":"b"},"done":false}') on conflict (col,id) do update set data = excluded.data;
+  select (data->'choices'->>'q1') || '/' || ((data->>'startedAt') < '2090') into t from public.docs where id='kta__05__t_c1'; out := out || ' kta_upsert=' || t;
   update public.docs set data = data || '{"done":true,"startedAt":"2099-01-01T00:00:00Z"}' where id='kta__05__t_c1';
   update public.docs set data = data || '{"choices":{"q1":"c"},"done":false}' where id='kta__05__t_c1';
   select (data->'choices'->>'q1') || '/' || (data->>'done') || '/' || ((data->>'startedAt') < '2090') into t from public.docs where id='kta__05__t_c1'; out := out || ' kta_after_submit=' || t;

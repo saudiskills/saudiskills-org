@@ -17,7 +17,7 @@ $$ select coalesce(p_from,'') <> '' and coalesce(p_to,'') <> ''
 create or replace function public.docs_derive() returns trigger
 language plpgsql security definer set search_path = public as $$
 declare seg text[]; pre text; r text; prot text[] := array['stage','status','activated','skill','score','scores','gradedAt','confirmed','rev','revNote','revAt','approved','approvedAt','pass','result','role','raw'];
-  keep jsonb; api boolean; untrusted boolean; n int; t jsonb; mins numeric; started timestamptz;
+  keep jsonb; api boolean; untrusted boolean; n int; ex boolean := false; t jsonb; mins numeric; started timestamptz;
 begin
   new.updated_at := now();
   new.skill := null; new.cid := null;
@@ -59,7 +59,13 @@ begin
     insert into public.reg_tries default values;
   end if;
 
-  if r = 'competitor' and new.col = 'flow' and pre = 'kta' then
+  -- an upsert first passes here as INSERT even when the row exists; the UPDATE pass then applies the rules
+  if tg_op = 'INSERT' and r = 'competitor' and new.col = 'flow' and pre in ('kta','prs') then
+    ex := exists (select 1 from public.docs d where d.col = 'flow' and d.id = new.id);
+  end if;
+  if ex then
+    null;
+  elsif r = 'competitor' and new.col = 'flow' and pre = 'kta' then
     -- knowledge test attempt: server clock, one attempt, locked after submit or when time is up
     select d.data into t from public.docs d where d.col = 'flow' and d.id = 'kt__' || seg[2];
     mins := coalesce(nullif(t->>'minutes','')::numeric, 60);
