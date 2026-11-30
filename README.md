@@ -5,7 +5,7 @@
 ## البنية
 
 ```
-[الزائر] --HTTPS--> [Netlify: الصفحات + وظائف الخادم /api/*] <--نشر تلقائي-- [GitHub: main]
+[الزائر] --HTTPS--> [Netlify: الصفحات فقط] <--نشر تلقائي-- [GitHub: main]
                               |
                               v
                  [Supabase: Auth + Postgres (RLS) + Storage]
@@ -16,18 +16,16 @@
 | الصفحات | `index.html` (تطبيق صفحة واحدة) و`assets/` |
 | ربط البيانات والدخول | `assets/js/sb-shim.js` (يربط الشاشات بـ Supabase) و`assets/js/sb-app.js` (الدخول، تغيير الرقم السري، توجيه الأدوار، صفحة المستخدمين) |
 | الإعدادات العامة | `assets/js/config.js` (رابط المشروع والمفتاح العام فقط) |
-| وظائف الخادم | `netlify/functions/users.mjs` (إدارة الحسابات) و`password.mjs` (تغيير الرقم السري) |
+| إدارة الحسابات | إجراءات داخل قاعدة البيانات (`admin_*`, `change_my_password`) — لا توجد وظائف خادم ولا مفتاح سري في الموقع |
 | قاعدة البيانات | `supabase/schema.sql` والصلاحيات في `docs/roles-permissions.md` |
 | النسخ الاحتياطي | `.github/workflows/backup.yml` و`tools/restore.py` |
 
 ## إعدادات النشر (Netlify)
 
-- الفرع: `main` · Build command: فارغ · Publish directory: `.` · Functions: `netlify/functions`
+- الفرع: `main` · Build command: فارغ · Publish directory: `.`
 - متغيرات البيئة (في Netlify فقط، لا في الكود):
   - `SUPABASE_URL`
   - `SUPABASE_ANON_KEY` (المفتاح العام publishable)
-  - `SUPABASE_SERVICE_ROLE_KEY` (المفتاح السري secret / service_role)
-  - `INITIAL_PASSWORD` (الرقم السري الأولي للحسابات الجديدة)
 
 ## التحديث
 

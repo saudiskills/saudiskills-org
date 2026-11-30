@@ -39,7 +39,7 @@
         ${fld(tx('الرقم السري', 'Password'), '<input id="ss-pw" type="password" dir="ltr" autocomplete="current-password" required>', { full: 1 })}
         <button class="btn" id="ss-go" type="submit" style="width:100%">${tx('دخول', 'Sign in')}</button>
       </form>
-      <p style="margin:14px 0 0;text-align:center"><a href="#" onclick="return ssForgot()">${tx('نسيت الرقم السري؟', 'Forgot your password?')}</a></p>
+      ${(window.SS_CONFIG || {}).MAIL_READY ? `<p style="margin:14px 0 0;text-align:center"><a href="#" onclick="return ssForgot()">${tx('نسيت الرقم السري؟', 'Forgot your password?')}</a></p>` : `<p class="stat-l" style="margin:14px 0 0;text-align:center">${tx('نسيت الرقم السري؟ تواصل مع مدير النظام لإعادة تعيينه.', 'Forgot your password? Ask the administrator to reset it.')}</p>`}
       <p class="stat-l" style="margin:14px 0 0;text-align:center">${tx('للمتقدمين قبل تفعيل الحساب:', 'Applicants before activation:')} <a href="#track">${tx('متابعة الطلب', 'Track an application')}</a></p>`);
   }
   function changeScreen() {
@@ -168,6 +168,7 @@
         <select class="sel-status" onchange="state.ssU.fr=this.value;render()"><option value="">${tx('كل الأدوار', 'All roles')}</option>${['admin', 'od', 'expert', 'competitor'].map(r => `<option value="${r}" ${S.fr === r ? 'selected' : ''}>${rl(r)}</option>`).join('')}</select>
         <select class="sel-status" onchange="state.ssU.fs=this.value;render()"><option value="">${tx('كل الحالات', 'All statuses')}</option>${Object.keys(ST_L).map(k => `<option value="${k}" ${S.fs === k ? 'selected' : ''}>${tx(ST_L[k][0], ST_L[k][1])}</option>`).join('')}</select>
         <button class="btn sec sm" onclick="ssReload()">${tx('تحديث', 'Refresh')}</button>
+        <button class="btn sec sm" onclick="ssBackup()">${tx('تنزيل نسخة احتياطية', 'Download backup')}</button>
       </div></div>
     ${sel.length ? `<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;background:#f4f1fb;border:1px solid #ddd5f3;border-radius:12px;padding:10px 12px;margin:10px 0">
       <b>${tx('المحدَّدون:', 'Selected:')} ${sel.length}</b>
@@ -206,6 +207,13 @@
   const errMsg = e => ({ exists: tx('يوجد حساب بهذا البريد.', 'An account with this email exists.'), email: tx('البريد غير صحيح.', 'Invalid email.'), forbidden: tx('لا تملك الصلاحية.', 'Not allowed.'), weak: tx('كلمة المرور ضعيفة: 8 أحرف على الأقل وفيها حرف ورقم ورمز.', 'Weak password: at least 8 characters with a letter, a number and a symbol.'), no_skill: tx('حدّد مهارة الخبير.', 'Choose the expert skill.'), no_record: tx('لا يوجد طلب تسجيل بهذا البريد.', 'No registration with this email.'), server_not_configured: tx('الخادم غير مهيأ بعد.', 'Server not configured.') }[e] || tx('تعذّر تنفيذ العملية', 'The operation failed') + ' (' + e + ')');
 
   window.ssReload = reloadUsers;
+  window.ssBackup = async function () {
+    toast(tx('جارٍ تجهيز النسخة…', 'Preparing backup…'));
+    const r = await sb.rpc('admin_export'); if (r.error) { toast(errMsg(r.error.message)); return; }
+    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(r.data)], { type: 'application/json' }));
+    a.download = 'saudiskills-backup-' + new Date().toISOString().slice(0, 10) + '.json'; document.body.appendChild(a); a.click(); a.remove();
+    toast(tx(`نُزّلت النسخة: ${(r.data.docs || []).length} مستند. احفظها في مكان آمن؛ فيها بيانات شخصية.`, `Backup downloaded: ${(r.data.docs || []).length} documents. Keep it safe.`));
+  };
   window.ssSelAll = function (on) { filtered().forEach(u => { state.ssU.sel[u.id] = on; }); render(); };
   window.ssBulk = async function (action, ids, extra) {
     ids = ids || selIds(); if (!ids.length) return;
