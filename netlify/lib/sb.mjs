@@ -24,15 +24,23 @@ export const admin = {
   log: (by, target, action, detail) => call('/rest/v1/role_log', { method: 'POST', body: JSON.stringify({ by_email: by, target_email: target, action, detail }) })
 };
 
-// Identify the caller from his access token (never trust the browser for the role).
+// Identify the caller from his own access token (never trust the browser for the role).
+// Uses only the public key + the user's token, so it works even if the server key is wrong.
+export async function userRpc(tok, fn, args) {
+  const r = await fetch(URL_ + '/rest/v1/rpc/' + fn, { method: 'POST', headers: { apikey: ANON, authorization: 'Bearer ' + tok, 'content-type': 'application/json' }, body: JSON.stringify(args || {}) });
+  const t = await r.text(); let b = null; try { b = t ? JSON.parse(t) : null; } catch (e) { b = t; }
+  if (!r.ok) console.log('rpc', fn, r.status, String(t).slice(0, 200));
+  return { ok: r.ok, status: r.status, body: b };
+}
 export async function caller(req) {
   const h = req.headers.get('authorization') || ''; const tok = h.replace(/^Bearer\s+/i, '');
   if (!tok) return null;
   const r = await fetch(URL_ + '/auth/v1/user', { headers: { apikey: ANON, authorization: 'Bearer ' + tok } });
   if (!r.ok) return null; const u = await r.json();
   let amr = []; try { amr = JSON.parse(Buffer.from(tok.split('.')[1], 'base64url').toString()).amr || []; } catch (e) {}
-  const p = await admin.profile(u.id);
-  return { user: u, profile: p, recovery: amr.some(a => a && a.method === 'recovery') };
+  const pr = await userRpc(tok, 'my_profile', {});
+  const p = pr.ok && pr.body && pr.body.id ? pr.body : null;
+  return { user: u, profile: p, token: tok, recovery: amr.some(a => a && a.method === 'recovery') };
 }
 
 export function strong(pw) { return typeof pw === 'string' && pw.length >= 8 && /[A-Za-z]/.test(pw) && /\d/.test(pw) && /[^A-Za-z0-9]/.test(pw); }
