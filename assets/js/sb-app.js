@@ -12,6 +12,9 @@
   let recovery = false; try { recovery = sessionStorage.getItem('ss_recovery') === '1'; } catch (e) {}
   if (/type=recovery/.test(location.hash)) { recovery = true; try { sessionStorage.setItem('ss_recovery', '1'); } catch (e) {} }
 
+  /* former / not-approved experts kept for the record */
+  if (Array.isArray(EXP_STATUS) && !EXP_STATUS.some(x => x[0] === 'inactive')) EXP_STATUS.push(['inactive', 'غير نشط', 'Inactive', 'b-red']);
+
   /* ---------- identity mapping for existing screens ---------- */
   ROLE.admin = false;
   A.whenReady.then(() => { ROLE.known = true; if (A.session) ROLE.email = A.session.user.email; ROLE.admin = role() === 'admin' || role() === 'od'; if (role() === 'od') ROLE.odOnly = true; scheduleRender(); });
