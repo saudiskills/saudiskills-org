@@ -441,8 +441,15 @@ function header(r) {
 function setLang() { state.lang = L() === 'ar' ? 'en' : 'ar'; lsSet('ss_lang', state.lang); render(); }
 function logoSvg(s) { return `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="9" r="6"/><path d="M8.5 13.5 7 22l5-3 5 3-1.5-8.5"/><path d="m9.5 9 1.8 1.8L14.8 7.3"/></svg>`; }
 function footer() {
-  return `<div class="wrap" style="display:flex;justify-content:space-between;gap:20px;flex-wrap:wrap">
+  const r0 = route(); const home = r0 === 'home' || r0 === '';
+  const ic = 'display:inline-flex;align-items:center;justify-content:center;width:40px;height:40px;border-radius:50%;border:1px solid rgba(255,255,255,.4);color:#fff;text-decoration:none';
+  const contact = home ? `<div style="display:flex;gap:10px;align-items:center" dir="ltr">
+      <a href="mailto:info@saudiskills.org" title="info@saudiskills.org" aria-label="${tx('البريد الإلكتروني','Email')}: info@saudiskills.org" style="${ic}"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3.5 7 8.5 6 8.5-6"/></svg></a>
+      <a href="https://x.com/saudiskills" target="_blank" rel="noopener" title="x.com/saudiskills" aria-label="${tx('حساب المهارات السعودية في منصة X','Saudi Skills on X')}" style="${ic};font:700 17px/1 Arial,Helvetica,sans-serif">X</a>
+    </div>` : '';
+  return `<div class="wrap" style="display:flex;justify-content:space-between;align-items:center;gap:20px;flex-wrap:wrap">
     <div><b style="color:#fff">${tx('المهارات السعودية','Saudi Skills')}</b><br>${tx('الأمانة العامة للمسابقات الوطنية للمهارات','General Secretariat of the National Skills Competitions')}</div>
+    ${contact}
   </div>`;
 }
 
