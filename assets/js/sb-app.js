@@ -731,6 +731,30 @@
   };
   A.whenReady.then(() => { if ((role() === 'admin' || role() === 'od') && gCid()) gLoad().catch(() => {}); });
 
+  /* ---------- Edit a published file's details (title, category, version, audience, skills, expiry, read confirmation) ---------- */
+  const feChips = () => { const v = state.feSk || 'all'; return `<label class="chip ${v === 'all' ? 'on' : ''}" style="cursor:pointer" onclick="feSkT('all')">${tx('كل المهارات', 'All skills')}</label>` + allSk().map(s => `<label class="chip ${v !== 'all' && v.includes(s.n) ? 'on' : ''}" style="cursor:pointer" title="${esc(skName(s))}" onclick="feSkT('${s.n}')">${s.n}</label>`).join(''); };
+  window.feSkT = function (n) { let v = state.feSk || 'all'; if (n === 'all') v = 'all'; else { v = v === 'all' ? [] : v.slice(); v = v.includes(n) ? v.filter(x => x !== n) : v.concat([n]); if (!v.length) v = 'all'; } state.feSk = v; const b = document.getElementById('fe-sk'); if (b) b.innerHTML = feChips(); };
+  window.fileEdit = function (fid) {
+    const f = filesList().find(x => x.id === fid); if (!f) return; state.feSk = f.skills === 'all' ? 'all' : (f.skills || []).slice();
+    const chk = 'style="width:18px;height:18px"';
+    modal(tx('تعديل بيانات الملف', 'Edit file details'), `<div class="form">
+      ${fld(tx('العنوان', 'Title'), `<input id="fe-t" value="${esc(f.title || '')}">`, { req: 1, full: 1 })}
+      ${fld(tx('التصنيف', 'Category'), `<select id="fe-c">${FILE_CATS.map(c => `<option value="${c[0]}" ${f.cat === c[0] ? 'selected' : ''}>${tx(c[1], c[2])}</option>`).join('')}</select>`)}${fld(tx('رقم الإصدار', 'Version'), `<input id="fe-v" value="${esc(f.ver || '')}">`)}
+      ${fld(tx('الفئة المستهدفة', 'Audience'), `<div style="display:flex;gap:18px;flex-wrap:wrap;padding-top:6px"><label style="display:inline-flex;gap:6px;align-items:center;white-space:nowrap"><input type="checkbox" id="fe-ae" ${f.aud && f.aud.exp ? 'checked' : ''} ${chk}> ${tx('الخبراء', 'Experts')}</label><label style="display:inline-flex;gap:6px;align-items:center;white-space:nowrap"><input type="checkbox" id="fe-ac" ${f.aud && f.aud.comp ? 'checked' : ''} ${chk}> ${tx('المتسابقون المفعّلون', 'Activated competitors')}</label></div>`, { full: 1 })}
+      ${fld(tx('المهارات', 'Skills'), `<div class="toolbar" id="fe-sk" style="flex-wrap:wrap;gap:6px">${feChips()}</div>`, { full: 1 })}
+      ${fld(tx('تاريخ الانتهاء (اختياري)', 'Expiry (optional)'), `<input id="fe-x" type="date" value="${esc(f.exp || '')}">`)}${fld(tx('يتطلب تأكيد الاطلاع', 'Requires read confirmation'), `<label style="display:inline-flex;gap:6px;align-items:center;padding-top:6px"><input type="checkbox" id="fe-k" ${f.ack ? 'checked' : ''} ${chk}> ${tx('نعم', 'Yes')}</label>`)}</div>`,
+      `<button class="btn sec" onclick="closeModal()">${tx('إلغاء', 'Cancel')}</button><button class="btn" onclick="fileEditSave('${fid}')">${tx('حفظ التعديل', 'Save changes')}</button>`);
+  };
+  window.fileEditSave = async function (fid) {
+    const g = id => document.getElementById(id); const t = g('fe-t').value.trim(); if (!t) { toast(tx('العنوان مطلوب', 'Title is required')); return; }
+    const ae = g('fe-ae').checked, ac = g('fe-ac').checked; if (!ae && !ac) { toast(tx('اختر الفئة المستهدفة', 'Choose the audience')); return; }
+    const old = filesList().find(x => x.id === fid); if (!old) return;
+    if (ac && !(old.aud && old.aud.comp) && !(await confirmBox(tx('سيظهر الملف للمتسابقين. تأكد أنه لا يحتوي مشروع اختبار غير معلن. متابعة؟', 'Visible to competitors. Make sure it holds no unpublished test project. Continue?')))) return;
+    const ss = state.feSk || 'all'; const skills = ss === 'all' || !ss.length ? 'all' : ss.slice().sort();
+    const L2 = filesList().map(f => f.id === fid ? Object.assign({}, f, { title: t, cat: g('fe-c').value, ver: g('fe-v').value.trim(), aud: { exp: ae, comp: ac }, skills, exp: g('fe-x').value, ack: g('fe-k').checked }) : f);
+    await filesSave(L2); await auditLog('—', `تعديل بيانات ملف: ${t}`); closeModal(); toast(tx('حُفظ التعديل', 'Changes saved')); render();
+  };
+
   const _pp = pagePortal;
   pagePortal = function (sub) {
     if (sub !== 'users') { const h0 = _pp(sub); return role() === 'admin' ? h0 : h0.replace(/<a href="#portal-users"[^>]*>[\s\S]*?<\/a>/, ''); }
