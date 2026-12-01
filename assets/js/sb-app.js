@@ -59,11 +59,11 @@
         ${fld(tx('الرقم السري', 'Password'), '<input id="ss-pw" type="password" dir="ltr" autocomplete="current-password" required>', { full: 1 })}
         <button class="btn" id="ss-go" type="submit" style="width:100%">${tx('دخول', 'Sign in')}</button>
       </form>
-      ${(window.SS_CONFIG || {}).MAIL_READY ? `<p style="margin:14px 0 0;text-align:center"><a href="#" onclick="return ssForgot()">${tx('نسيت الرقم السري؟', 'Forgot your password?')}</a></p>` : `<p class="stat-l" style="margin:14px 0 0;text-align:center">${tx('نسيت الرقم السري؟ تواصل مع مدير النظام لإعادة تعيينه.', 'Forgot your password? Ask the administrator to reset it.')}</p>`}
+      <p style="margin:14px 0 0;text-align:center"><a href="#" onclick="return ssForgot()">${tx('نسيت كلمة المرور؟', 'Forgot your password?')}</a></p>
       <p class="stat-l" style="margin:14px 0 0;text-align:center">${tx('للمتقدمين قبل تفعيل الحساب:', 'Applicants before activation:')} <a href="#track">${tx('متابعة الطلب', 'Track an application')}</a></p>`);
   }
   function changeScreen() {
-    if (tempExpired() && !recovery) return box(`<h2 class="t" style="margin:0 0 8px">${tx('انتهت صلاحية الرقم السري الأولي', 'Your initial password has expired')}</h2><p>${tx('تواصل مع مدير النظام لإعادة تعيينه، أو استخدم «نسيت الرقم السري».', 'Ask the administrator to reset it, or use "Forgot your password".')}</p><div class="toolbar" style="margin-top:12px"><button class="btn sec" onclick="ssLogout()">${tx('خروج', 'Sign out')}</button></div>`);
+    if (tempExpired() && !recovery) return box(`<h2 class="t" style="margin:0 0 8px">${tx('انتهت صلاحية الرقم السري الأولي', 'Your initial password has expired')}</h2><p>${tx('تواصل مع مدير النظام لإعادة تعيينه، أو استخدم «نسيت كلمة المرور؟» في صفحة الدخول.', 'Ask the administrator to reset it, or use "Forgot your password".')}</p><div class="toolbar" style="margin-top:12px"><button class="btn sec" onclick="ssLogout()">${tx('خروج', 'Sign out')}</button></div>`);
     return box(`<h2 class="t" style="margin:0 0 6px">${tx('غيّر رقمك السري', 'Change your password')}</h2><p class="stat-l" style="margin:0 0 16px">${tx('مطلوب قبل استخدام البوابة. 8 أحرف على الأقل، وفيه حرف ورقم ورمز.', 'Required before using the portal. At least 8 characters with a letter, a number and a symbol.')}</p>
       <form onsubmit="return ssChange(event)" class="form" style="grid-template-columns:1fr">
         ${fld(tx('الرقم السري الجديد', 'New password'), '<input id="ss-n1" type="password" dir="ltr" autocomplete="new-password" required>', { full: 1 })}
@@ -84,13 +84,60 @@
     return false; /* page reloads on sign-in */
   };
   window.ssForgot = function () {
-    modal(tx('استعادة الرقم السري', 'Reset password'), fld(tx('البريد الإلكتروني', 'Email'), '<input id="ss-fe" type="email" dir="ltr">', { full: 1 }), `<button class="btn sec" onclick="closeModal()">${tx('إلغاء', 'Cancel')}</button><button class="btn" onclick="ssForgotGo()">${tx('إرسال الرابط', 'Send link')}</button>`);
+    modal(tx('نسيت كلمة المرور', 'Forgot your password'), fld(tx('البريد الإلكتروني', 'Email'), '<input id="ss-fe" type="email" dir="ltr" autocomplete="username">', { full: 1 }), `<button class="btn sec" onclick="closeModal()">${tx('إلغاء', 'Cancel')}</button><button class="btn" id="ss-fg" onclick="ssForgotGo()">${tx('إرسال الرابط', 'Send link')}</button>`);
     return false;
   };
+  /* The answer is the same whatever the address is, so the page never tells who has an account. */
   window.ssForgotGo = async function () {
-    const em = (document.getElementById('ss-fe').value || '').trim(); if (!em) return;
-    await sb.auth.resetPasswordForEmail(em, { redirectTo: location.origin + '/#login' });
-    closeModal(); toast(tx('إن كان البريد مسجلاً فسيصلك رابط الاستعادة خلال دقائق.', 'If the email is registered, a reset link will arrive shortly.'));
+    const em = (document.getElementById('ss-fe').value || '').trim();
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(em)) { toast(tx('اكتب بريداً إلكترونياً صحيحاً.', 'Enter a valid email address.')); return; }
+    const b = document.getElementById('ss-fg'); if (b) b.disabled = true;
+    try { await sb.rpc('forgot_password', { p_email: em }); } catch (e) {}
+    modal(tx('نسيت كلمة المرور', 'Forgot your password'), `<p style="margin:0">${tx('إن كان هذا البريد مسجلاً ومفعّلاً، ستصلك رسالة فيها رابط لتعيين كلمة مرور جديدة.', 'If this email is registered and active, you will receive a message with a link to set a new password.')}</p>`, `<button class="btn" onclick="closeModal()">${tx('إغلاق', 'Close')}</button>`);
+  };
+  /* ---------- set a new password from the e-mailed link (#reset-<token>) ---------- */
+  const RST = { tok: '', st: 'none' };
+  function resetScreen() {
+    const back = `<p style="margin:14px 0 0;text-align:center"><a href="#login">${tx('صفحة الدخول', 'Sign-in page')}</a></p>`;
+    if (RST.st === 'checking') return loadingScreen();
+    if (RST.st === 'done') return box(`<h2 class="t" style="margin:0 0 8px">${tx('تم تغيير كلمة المرور', 'Password changed')}</h2><p style="margin:0 0 14px">${tx('ادخل الآن بكلمة المرور الجديدة.', 'Sign in now with the new password.')}</p><a class="btn" href="#login" style="width:100%;text-align:center">${tx('الدخول', 'Sign in')}</a>`);
+    if (RST.st !== 'valid') return box(`<h2 class="t" style="margin:0 0 8px">${tx('الرابط غير صالح', 'This link is not valid')}</h2><p style="margin:0">${tx('انتهت صلاحية الرابط أو سبق استخدامه. اطلب رابطاً جديداً من «نسيت كلمة المرور؟» في صفحة الدخول.', 'The link has expired or was already used. Ask for a new one from "Forgot your password?" on the sign-in page.')}</p>${back}`);
+    return box(`<h2 class="t" style="margin:0 0 6px">${tx('تعيين كلمة مرور جديدة', 'Set a new password')}</h2><p class="stat-l" style="margin:0 0 16px">${tx('8 أحرف على الأقل، وفيها حرف ورقم ورمز.', 'At least 8 characters with a letter, a number and a symbol.')}</p>
+      <form onsubmit="return ssReset(event)" class="form" style="grid-template-columns:1fr">
+        ${fld(tx('كلمة المرور الجديدة', 'New password'), '<input id="ss-r1" type="password" dir="ltr" autocomplete="new-password" required>', { full: 1 })}
+        ${fld(tx('تأكيد كلمة المرور', 'Confirm password'), '<input id="ss-r2" type="password" dir="ltr" autocomplete="new-password" required>', { full: 1 })}
+        <button class="btn" id="ss-rg" type="submit" style="width:100%">${tx('حفظ', 'Save')}</button>
+      </form>${back}`);
+  }
+  function resetRoute(r) {
+    const tok = r.slice(6);
+    try { if (sessionStorage.getItem('ss_rst_done')) { sessionStorage.removeItem('ss_rst_done'); RST.st = 'done'; } } catch (e) {}
+    if (/^[0-9a-f]{64}$/.test(tok) && tok !== RST.tok) {
+      RST.tok = tok; RST.st = 'checking';
+      try { history.replaceState(null, '', location.pathname + location.search + '#reset'); } catch (e) {}   /* keep the link out of the address bar and history */
+      (async () => { let v = 'invalid'; try { const q = await sb.rpc('reset_password', { p_token: tok }); if (!q.error) v = q.data; } catch (e) {} RST.st = v === 'valid' ? 'valid' : 'invalid'; if (route().startsWith('reset')) render(); })();
+    } else if (tok && tok !== RST.tok) { RST.tok = ''; RST.st = 'invalid'; }
+    else if (!RST.tok && RST.st !== 'done') RST.st = 'invalid';
+    return shell(resetScreen());
+  }
+  window.ssReset = async function (ev) {
+    ev.preventDefault(); const n1 = document.getElementById('ss-r1').value, n2 = document.getElementById('ss-r2').value;
+    if (n1 !== n2) { toast(tx('الكلمتان غير متطابقتين.', 'Passwords do not match.')); return false; }
+    if (!(n1.length >= 8 && /[A-Za-z]/.test(n1) && /\d/.test(n1) && /[^A-Za-z0-9]/.test(n1))) { toast(tx('8 أحرف على الأقل، وفيها حرف ورقم ورمز.', 'At least 8 characters with a letter, a number and a symbol.')); return false; }
+    const b = document.getElementById('ss-rg'); b.disabled = true;
+    let v = 'error'; try { const q = await sb.rpc('reset_password', { p_token: RST.tok, p_new: n1 }); if (!q.error) v = q.data; } catch (e) {}
+    b.disabled = false;
+    if (v === 'weak') { toast(tx('كلمة المرور ضعيفة.', 'Weak password.')); return false; }
+    if (v === 'error') { toast(tx('تعذّر الحفظ. حاول مرة أخرى.', 'Could not save. Please try again.')); return false; }
+    RST.tok = '';
+    if (v !== 'ok') { RST.st = 'invalid'; render(); return false; }
+    RST.st = 'done';
+    if (A.session) {   /* another account was open in this browser: close it, then show the result */
+      try { sessionStorage.setItem('ss_rst_done', '1'); } catch (e) {}
+      try { await sb.auth.signOut({ scope: 'local' }); } catch (e) {}
+      location.reload(); return false;
+    }
+    render(); return false;
   };
   window.ssChange = async function (ev) {
     ev.preventDefault(); const n1 = document.getElementById('ss-n1').value, n2 = document.getElementById('ss-n2').value;
@@ -147,6 +194,7 @@
     }
     let r = route();
     if (/access_token|type=recovery/.test(r)) { r = 'login'; }
+    if (r === 'reset' || r.startsWith('reset-')) return resetRoute(r);
     if (!guarded(r)) return _render();
     if (!A.ready) return shell(loadingScreen());
     if (!A.session) return shell(loginScreen());
