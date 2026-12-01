@@ -1544,7 +1544,9 @@ async function exportXLSX() {
   await saveFile(fileBase() + ' - ' + t('الخطة المالية', 'Financial plan') + '.xlsx', new Blob([out]));
 }
 
-render();
+/* the first paint can reach functions defined in the next script block (skill page, Saudi Skills page);
+   it must never stop the data from loading */
+try { render(); } catch (e) {}
 Store.init();
 
 </script><script>
