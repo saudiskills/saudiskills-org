@@ -5,7 +5,7 @@
   const A = window.SS_AUTH, sb = window.SB;
   const P = () => A.profile;
   const role = () => (A.ok() ? P().role : null);
-  const ROLE_L = { admin: ['مدير النظام', 'Administrator'], od: ['المندوب الرسمي', 'Official Delegate'], expert: ['خبير', 'Expert'], competitor: ['متسابق', 'Competitor'] };
+  const ROLE_L = { admin: ['مدير النظام', 'Administrator'], od: ['الممثل الرسمي', 'Official Delegate'], expert: ['خبير', 'Expert'], competitor: ['متسابق', 'Competitor'] };
   const rl = r => (ROLE_L[r] ? tx(ROLE_L[r][0], ROLE_L[r][1]) : r);
   const TEMP_H = 72;
   const tempExpired = () => P() && P().must_change && (Date.now() - new Date(P().temp_set_at).getTime()) / 36e5 > TEMP_H;
@@ -217,7 +217,7 @@
     const sugC = Store.list('competitors').filter(c => c.activated && c.email && !byEmail.has(c.email.toLowerCase()));
     const cnt = r => U.filter(u => u.role === r).length;
     const allOn = F.length && F.every(u => S.sel[u.id]);
-    return admHead(tx('الصلاحيات', 'Permissions'), tx('إدارة حسابات المستخدمين وأدوارهم. مدير النظام هو المندوب الفني. كل حساب جديد أو كلمة مرور يعيّنها المدير تُطلب من صاحبها تغييرها عند أول دخول.', 'Manage user accounts and roles. The administrator is the Technical Delegate. Any new account or password set by the administrator must be changed at first sign-in.')) +
+    return admHead(tx('الصلاحيات', 'Permissions'), tx('إدارة حسابات المستخدمين وأدوارهم. مدير النظام هو الممثل الفني. كل حساب جديد أو كلمة مرور يعيّنها المدير تُطلب من صاحبها تغييرها عند أول دخول.', 'Manage user accounts and roles. The administrator is the Technical Delegate. Any new account or password set by the administrator must be changed at first sign-in.')) +
     `<div class="stats" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin-bottom:14px">${['admin', 'od', 'expert', 'competitor'].map(r => `<div class="card" style="padding:12px 14px"><div class="stat-l">${rl(r)}</div><b style="font-size:22px">${cnt(r)}</b></div>`).join('')}</div>
     <div class="card"><div class="wk-h" style="flex-wrap:wrap;gap:8px"><h3 style="margin:0">${tx('المستخدمون', 'Users')} (${F.length}${F.length !== U.length ? ' / ' + U.length : ''})</h3>
       <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
@@ -366,7 +366,7 @@
   const mtStaff = () => ['admin', 'od'].includes(role());
   const mtMe = () => role();
   const mtName = () => (P() && (P().name || P().email)) || '';
-  const RL2 = { admin: ['المندوب الفني', 'Technical Delegate'], od: ['المندوب الرسمي', 'Official Delegate'], agent: ['وكيل المراسلات', 'Correspondence agent'] };
+  const RL2 = { admin: ['الممثل الفني', 'Technical Delegate'], od: ['الممثل الرسمي', 'Official Delegate'], agent: ['وكيل المراسلات', 'Correspondence agent'] };
   const rl2 = r => tx((RL2[r] || [r, r])[0], (RL2[r] || [r, r])[1]);
   const PR = { urgent: ['عاجل', 'Urgent', 0], important: ['مهم', 'Important', 1], info: ['للعلم', 'For information', 2] };
   const DEC = { approve: ['موافقة', 'Approve'], reject: ['رفض', 'Reject'], defer: ['تأجيل', 'Defer'], assign: ['تكليف', 'Assign'] };
