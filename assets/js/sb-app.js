@@ -17,7 +17,7 @@
 
   /* file viewer: files stored in the private bucket are opened through a short-lived signed link */
   const sbPath = u => (typeof u === 'string' && u.indexOf('#sbfile:') === 0) ? decodeURIComponent(u.slice(8)) : null;
-  async function sbSigned(u) { const r = await sb.storage.from('files').createSignedUrl(sbPath(u), 300); return r.data ? r.data.signedUrl : null; }
+  async function sbSigned(u) { return window.SS_SIGNED(sbPath(u)); }
   const _fileView = fileView;
   fileView = function (fid, key) {
     _fileView(fid, key);
@@ -727,8 +727,14 @@
   const _fileDel2 = fileDel;
   fileDel = async function (fid) {
     const f = filesList().find(x => x.id === fid); const dr = f && f.file && f.file.drive; await _fileDel2(fid);
-    if (dr && !filesList().find(x => x.id === fid) && G.tok && Date.now() < G.exp - 60000) { try { await gApi('files/' + encodeURIComponent(dr), { method: 'PATCH', body: JSON.stringify({ trashed: true }) }); } catch (e) {} }
+    // a deleted file must not stay open by link on Google Drive: move it to the Drive bin (asks for the Google account if needed)
+    if (dr && !filesList().find(x => x.id === fid)) { try { await gApi('files/' + encodeURIComponent(dr), { method: 'PATCH', body: JSON.stringify({ trashed: true }) }); } catch (e) { toast(tx('حُذف من الموقع، وتعذّر حذفه من Google Drive. احذفه من Drive يدوياً.', 'Removed here; delete it from Google Drive manually.')); } }
   };
+  /* link sharing on Google Drive follows the sharing chosen in the site: no audience = no public link */
+  async function driveLink(id, on) {
+    if (on) await gApi('files/' + encodeURIComponent(id) + '/permissions', { method: 'POST', body: JSON.stringify({ role: 'reader', type: 'anyone' }) });
+    else { try { await gApi('files/' + encodeURIComponent(id) + '/permissions/anyoneWithLink', { method: 'DELETE' }); } catch (e) { if (!/404/.test(String(e && e.message))) throw e; } }
+  }
   A.whenReady.then(() => { if ((role() === 'admin' || role() === 'od') && gCid()) gLoad().catch(() => {}); });
 
   /* ---------- Edit a published file's details (title, category, version, audience, skills, expiry, read confirmation) ---------- */
@@ -753,6 +759,8 @@
     if (ac && !(old.aud && old.aud.comp) && !(await confirmBox(tx('سيظهر الملف للمتسابقين. تأكد أنه لا يحتوي مشروع اختبار غير معلن. متابعة؟', 'Visible to competitors. Make sure it holds no unpublished test project. Continue?')))) return;
     const ss = state.feSk || 'all'; const skills = ss === 'all' || !ss.length ? 'all' : ss.slice().sort();
     const L2 = filesList().map(f => f.id === fid ? Object.assign({}, f, { title: t, cat: g('fe-c').value, ver: g('fe-v').value.trim(), aud: { exp: ae, comp: ac }, skills, exp: g('fe-x').value, ack: g('fe-k').checked }) : f);
+    const dr = old.file && old.file.drive, was = !!(old.aud && (old.aud.exp || old.aud.comp)), now = ae || ac;
+    if (dr && was !== now) { try { await driveLink(dr, now); } catch (e) { toast(tx('تعذّر تحديث مشاركة الملف في Google Drive، فلم يُحفظ التعديل.', 'Could not update sharing on Google Drive; nothing was saved.')); return; } }
     await filesSave(L2); await auditLog('—', `تعديل بيانات ملف: ${t}`); closeModal(); toast(tx('حُفظ التعديل', 'Changes saved')); render();
   };
 

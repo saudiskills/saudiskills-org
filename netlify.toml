@@ -10,6 +10,7 @@
     Referrer-Policy = "strict-origin-when-cross-origin"
     Permissions-Policy = "camera=(), microphone=(), geolocation=()"
     Strict-Transport-Security = "max-age=31536000; includeSubDomains"
+    Cross-Origin-Opener-Policy = "same-origin-allow-popups"
 
 [[headers]]
   for = "/assets/js/config.js"
@@ -65,9 +66,35 @@
 [[headers]]
   for = "/"
   [headers.values]
-    Content-Security-Policy = "default-src 'self'; script-src 'self' 'unsafe-inline' https://accounts.google.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https://*.supabase.co; connect-src 'self' https://*.supabase.co wss://*.supabase.co https://www.googleapis.com https://accounts.google.com; frame-src 'self' blob: https://*.supabase.co https://accounts.google.com; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'"
+    Content-Security-Policy = "default-src 'self'; script-src 'self' 'unsafe-inline' https://accounts.google.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https://effqwcadqczxoruceymq.supabase.co; connect-src 'self' https://effqwcadqczxoruceymq.supabase.co wss://effqwcadqczxoruceymq.supabase.co https://www.googleapis.com https://accounts.google.com; frame-src 'self' blob: https://effqwcadqczxoruceymq.supabase.co https://accounts.google.com; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'"
 
 [[headers]]
   for = "/index.html"
   [headers.values]
-    Content-Security-Policy = "default-src 'self'; script-src 'self' 'unsafe-inline' https://accounts.google.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https://*.supabase.co; connect-src 'self' https://*.supabase.co wss://*.supabase.co https://www.googleapis.com https://accounts.google.com; frame-src 'self' blob: https://*.supabase.co https://accounts.google.com; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'"
+    Content-Security-Policy = "default-src 'self'; script-src 'self' 'unsafe-inline' https://accounts.google.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https://effqwcadqczxoruceymq.supabase.co; connect-src 'self' https://effqwcadqczxoruceymq.supabase.co wss://effqwcadqczxoruceymq.supabase.co https://www.googleapis.com https://accounts.google.com; frame-src 'self' blob: https://effqwcadqczxoruceymq.supabase.co https://accounts.google.com; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'"
+
+# blocked internal paths show the page shell with status 404; they carry the same content policy
+[[headers]]
+  for = "/supabase/*"
+  [headers.values]
+    Content-Security-Policy = "default-src 'self'; script-src 'self' 'unsafe-inline' https://accounts.google.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https://effqwcadqczxoruceymq.supabase.co; connect-src 'self' https://effqwcadqczxoruceymq.supabase.co wss://effqwcadqczxoruceymq.supabase.co https://www.googleapis.com https://accounts.google.com; frame-src 'self' blob: https://effqwcadqczxoruceymq.supabase.co https://accounts.google.com; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'"
+[[headers]]
+  for = "/tools/*"
+  [headers.values]
+    Content-Security-Policy = "default-src 'self'; script-src 'self' 'unsafe-inline' https://accounts.google.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https://effqwcadqczxoruceymq.supabase.co; connect-src 'self' https://effqwcadqczxoruceymq.supabase.co wss://effqwcadqczxoruceymq.supabase.co https://www.googleapis.com https://accounts.google.com; frame-src 'self' blob: https://effqwcadqczxoruceymq.supabase.co https://accounts.google.com; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'"
+[[headers]]
+  for = "/docs/*"
+  [headers.values]
+    Content-Security-Policy = "default-src 'self'; script-src 'self' 'unsafe-inline' https://accounts.google.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https://effqwcadqczxoruceymq.supabase.co; connect-src 'self' https://effqwcadqczxoruceymq.supabase.co wss://effqwcadqczxoruceymq.supabase.co https://www.googleapis.com https://accounts.google.com; frame-src 'self' blob: https://effqwcadqczxoruceymq.supabase.co https://accounts.google.com; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'"
+[[headers]]
+  for = "/netlify/*"
+  [headers.values]
+    Content-Security-Policy = "default-src 'self'; script-src 'self' 'unsafe-inline' https://accounts.google.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https://effqwcadqczxoruceymq.supabase.co; connect-src 'self' https://effqwcadqczxoruceymq.supabase.co wss://effqwcadqczxoruceymq.supabase.co https://www.googleapis.com https://accounts.google.com; frame-src 'self' blob: https://effqwcadqczxoruceymq.supabase.co https://accounts.google.com; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'"
+[[headers]]
+  for = "/README.md"
+  [headers.values]
+    Content-Security-Policy = "default-src 'self'; script-src 'self' 'unsafe-inline' https://accounts.google.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https://effqwcadqczxoruceymq.supabase.co; connect-src 'self' https://effqwcadqczxoruceymq.supabase.co wss://effqwcadqczxoruceymq.supabase.co https://www.googleapis.com https://accounts.google.com; frame-src 'self' blob: https://effqwcadqczxoruceymq.supabase.co https://accounts.google.com; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'"
+[[headers]]
+  for = "/readme.md"
+  [headers.values]
+    Content-Security-Policy = "default-src 'self'; script-src 'self' 'unsafe-inline' https://accounts.google.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https://effqwcadqczxoruceymq.supabase.co; connect-src 'self' https://effqwcadqczxoruceymq.supabase.co wss://effqwcadqczxoruceymq.supabase.co https://www.googleapis.com https://accounts.google.com; frame-src 'self' blob: https://effqwcadqczxoruceymq.supabase.co https://accounts.google.com; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'"

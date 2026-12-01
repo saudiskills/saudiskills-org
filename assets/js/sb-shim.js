@@ -31,6 +31,14 @@
 
   /* ---------- db: collection(c).onSnapshot / doc(id).set / doc(id).delete ---------- */
   const KTK = {};
+  const ID_OK = /^[^'"<>&\\`\s]{1,200}$/;   // a document id never carries quotes, markup or spaces
+  // visitors' registration files live in their own bucket; older ones stay where they were
+  const signed = async path => {
+    const order = /^reg\//.test(path) ? ['reg', 'files'] : ['files'];
+    for (const b of order) { const r = await sb.storage.from(b).createSignedUrl(path, 300); if (r.data && r.data.signedUrl) return r.data.signedUrl; }
+    return null;
+  };
+  window.SS_SIGNED = signed;
   function makeDb() {
     return {
       collection(col) {
@@ -51,8 +59,15 @@
                 for (;;) {
                   const { data, error } = await sb.from('docs').select('id,data').eq('col', col).range(from, from + step - 1);
                   if (error) throw error;
-                  data.forEach(r => map.set(r.id, r));
+                  data.forEach(r => { if (ID_OK.test(r.id)) map.set(r.id, r); });
                   if (data.length < step) break; from += step;
+                }
+                // the files list and the final evaluation are hidden from experts / competitors; the database returns their own share
+                if (col === 'flow' && AUTH.ok() && (AUTH.profile.role === 'expert' || AUTH.profile.role === 'competitor')) {
+                  try { const f = await sb.rpc('my_files'); if (!f.error && Array.isArray(f.data)) map.set('files', { id: 'files', data: { list: f.data } }); } catch (e) {}
+                  if (AUTH.profile.role === 'competitor') {
+                    try { const d = await sb.rpc('my_docs'); if (!d.error && Array.isArray(d.data)) d.data.forEach(x => { if (x && ID_OK.test(x.id)) map.set(x.id, { id: x.id, data: x.data }); }); } catch (e) {}
+                  }
                 }
                 emit();
               } catch (e) { if (onErr) onErr({ code: e.code || 'error' }); return; }
@@ -60,7 +75,7 @@
               sb.channel('docs-' + col + '-' + Math.random().toString(36).slice(2))
                 .on('postgres_changes', { event: '*', schema: 'public', table: 'docs', filter: 'col=eq.' + col }, p => {
                   if (p.eventType === 'DELETE') { if (p.old && p.old.id) map.delete(p.old.id); }
-                  else if (p.new) map.set(p.new.id, { id: p.new.id, data: p.new.data });
+                  else if (p.new && ID_OK.test(p.new.id)) map.set(p.new.id, { id: p.new.id, data: p.new.data });
                   emit();
                 }).subscribe();
             })();
@@ -109,7 +124,7 @@
         const dir = role === 'anon' ? 'reg' : role === 'competitor' ? 'c' : 'shared';
         const safe = String(file.name || 'file').replace(/[^\w.\-]+/g, '_').slice(-80);
         const path = `${dir}/${crypto.randomUUID()}/${safe}`;
-        const { error } = await sb.storage.from('files').upload(path, file, { contentType: file.type || 'application/octet-stream', upsert: false });
+        const { error } = await sb.storage.from(role === 'anon' ? 'reg' : 'files').upload(path, file, { contentType: file.type || 'application/octet-stream', upsert: false });
         if (error) throw new Error(error.message);
         return { url: '#sbfile:' + path, name: file.name, size: file.size, type: file.type, path };
       }
@@ -120,9 +135,9 @@
     e.preventDefault(); e.stopPropagation();
     const path = decodeURIComponent(a.getAttribute('href').slice(8));
     const w = window.open('', '_blank');
-    const { data, error } = await sb.storage.from('files').createSignedUrl(path, 300);
-    if (error || !data) { if (w) w.close(); alert('تعذّر فتح الملف. قد لا تكون لديك صلاحية الاطلاع عليه.'); return; }
-    if (w) w.location = data.signedUrl; else location.href = data.signedUrl;
+    const url = await signed(path);
+    if (!url) { if (w) w.close(); alert('تعذّر فتح الملف. قد لا تكون لديك صلاحية الاطلاع عليه.'); return; }
+    if (w) w.location = url; else location.href = url;
   }, true);
 
   /* ---------- downloads ---------- */
