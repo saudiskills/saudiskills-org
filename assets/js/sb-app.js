@@ -511,7 +511,8 @@
   }
   admNational = function () {
     const T = admTabs('national', [['plan', 'منشئ خطة المسابقة', 'Plan builder'], ['host', 'مقرات الاستضافة', 'Hosting venues'], ['tpl', 'القالب الوطني للتجهيزات', 'National template'], ['boq', 'جداول الكميات', 'Bills of quantities'], ['prep', 'إسناد الاستعداد', 'Preparation delegation']]);
-    const body = T.cur === 'plan' ? stripPh(pPlans()) : T.cur === 'host' ? admHostPart() : T.cur === 'tpl' ? stripPh(pEquipment()) : T.cur === 'boq' ? stripPh(pReq()) : admPrepPart();
+    /* the plan page keeps its own header: it carries «خطة جديدة», the back link and the save buttons */
+    const body = T.cur === 'plan' ? pPlans() : T.cur === 'host' ? admHostPart() : T.cur === 'tpl' ? stripPh(pEquipment()) : T.cur === 'boq' ? stripPh(pReq()) : admPrepPart();
     return admHead(tx('المسابقة الوطنية', 'National competition'), tx('خطة المسابقة، ومقرات الاستضافة، والتجهيزات، وجداول الكميات، وإسناد متطلبات الاستعداد للخبراء.', 'Plan, venues, equipment, quantities and delegation.')) + T.html + body;
   };
   if (typeof ADM_PAGES === 'object' && ADM_PAGES) ADM_PAGES.national = admNational;
