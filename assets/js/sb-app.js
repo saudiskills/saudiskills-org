@@ -634,6 +634,103 @@
   if (typeof pXHome === 'function') { const _xh = pXHome; pXHome = function () { let h = _xh.apply(this, arguments); try { h = afterMain(h, (viewerSkills() || []).map(hostNote).join('')); } catch (e) {} return h; }; }
   if (typeof meHome === 'function') { const _mh = meHome; meHome = function (c) { let h = _mh.apply(this, arguments); try { h = afterMain(h, c && c.skill ? hostNote(c.skill) : ''); } catch (e) {} return h; }; }
 
+  /* ---------- Large files (> 50 MB) go to Google Drive: administrator / delegate only, resumable upload, one folder per skill,
+     shared by link. The site asks Google only for the files it creates itself (drive.file). Folder ids are kept in
+     flow/roles__drive (administrator and delegate only). ---------- */
+  const DRIVE_MIN = 50 * 1024 * 1024; const G = { tok: null, exp: 0, js: null };
+  const gCid = () => (window.SS_CONFIG || {}).GOOGLE_CLIENT_ID || '';
+  const gLoad = () => G.js || (G.js = new Promise((res, rej) => { const sc = document.createElement('script'); sc.src = 'https://accounts.google.com/gsi/client'; sc.onload = res; sc.onerror = () => { G.js = null; rej(new Error(tx('تعذّر الاتصال بخدمة Google.', 'Could not reach Google.'))); }; document.head.appendChild(sc); }));
+  async function gToken() {
+    if (G.tok && Date.now() < G.exp - 60000) return G.tok;
+    if (!gCid()) throw new Error(tx('لم يُضبط ربط Google Drive بعد.', 'Google Drive is not connected yet.'));
+    await gLoad();
+    return new Promise((res, rej) => {
+      const tc = google.accounts.oauth2.initTokenClient({ client_id: gCid(), scope: 'https://www.googleapis.com/auth/drive.file',
+        callback: r => { if (r && r.access_token) { G.tok = r.access_token; G.exp = Date.now() + (+r.expires_in || 3600) * 1000; res(G.tok); } else rej(new Error(tx('لم يكتمل الدخول إلى Google.', 'Google sign-in was not completed.'))); },
+        error_callback: () => rej(new Error(tx('لم يكتمل الدخول إلى Google (قد تكون النافذة المنبثقة محجوبة).', 'Google sign-in was not completed (popup may be blocked).'))) });
+      tc.requestAccessToken();
+    });
+  }
+  async function gApi(path, opt) {
+    const t = await gToken(); const o = opt || {};
+    const r = await fetch('https://www.googleapis.com/drive/v3/' + path, Object.assign({}, o, { headers: Object.assign({ Authorization: 'Bearer ' + t, 'Content-Type': 'application/json' }, o.headers || {}) }));
+    if (!r.ok) throw new Error('Google Drive ' + r.status); return r.status === 204 ? {} : r.json();
+  }
+  const gFolder = async (name, parent) => (await gApi('files?fields=id', { method: 'POST', body: JSON.stringify(Object.assign({ name, mimeType: 'application/vnd.google-apps.folder' }, parent ? { parents: [parent] } : {})) })).id;
+  const gAlive = async id => { try { const r = await gApi('files/' + encodeURIComponent(id) + '?fields=id,trashed'); return !r.trashed; } catch (e) { return false; } };
+  async function driveFolderFor(key, label) {
+    const d = JSON.parse(JSON.stringify(flowGet('roles__drive', null) || {})); delete d.id; d.f = d.f || {}; let ch = false;
+    if (!d.root || !(await gAlive(d.root))) { d.root = await gFolder('ملفات موقع المهارات السعودية'); d.f = {}; ch = true; }
+    if (!d.f[key] || !(await gAlive(d.f[key]))) { d.f[key] = await gFolder(label, d.root); ch = true; }
+    if (ch) await Store.put('flow', 'roles__drive', { root: d.root, f: d.f }); return d.f[key];
+  }
+  function driveTarget() {
+    let n = null; if (route() === 'portal-files') { const ss = state.flSk; if (Array.isArray(ss) && ss.length === 1) n = ss[0]; } else if (state.flowSkill) n = state.flowSkill;
+    const s = n && SKILLS.find(x => x.n === n); return s ? { key: s.n, label: `${s.n} ${s.ar} — ${s.en}` } : { key: 'shared', label: 'مشترك' };
+  }
+  const mb = b => b >= 1073741824 ? (b / 1073741824).toFixed(2) + ' GB' : Math.round(b / 1048576) + ' MB';
+  async function driveUpload(f) {
+    const tg = driveTarget(); await gToken();
+    modal(tx('رفع إلى Google Drive', 'Uploading to Google Drive'), `<p><b>${esc(f.name)}</b> · <span dir="ltr">${mb(f.size)}</span></p><progress id="dr-p" max="100" value="0" style="width:100%;height:18px"></progress><p class="stat-l" id="dr-t" dir="ltr">0%</p>`, '');
+    const prog = sent => { const p = document.getElementById('dr-p'), t = document.getElementById('dr-t'); const pc = Math.floor(sent / f.size * 100); if (p) p.value = pc; if (t) t.textContent = pc + '% · ' + mb(sent) + ' / ' + mb(f.size); };
+    try {
+      const folder = await driveFolderFor(tg.key, tg.label); const tok = await gToken();
+      const init = await fetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable&fields=id', { method: 'POST', headers: { Authorization: 'Bearer ' + tok, 'Content-Type': 'application/json; charset=UTF-8', 'X-Upload-Content-Type': f.type || 'application/octet-stream', 'X-Upload-Content-Length': String(f.size) }, body: JSON.stringify({ name: f.name, parents: [folder] }) });
+      const loc = init.ok && init.headers.get('Location'); if (!loc) throw new Error('Google Drive ' + init.status);
+      const CH = 16 * 1024 * 1024; let off = 0, id = null, fails = 0;
+      const next = r => { const m = /bytes=0-(\d+)/.exec(r.headers.get('Range') || ''); return m ? +m[1] + 1 : null; };
+      while (!id) {
+        const end = Math.min(off + CH, f.size); let r;
+        try { r = await fetch(loc, { method: 'PUT', headers: { 'Content-Range': `bytes ${off}-${end - 1}/${f.size}` }, body: f.slice(off, end) }); }
+        catch (e) {
+          if (++fails > 8) throw new Error(tx('انقطع الاتصال أثناء الرفع.', 'Connection lost during upload.'));
+          await new Promise(z => setTimeout(z, 2000 * fails));
+          try { const q = await fetch(loc, { method: 'PUT', headers: { 'Content-Range': `bytes */${f.size}` } }); if (q.status === 200 || q.status === 201) { id = (await q.json()).id; break; } if (q.status === 308) { const n = next(q); if (n != null) off = n; } } catch (e2) {}
+          continue;
+        }
+        if (r.status === 200 || r.status === 201) { id = (await r.json()).id; break; }
+        if (r.status === 308) { const n = next(r); off = n != null ? n : end; fails = 0; prog(off); continue; }
+        if (r.status >= 500 && ++fails <= 8) { await new Promise(z => setTimeout(z, 2000 * fails)); continue; }
+        throw new Error('Google Drive ' + r.status);
+      }
+      prog(f.size);
+      await gApi('files/' + encodeURIComponent(id) + '/permissions', { method: 'POST', body: JSON.stringify({ role: 'reader', type: 'anyone' }) });
+      closeModal();
+      return { name: f.name, size: f.size, at: todayISO(), url: 'https://drive.google.com/file/d/' + id + '/view', drive: id };
+    } catch (e) { closeModal(); throw e; }
+  }
+  const upReason = e => { const m = String((e && e.message) || ''); return /maximum allowed size|too large|413/i.test(m) ? tx('حجم الملف يتجاوز الحد المسموح (50 م.ب).', 'The file exceeds the size limit (50 MB).') : /row-level security|mime|not allowed|403/i.test(m) ? tx('نوع الملف غير مسموح لهذا الحساب.', 'This file type is not allowed for this account.') : m; };
+  const _upAsset = upAsset;
+  upAsset = async function (f) {
+    try {
+      if (f && f.size > DRIVE_MIN) {
+        if (role() !== 'admin' && role() !== 'od') throw new Error(tx('حجم الملف يتجاوز الحد المسموح (50 م.ب).', 'The file exceeds the size limit (50 MB).'));
+        return await driveUpload(f);
+      }
+      return await _upAsset(f);
+    } catch (e) { const why = upReason(e); if (why) setTimeout(() => toast(tx('تعذّر رفع الملف: ', 'Upload failed: ') + why), 80); throw e; }
+  };
+  /* files on Drive open in a new tab; types the browser cannot preview download directly */
+  const _fileView2 = fileView;
+  fileView = function (fid, key) {
+    const f = filesList().find(x => x.id === fid); const fl = (f && f.file) || {}; const nm = fl.name || '';
+    if (f && fl.drive) { if (key) fileMarkRead(fid, key); window.open(fl.url, '_blank', 'noopener'); setTimeout(render, 300); return; }
+    if (f && fl.url && !/\.(pdf|png|jpe?g|gif|webp)$/i.test(nm)) { if (key) fileMarkRead(fid, key); fileDl(fid); setTimeout(render, 300); return; }
+    return _fileView2(fid, key);
+  };
+  const _fileDl2 = fileDl;
+  fileDl = async function (fid) {
+    const f = filesList().find(x => x.id === fid); const fl = (f && f.file) || {};
+    if (fl.drive) { window.open('https://drive.google.com/uc?export=download&id=' + encodeURIComponent(fl.drive), '_blank', 'noopener'); return; }
+    return _fileDl2(fid);
+  };
+  const _fileDel2 = fileDel;
+  fileDel = async function (fid) {
+    const f = filesList().find(x => x.id === fid); const dr = f && f.file && f.file.drive; await _fileDel2(fid);
+    if (dr && !filesList().find(x => x.id === fid) && G.tok && Date.now() < G.exp - 60000) { try { await gApi('files/' + encodeURIComponent(dr), { method: 'PATCH', body: JSON.stringify({ trashed: true }) }); } catch (e) {} }
+  };
+  A.whenReady.then(() => { if ((role() === 'admin' || role() === 'od') && gCid()) gLoad().catch(() => {}); });
+
   const _pp = pagePortal;
   pagePortal = function (sub) {
     if (sub !== 'users') { const h0 = _pp(sub); return role() === 'admin' ? h0 : h0.replace(/<a href="#portal-users"[^>]*>[\s\S]*?<\/a>/, ''); }
