@@ -765,10 +765,12 @@
   window.fileEditSave = async function (fid) {
     const g = id => document.getElementById(id); const t = g('fe-t').value.trim(); if (!t) { toast(tx('العنوان مطلوب', 'Title is required')); return; }
     const ae = g('fe-ae').checked, ac = g('fe-ac').checked;
+    // read the whole form now: the confirmation below replaces the dialog
+    const fv = { cat: g('fe-c').value, ver: g('fe-v').value.trim(), exp: g('fe-x').value, ack: g('fe-k').checked };
     const old = filesList().find(x => x.id === fid); if (!old) return;
     if (ac && !(old.aud && old.aud.comp) && !(await confirmBox(tx('سيظهر الملف للمتسابقين. تأكد أنه لا يحتوي مشروع اختبار غير معلن. متابعة؟', 'Visible to competitors. Make sure it holds no unpublished test project. Continue?')))) return;
     const ss = state.feSk || 'all'; const skills = ss === 'all' || !ss.length ? 'all' : ss.slice().sort();
-    const L2 = filesList().map(f => f.id === fid ? Object.assign({}, f, { title: t, cat: g('fe-c').value, ver: g('fe-v').value.trim(), aud: { exp: ae, comp: ac }, skills, exp: g('fe-x').value, ack: g('fe-k').checked }) : f);
+    const L2 = filesList().map(f => f.id === fid ? Object.assign({}, f, { title: t, cat: fv.cat, ver: fv.ver, aud: { exp: ae, comp: ac }, skills, exp: fv.exp, ack: fv.ack }) : f);
     const dr = old.file && old.file.drive, was = !!(old.aud && (old.aud.exp || old.aud.comp)), now = ae || ac;
     if (dr && was !== now) { try { await driveLink(dr, now); } catch (e) { toast(tx('تعذّر تحديث مشاركة الملف في Google Drive، فلم يُحفظ التعديل.', 'Could not update sharing on Google Drive; nothing was saved.')); return; } }
     await filesSave(L2); await auditLog('—', `تعديل بيانات ملف: ${t}`); closeModal(); toast(tx('حُفظ التعديل', 'Changes saved')); render();
