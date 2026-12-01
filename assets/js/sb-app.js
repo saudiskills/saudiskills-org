@@ -492,6 +492,34 @@
 
   /* add the page to the administrator menu */
   if (Array.isArray(PORTAL) && !PORTAL.some(p => p[0] === 'users')) { const i = PORTAL.findIndex(p => p[0] === 'settings'); PORTAL.splice(i < 0 ? PORTAL.length : i, 0, ['users', 'الصلاحيات', 'Permissions']); }
+  /* ---------- Hosting venues of the local competition (flow/hosts): set by the administrator or the delegate,
+     shown to the skill expert and to the competitor on their home page ---------- */
+  const hostDoc = () => flowGet('hosts', { map: {} });
+  const hostOf = n => ((hostDoc().map || {})[n] || {});
+  window.hostSet = async function (n, k, v) {
+    const d = JSON.parse(JSON.stringify(hostDoc())); delete d.id; d.map = d.map || {}; d.map[n] = Object.assign({}, d.map[n] || {}, { [k]: String(v || '').trim() });
+    if (!d.map[n].host && !d.map[n].region) delete d.map[n];
+    await Store.put('flow', 'hosts', d); render();
+  };
+  function admHostPart() {
+    const m = hostDoc().map || {}; const names = [...new Set(Object.values(m).map(x => x.host).filter(Boolean))];
+    const by = {}; Object.keys(m).forEach(n => { if (m[n].host) (by[m[n].host] = by[m[n].host] || []).push(n); });
+    return `<div class="card"><p class="stat-l">${tx('حدّد لكل مهارة الجهة التي تستضيف مسابقتها المحلية. يظهر المقر لخبير المهارة وللمتسابق في صفحته الرئيسية.', 'Set the venue hosting each skill. It is shown to the skill expert and the competitor.')}</p>
+      ${Object.keys(by).length ? `<div class="toolbar" style="flex-wrap:wrap">${Object.keys(by).map(h => `<span class="badge b-blue" style="font-size:13px;padding:5px 10px">${esc(h)}: ${by[h].sort().join('، ')}</span>`).join('')}</div>` : ''}
+      <datalist id="host-dl">${names.map(h => `<option value="${esc(h)}">`).join('')}</datalist>
+      <div class="tbl-wrap"><table class="bq-tbl"><thead><tr><th>${tx('المهارة', 'Skill')}</th><th>${tx('مقر الاستضافة', 'Hosting venue')}</th><th>${tx('المنطقة', 'Region')}</th></tr></thead><tbody>${allSk().map(s => { const x = m[s.n] || {}; return `<tr><td>${s.n} ${esc(skName(s))}</td><td><input list="host-dl" value="${esc(x.host || '')}" style="min-width:220px" placeholder="${tx('مثال: الكلية التقنية بـ…', 'e.g. Technical College of …')}" onchange="hostSet('${s.n}','host',this.value)"></td><td><select onchange="hostSet('${s.n}','region',this.value)"><option value="">—</option>${REGIONS.map(r => `<option value="${r[0]}" ${x.region === r[0] ? 'selected' : ''}>${tx(r[1], r[2])}</option>`).join('')}</select></td></tr>`; }).join('')}</tbody></table></div></div>`;
+  }
+  admNational = function () {
+    const T = admTabs('national', [['plan', 'منشئ خطة المسابقة', 'Plan builder'], ['host', 'مقرات الاستضافة', 'Hosting venues'], ['tpl', 'القالب الوطني للتجهيزات', 'National template'], ['boq', 'جداول الكميات', 'Bills of quantities'], ['prep', 'إسناد الاستعداد', 'Preparation delegation']]);
+    const body = T.cur === 'plan' ? stripPh(pPlans()) : T.cur === 'host' ? admHostPart() : T.cur === 'tpl' ? stripPh(pEquipment()) : T.cur === 'boq' ? stripPh(pReq()) : admPrepPart();
+    return admHead(tx('المسابقة الوطنية', 'National competition'), tx('خطة المسابقة، ومقرات الاستضافة، والتجهيزات، وجداول الكميات، وإسناد متطلبات الاستعداد للخبراء.', 'Plan, venues, equipment, quantities and delegation.')) + T.html + body;
+  };
+  if (typeof ADM_PAGES === 'object' && ADM_PAGES) ADM_PAGES.national = admNational;
+  const hostNote = n => { const x = hostOf(n); return x.host ? `<div class="conn b-blue" style="margin-bottom:12px">${tx('مقر استضافة المسابقة المحلية للمهارة', 'Local competition venue for skill')} ${esc(n)}: <b>${esc(x.host)}</b></div>` : ''; };
+  const afterMain = (h, add) => { if (!add) return h; const i = h.indexOf('<main>'); return i >= 0 ? h.slice(0, i + 6) + add + h.slice(i + 6) : add + h; };
+  if (typeof pXHome === 'function') { const _xh = pXHome; pXHome = function () { let h = _xh.apply(this, arguments); try { h = afterMain(h, (viewerSkills() || []).map(hostNote).join('')); } catch (e) {} return h; }; }
+  if (typeof meHome === 'function') { const _mh = meHome; meHome = function (c) { let h = _mh.apply(this, arguments); try { h = afterMain(h, c && c.skill ? hostNote(c.skill) : ''); } catch (e) {} return h; }; }
+
   const _pp = pagePortal;
   pagePortal = function (sub) {
     if (sub !== 'users') { const h0 = _pp(sub); return role() === 'admin' ? h0 : h0.replace(/<a href="#portal-users"[^>]*>[\s\S]*?<\/a>/, ''); }
