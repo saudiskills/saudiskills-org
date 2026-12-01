@@ -213,6 +213,7 @@
         <select class="sel-status" onchange="state.ssU.fs=this.value;render()"><option value="">${tx('كل الحالات', 'All statuses')}</option>${Object.keys(ST_L).map(k => `<option value="${k}" ${S.fs === k ? 'selected' : ''}>${tx(ST_L[k][0], ST_L[k][1])}</option>`).join('')}</select>
         <button class="btn sec sm" onclick="ssReload()">${tx('تحديث', 'Refresh')}</button>
         <button class="btn sec sm" onclick="ssBackup()">${tx('تنزيل نسخة احتياطية', 'Download backup')}</button>
+        <button class="btn sec sm" onclick="ssSnaps()">${tx('النسخ اليومية', 'Daily snapshots')}</button>
       </div></div>
     ${sel.length ? `<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;background:#f4f1fb;border:1px solid #ddd5f3;border-radius:12px;padding:10px 12px;margin:10px 0">
       <b>${tx('المحدَّدون:', 'Selected:')} ${sel.length}</b>
@@ -257,6 +258,18 @@
     const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(r.data)], { type: 'application/json' }));
     a.download = 'saudiskills-backup-' + new Date().toISOString().slice(0, 10) + '.json'; document.body.appendChild(a); a.click(); a.remove();
     toast(tx(`نُزّلت النسخة: ${(r.data.docs || []).length} مستند. احفظها في مكان آمن؛ فيها بيانات شخصية.`, `Backup downloaded: ${(r.data.docs || []).length} documents. Keep it safe.`));
+  };
+  /* daily snapshots kept inside the database for 14 days (taken automatically at 03:00 Riyadh) */
+  window.ssSnaps = async function () {
+    const r = await sb.rpc('admin_snaps'); if (r.error) { toast(errMsg(r.error.message)); return; }
+    modal(tx('النسخ اليومية التلقائية', 'Automatic daily snapshots'), `<p class="stat-l">${tx('تُحفظ نسخة كل يوم الساعة 3:00 فجراً داخل قاعدة البيانات وتبقى 14 يوماً. تحمي من الحذف أو التعديل الخاطئ، ولا تغني عن تنزيل نسخة خارجية دورياً.', 'A snapshot is saved daily at 03:00 inside the database and kept for 14 days. It protects against mistaken edits; still download an external copy regularly.')}</p>` +
+      ((r.data || []).map(x => `<div class="task" style="gap:8px"><span><b>${esc(x.day)}</b><span class="stat-l" style="display:block">${tx(`${x.n_docs} مستند`, `${x.n_docs} documents`)}</span></span><button class="btn sec sm" onclick="ssSnapGet('${esc(x.day)}')">${tx('تنزيل', 'Download')}</button></div>`).join('') || `<p class="stat-l">—</p>`),
+      `<button class="btn" onclick="closeModal()">${tx('إغلاق', 'Close')}</button>`);
+  };
+  window.ssSnapGet = async function (day) {
+    const r = await sb.rpc('admin_snap_get', { p_day: day }); if (r.error || !r.data) { toast(errMsg((r.error || {}).message || 'not found')); return; }
+    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(r.data)], { type: 'application/json' }));
+    a.download = 'saudiskills-snapshot-' + day + '.json'; document.body.appendChild(a); a.click(); a.remove();
   };
   window.ssSelAll = function (on) { filtered().forEach(u => { state.ssU.sel[u.id] = on; }); render(); };
   window.ssBulk = async function (action, ids, extra) {
@@ -352,11 +365,21 @@
   }
   let mtChan = null;
   function mtWatch() { if (mtChan || !mtStaff()) return; mtChan = sb.channel('mtasks-' + Math.random().toString(36).slice(2)).on('postgres_changes', { event: '*', schema: 'public', table: 'docs', filter: 'col=eq.mtasks' }, () => mtLoad(true)).subscribe(); }
+  /* Saved as a field-level patch inside the database (mtask_save): notes are appended and "seen" stamps merged
+     atomically, so the administrator and the official delegate never overwrite each other's edits. */
   async function mtPut(id, data) {
     const d = Object.assign({}, data); delete d.id;
-    const r = await sb.from('docs').upsert({ col: 'mtasks', id, data: d }, { onConflict: 'col,id' });
+    const cur = (MT.list || []).find(x => x.id === id); const patch = {}; let note = null; const seen = {};
+    const J = v => JSON.stringify(v === undefined ? null : v);
+    new Set(Object.keys(d).concat(cur ? Object.keys(cur) : [])).forEach(k => {
+      if (k === 'id' || k === 'notes' || k === 'seen') return;
+      if (!cur || J(d[k]) !== J(cur[k])) patch[k] = d[k] === undefined ? null : d[k];
+    });
+    const cn = cur ? (cur.notes || []).length : 0, dn = d.notes || []; if (dn.length > cn) note = dn[dn.length - 1];
+    const cs = cur ? (cur.seen || {}) : {}; Object.keys(d.seen || {}).forEach(k => { if (d.seen[k] !== cs[k]) seen[k] = d.seen[k]; });
+    const r = await sb.rpc('mtask_save', { p_id: id, p_patch: patch, p_note: note, p_seen: seen });
     if (r.error) { toast(tx('تعذّر الحفظ', 'Could not save') + ' (' + r.error.message + ')'); return false; }
-    const i = (MT.list || []).findIndex(x => x.id === id); const row = Object.assign({ id }, d);
+    const i = (MT.list || []).findIndex(x => x.id === id); const row = Object.assign({ id }, r.data || d);
     if (i >= 0) MT.list[i] = row; else (MT.list = MT.list || []).push(row); return true;
   }
   const mtGet = id => (MT.list || []).find(x => x.id === id);
