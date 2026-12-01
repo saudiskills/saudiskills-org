@@ -522,10 +522,104 @@
       <datalist id="host-dl">${names.map(h => `<option value="${esc(h)}">`).join('')}</datalist>
       <div class="tbl-wrap"><table class="bq-tbl"><thead><tr><th>${tx('المهارة', 'Skill')}</th><th>${tx('مقر الاستضافة', 'Hosting venue')}</th><th>${tx('المنطقة', 'Region')}</th></tr></thead><tbody>${allSk().map(s => { const x = m[s.n] || {}; return `<tr><td>${s.n} ${esc(skName(s))}</td><td><input list="host-dl" value="${esc(x.host || '')}" style="min-width:220px" placeholder="${tx('مثال: الكلية التقنية بـ…', 'e.g. Technical College of …')}" onchange="hostSet('${s.n}','host',this.value)"></td><td><select onchange="hostSet('${s.n}','region',this.value)"><option value="">—</option>${REGIONS.map(r => `<option value="${r[0]}" ${x.region === r[0] ? 'selected' : ''}>${tx(r[1], r[2])}</option>`).join('')}</select></td></tr>`; }).join('')}</tbody></table></div></div>`;
   }
+  /* ---------- Committees (flow/roles__committees): one national formation for all plans; administrator and
+     official delegate only (the "roles" prefix is not readable by experts or competitors). Names live in the
+     database only; this file carries roles and duties, never names. ---------- */
+  const CMT_DEF = [
+    { k: 'main', ar: 'اللجنة الرئيسية', en: 'Main committee', roles: ['رئيساً', 'عضو', 'عضو'], tasks: `# التخطيط والاعتماد
+إقرار الخطة الزمنية لأعمال المسابقة ومراحلها المختلفة.
+اعتماد أنظمة المسابقة ومعايير التقييم والخطط الخاصة بها.
+اعتماد مشروع ميزانية المسابقة وبنود الصرف المالية.
+# تشكيل اللجان والإشراف
+الموافقة على اللجان الفرعية ومهامها ورؤسائها.
+تشكيل اللجان وفرق العمل واعتماد مهامها والإشراف على كافة أعمال المسابقة.
+اعتماد الضوابط المؤهلة للترشيح ومعايير تقييم الطلبات.
+# النتائج والجوائز
+اعتماد النتائج النهائية للمسابقة والفائزين.
+إصدار قرارات منح الجوائز وإقرار مجالات منحها.
+# اتخاذ القرارات وحل الطوارئ
+اتخاذ القرارات اللازمة لحل المواقف الطارئة التي قد تطرأ أثناء التنفيذ.
+دراسة مقترحات تطوير المسابقة واعتماد برنامج الحفل الختامي.
+اعتماد الخطط الإعلامية والتعريف بالمسابقة على المستوى المحلي.` },
+    { k: 'tech', ar: 'اللجنة الفنية', en: 'Technical committee', roles: ['رئيس اللجنة'], tasks: `# وضع المعايير وإعداد الاختبارات
+إعداد الاختبارات الفنية للمسابقات المحلية، والتأكد من مواءمتها مع معايير المسابقات العالمية.
+تحديد الاختبارات التخصصية والمهارات المطلوبة لكل مجال من مجالات المسابقة.
+وضع آلية فرز المتقدمين.
+# الإشراف على التحكيم واعتماد النتائج
+الإشراف على لجان التحكيم لضمان تطبيق المعايير الدولية وضمان أفضل تقييم للمتسابقين.
+إعلان النتائج النهائية وأسماء الفائزين.
+# الإشراف الفني على التجهيزات
+الإشراف على تجهيز الورش ومقرات المنافسة والتأكد من مطابقتها للاشتراطات الفنية المطلوبة.
+متابعة تحديث قوائم البنية التحتية والاحتياجات الفنية اللازمة للمشاركة في المسابقات.
+# التنسيق مع الخبراء والجهات الدولية
+الارتباط بالمسؤولين الفنيين والخبراء المحليين والدوليين لضمان جودة التنظيم الفني.
+تأهيل الخبراء والمحكمين وتنمية قدراتهم للمنافسة وفق المعايير العالمية.` },
+    { k: 'org', ar: 'اللجنة التنظيمية', en: 'Organising committee', roles: ['رئيس اللجنة', 'عضو', 'المسؤول المالي', 'المسؤول الإداري', 'مسؤول المشتريات', 'مسؤول إعلامي'], tasks: `# التجهيزات والبيئة التنافسية
+التأكد من تجهيز مقرات المنافسة (الورش والقاعات) وفق الاشتراطات والمعايير المطلوبة، وتهيئة البيئة المناسبة لإجراء الفعاليات.
+# الجداول والترتيبات اللوجستية
+تنظيم جداول المنافسات، وتأمين المسارات المخططة للفعاليات وفق البرنامج المعتمد، وتنسيق أماكن إقامة المسابقة والأجهزة والأدوات والخامات اللازمة.
+تنظيم الحفل الختامي.
+# المشاركون والوفود
+استقبال المتسابقين والمحكمين والوفود، وتنظيم عملية تسجيلهم وتوزيعهم على فروع المسابقة، ومتابعة احتياجاتهم خلال فترة المنافسة.
+تنظيم الأنشطة الجانبية والجلسات التعريفية وورش العمل المصاحبة للمسابقة، والتنسيق مع الجهات المشاركة والراعية.
+# انسيابية التنفيذ الميداني
+متابعة سير العمل اليومي في مواقع المنافسة، وحل أي عقبات لوجستية طارئة، والتنسيق مع اللجان الأخرى لضمان تكامل الأدوار.
+# الإعلام والترويج
+الإشراف على المركز الإعلامي للمسابقة وتزويد وسائل الإعلام بالأخبار والتغطيات.
+التعاون مع إدارات العلاقات العامة والإعلام لتغطية المسابقات المحلية والترويج لها، وتغطية مشاركات المتسابقين في المسابقات الإقليمية والعالمية.
+تطبيق الخطط الإعلامية المعتمدة للتعريف بالمسابقة وإبراز أهدافها، وإبراز دور التدريب التقني والمهني في المجتمع.
+# الشؤون المالية والميزانية
+وضع الميزانية التقديرية للمسابقة والمراقبة المالية لخطة سير العمل.
+توفير كافة الاحتياجات الخاصة بالمسابقة وفق أوجه الصرف المعتمدة، والرفع بعد الانتهاء من المسابقة بالمصروفات ومستندات إثبات السداد.` }
+  ];
+  const cmtStaff = () => role() === 'admin' || role() === 'od';
+  const cmtDoc = () => { const d = flowGet('roles__committees', null) || {}; return { c: d.c || {}, sk: d.sk || {}, safety: d.safety || {} }; };
+  const cmtC = (d, k) => { const def = CMT_DEF.find(x => x.k === k); const c = d.c[k] || {}; return { members: c.members || def.roles.map(r => ({ name: '', role: r, note: '' })), tasks: c.tasks != null ? c.tasks : def.tasks }; };
+  const cmtSkills = () => { const set = new Set(); Store.list('plans').forEach(raw => { const p = upgradePlan(raw); (p.cities || []).forEach(c => (c.skills || []).forEach(k => set.add(k.n))); }); const all = allSk(); return set.size ? all.filter(s => set.has(s.n)) : all; };
+  const cmtHosts = () => [...new Set(Object.values(hostDoc().map || {}).map(x => x.host).filter(Boolean))];
+  const cmtChief = (d, n) => { const o = (d.sk[n] || {}).chief; return o != null && o !== '' ? o : (curExpert(n).name || ''); };
+  async function cmtSave(d) { await Store.put('flow', 'roles__committees', { v: 1, c: d.c, sk: d.sk, safety: d.safety }); render(); }
+  window.cmtM = async function (k, i, f, v) { const d = cmtDoc(); const c = cmtC(d, k); c.members = c.members.map(x => Object.assign({}, x)); if (!c.members[i]) return; c.members[i][f] = String(v || '').trim(); d.c[k] = c; await cmtSave(d); };
+  window.cmtAdd = async function (k) { const d = cmtDoc(); const c = cmtC(d, k); c.members = c.members.concat([{ name: '', role: 'عضو', note: '' }]); d.c[k] = c; await cmtSave(d); };
+  window.cmtDel = async function (k, i) { if (!(await confirmBox(tx('حذف هذا العضو من اللجنة؟', 'Remove this member?')))) return; const d = cmtDoc(); const c = cmtC(d, k); c.members = c.members.filter((x, j) => j !== i); d.c[k] = c; await cmtSave(d); };
+  window.cmtTasks = async function (k) { const el = document.getElementById('cmt-t-' + k); if (!el) return; const d = cmtDoc(); const c = cmtC(d, k); c.tasks = el.value.replace(/[<>]/g, ''); d.c[k] = c; await cmtSave(d); toast(tx('حُفظت المهام', 'Duties saved')); };
+  window.cmtSk = async function (n, f, v) { const d = cmtDoc(); d.sk[n] = Object.assign({}, d.sk[n] || {}, { [f]: String(v || '').trim() }); await cmtSave(d); };
+  window.cmtSafe = async function (i, v) { const h = cmtHosts()[i]; if (!h) return; const d = cmtDoc(); d.safety[h] = String(v || '').trim(); await cmtSave(d); };
+  const cmtTasksHTML = txt => { let h = '', open = false; String(txt || '').split('\n').map(x => x.trim()).filter(Boolean).forEach(l => { if (l[0] === '#') { if (open) h += '</ul>'; h += `<b>${esc(l.slice(1).trim())}</b>`; open = false; } else { if (!open) { h += '<ul style="margin:2px 0 8px;padding-inline-start:18px">'; open = true; } h += `<li>${esc(l)}</li>`; } }); return h + (open ? '</ul>' : ''); };
+  function admCmtPart() {
+    const d = cmtDoc(); const inp = (v, on, ph, w) => `<input value="${esc(v || '')}" placeholder="${esc(ph || '')}" style="min-width:${w || 150}px" onchange="${on}">`;
+    const card = def => { const c = cmtC(d, def.k);
+      return `<div class="card" style="margin-top:16px"><div class="wk-h"><h3 style="margin:0">${esc(tx(def.ar, def.en))}</h3><button class="btn sec sm" onclick="cmtAdd('${def.k}')">+ ${tx('عضو', 'Member')}</button></div>
+        <div class="tbl-wrap" style="margin-top:8px"><table class="bq-tbl"><thead><tr><th>${tx('الاسم', 'Name')}</th><th>${tx('الصفة', 'Role')}</th><th>${tx('ملاحظات', 'Notes')}</th><th></th></tr></thead><tbody>${c.members.map((m, i) => `<tr><td>${inp(m.name, `cmtM('${def.k}',${i},'name',this.value)`, tx('الاسم', 'Name'), 200)}</td><td>${inp(m.role, `cmtM('${def.k}',${i},'role',this.value)`, '', 130)}</td><td>${inp(m.note, `cmtM('${def.k}',${i},'note',this.value)`, '', 200)}</td><td><button class="btn sec sm" onclick="cmtDel('${def.k}',${i})">×</button></td></tr>`).join('')}</tbody></table></div>
+        ${def.k === 'tech' ? `<h4 style="margin:16px 0 6px">${tx('أعضاء اللجنة الفنية حسب المهارة', 'Technical members per skill')}</h4><p class="stat-l">${tx('المهارات الواردة في خطط المسابقة. كبير الخبراء يُملأ من الخبير المعتمد للمهارة، ويمكن تغييره هنا.', 'Skills in the competition plans. The chief expert defaults to the approved expert of the skill.')}</p>
+        <div class="tbl-wrap"><table class="bq-tbl"><thead><tr><th>${tx('المهارة', 'Skill')}</th><th>${tx('كبير الخبراء', 'Chief Expert')}</th><th>${tx('نائب كبير الخبراء', 'Deputy Chief Expert')}</th><th>${tx('مدير الورشة', 'Workshop Manager')}</th><th>${tx('عضو فني من الجهة المستضيفة', 'Host technical member')}</th></tr></thead><tbody>${cmtSkills().map(s => { const x = d.sk[s.n] || {}; return `<tr><td>${s.n} ${esc(skName(s))}</td><td>${inp(x.chief, `cmtSk('${s.n}','chief',this.value)`, curExpert(s.n).name || tx('لا يوجد خبير معتمد', 'No approved expert'), 170)}</td><td>${inp(x.deputy, `cmtSk('${s.n}','deputy',this.value)`, '', 150)}</td><td>${inp(x.wm, `cmtSk('${s.n}','wm',this.value)`, '', 150)}</td><td>${inp(x.host, `cmtSk('${s.n}','host',this.value)`, '', 150)}</td></tr>`; }).join('')}</tbody></table></div>` : ''}
+        <details style="margin-top:12px"><summary style="cursor:pointer;font-weight:600">${tx('مهام اللجنة', 'Duties')}</summary><div style="margin-top:8px;font-size:13.5px">${cmtTasksHTML(c.tasks)}</div>
+          <p class="stat-l">${tx('للتعديل: سطر لكل مهمة، والسطر الذي يبدأ بعلامة # عنوان.', 'To edit: one duty per line; a line starting with # is a heading.')}</p><textarea id="cmt-t-${def.k}" rows="8" style="width:100%">${esc(c.tasks)}</textarea><div style="display:flex;justify-content:flex-end;margin-top:6px"><button class="btn sec sm" onclick="cmtTasks('${def.k}')">${tx('حفظ المهام', 'Save duties')}</button></div></details></div>`; };
+    const hosts = cmtHosts();
+    return `<div class="card"><p class="stat-l">${tx('تشكيل واحد لجميع خطط المسابقة. يظهر في قسم «الحوكمة والأدوار» من تقرير كل خطة، ولا يطّلع عليه إلا مدير النظام والمندوب الرسمي.', 'One formation for all plans; printed in the governance section of each plan report; visible to the administrator and the delegate only.')}</p></div>
+      ${CMT_DEF.map(card).join('')}
+      <div class="card" style="margin-top:16px"><h3>${tx('مسؤول السلامة في كل مقر', 'Safety officer per venue')}</h3>${hosts.length ? `<div class="tbl-wrap"><table class="bq-tbl"><thead><tr><th>${tx('المقر', 'Venue')}</th><th>${tx('مسؤول السلامة', 'Safety officer')}</th></tr></thead><tbody>${hosts.map((h, i) => `<tr><td>${esc(h)}</td><td>${inp(d.safety[h], `cmtSafe(${i},this.value)`, tx('الاسم', 'Name'), 220)}</td></tr>`).join('')}</tbody></table></div>` : `<p class="stat-l">${tx('حدّد المقرات في تبويب «مقرات الاستضافة» أولاً.', 'Set the venues first.')}</p>`}</div>`;
+  }
+  /* printed inside the existing "Governance and roles" section of the plan report, with the report's own table style */
+  window.cmtReportHTML = function (t, p) {
+    try {
+      if (!cmtStaff()) return ''; const d = cmtDoc(); const e = v => esc(v || '—'); let h = '';
+      const planSk = new Set(); ((p && p.cities) || []).forEach(c => (c.skills || []).forEach(k => planSk.add(k.n)));
+      const planHosts = new Set(((p && p.cities) || []).map(c => c.host).filter(Boolean));
+      CMT_DEF.forEach(def => { const c = cmtC(d, def.k);
+        h += `<table><thead><tr><th colspan="3">${t(def.ar, def.en)}</th></tr><tr><th>${t('الاسم', 'Name')}</th><th>${t('الصفة', 'Role')}</th><th>${t('ملاحظات', 'Notes')}</th></tr></thead><tbody>${c.members.map(m => `<tr><td>${e(m.name)}</td><td>${e(m.role)}</td><td>${esc(m.note || '')}</td></tr>`).join('')}</tbody></table>`;
+        if (def.k === 'tech') { const sk = cmtSkills().filter(s => !planSk.size || planSk.has(s.n));
+          h += `<table><thead><tr><th>${t('المهارة', 'Skill')}</th><th>${t('كبير الخبراء', 'Chief Expert')}</th><th>${t('نائب كبير الخبراء', 'Deputy Chief Expert')}</th><th>${t('مدير الورشة', 'Workshop Manager')}</th><th>${t('عضو فني من الجهة المستضيفة', 'Host technical member')}</th></tr></thead><tbody>${sk.map(s => { const x = d.sk[s.n] || {}; return `<tr><td>${s.n} ${esc(t(s.ar, s.en))}</td><td>${e(cmtChief(d, s.n))}</td><td>${e(x.deputy)}</td><td>${e(x.wm)}</td><td>${e(x.host)}</td></tr>`; }).join('')}</tbody></table>`; } });
+      const hosts = cmtHosts().filter(x => !planHosts.size || planHosts.has(x));
+      if (hosts.length) h += `<table><thead><tr><th>${t('المقر', 'Venue')}</th><th>${t('مسؤول السلامة', 'Safety officer')}</th></tr></thead><tbody>${hosts.map(x => `<tr><td>${esc(x)}</td><td>${e(d.safety[x])}</td></tr>`).join('')}</tbody></table>`;
+      h += `<table><thead><tr><th>${t('اللجنة', 'Committee')}</th><th>${t('المهام', 'Duties')}</th></tr></thead><tbody>${CMT_DEF.map(def => `<tr><td>${t(def.ar, def.en)}</td><td>${cmtTasksHTML(cmtC(d, def.k).tasks)}</td></tr>`).join('')}</tbody></table>`;
+      return h;
+    } catch (err) { return ''; }
+  };
   admNational = function () {
-    const T = admTabs('national', [['plan', 'منشئ خطة المسابقة', 'Plan builder'], ['host', 'مقرات الاستضافة', 'Hosting venues'], ['tpl', 'القالب الوطني للتجهيزات', 'National template'], ['boq', 'جداول الكميات', 'Bills of quantities'], ['prep', 'إسناد الاستعداد', 'Preparation delegation']]);
+    const T = admTabs('national', [['plan', 'منشئ خطة المسابقة', 'Plan builder'], ['host', 'مقرات الاستضافة', 'Hosting venues'], ['cmt', 'اللجان', 'Committees'], ['tpl', 'القالب الوطني للتجهيزات', 'National template'], ['boq', 'جداول الكميات', 'Bills of quantities'], ['prep', 'إسناد الاستعداد', 'Preparation delegation']]);
     /* the plan page keeps its own header: it carries «خطة جديدة», the back link and the save buttons */
-    const body = T.cur === 'plan' ? pPlans() : T.cur === 'host' ? admHostPart() : T.cur === 'tpl' ? stripPh(pEquipment()) : T.cur === 'boq' ? stripPh(pReq()) : admPrepPart();
+    const body = T.cur === 'plan' ? pPlans() : T.cur === 'host' ? admHostPart() : T.cur === 'cmt' ? admCmtPart() : T.cur === 'tpl' ? stripPh(pEquipment()) : T.cur === 'boq' ? stripPh(pReq()) : admPrepPart();
     return admHead(tx('المسابقة الوطنية', 'National competition'), tx('خطة المسابقة، ومقرات الاستضافة، والتجهيزات، وجداول الكميات، وإسناد متطلبات الاستعداد للخبراء.', 'Plan, venues, equipment, quantities and delegation.')) + T.html + body;
   };
   if (typeof ADM_PAGES === 'object' && ADM_PAGES) ADM_PAGES.national = admNational;

@@ -1938,6 +1938,7 @@ function buildReport(p, R) {
     <tr><td>${t('الخبير', 'Expert')}</td><td>${t('المشاركة في ورشة العمل والتقييم، وتوثيق الدرجات، والالتزام بميثاق السلوك والسرية وتعارض المصالح.', 'Workshop and assessment, recording marks, code of conduct.')}</td></tr>
     <tr><td>${t('الجهة المستضيفة', 'Host organisation')}</td><td>${t('توفير الموقع والتجهيزات المتاحة لديها، وتنفيذ المشتريات المعتمدة، ودعم التشغيل.', 'Provide the venue and available equipment, procure, support operations.')}</td></tr>
     <tr><td>${t('مدير الورشة', 'Workshop Manager')}</td><td>${t('تجهيز موقع المهارة والمواد، والسلامة، والنظافة والترتيب طوال المسابقة.', 'Workshop installation, materials, safety, tidiness.')}</td></tr></tbody></table>`;
+  h += (typeof cmtReportHTML === 'function' ? cmtReportHTML(t, p) : '');
 
   h += H('الجدول الزمني والمعالم', 'Timeline and milestones') + `<table><thead><tr><th>${t('المعلم', 'Milestone')}</th><th>${t('الموعد', 'Date')}</th><th>${t('المسؤول', 'Owner')}</th></tr></thead><tbody>
     ${PHASES.map(ph => { const o = ph[5]; const post = typeof o === 'string'; const off = post ? 2 + (+o.slice(1) || 0) : o; const dt = !sat ? (o === 0 ? 'C1–C2' : post ? 'C2+' + o.slice(1) : 'C' + o) : (o === 0 ? fmtDate(d1) + ' – ' + fmtDate(d2) : fmtDate(addDays(sat, off))); return `<tr><td>${t(ph[1], ph[2])}</td><td class="num">${dt}</td><td>${t(ph[3], ph[4])}</td></tr>`; }).join('')}</tbody></table>
