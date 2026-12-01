@@ -21,6 +21,13 @@
   [headers.values]
     X-Robots-Tag = "noindex"
 
+# the old Netlify address forwards permanently to the official domain
+[[redirects]]
+  from = "https://saudiskills-org.netlify.app/*"
+  to = "https://saudiskills.org/:splat"
+  status = 301
+  force = true
+
 # internal project files are not part of the public site
 [[redirects]]
   from = "/supabase/*"
