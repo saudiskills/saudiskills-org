@@ -442,7 +442,7 @@ function setLang() { state.lang = L() === 'ar' ? 'en' : 'ar'; lsSet('ss_lang', s
 function logoSvg(s) { return `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="9" r="6"/><path d="M8.5 13.5 7 22l5-3 5 3-1.5-8.5"/><path d="m9.5 9 1.8 1.8L14.8 7.3"/></svg>`; }
 function footer() {
   return `<div class="wrap" style="display:flex;justify-content:space-between;gap:20px;flex-wrap:wrap">
-    <div><b style="color:#fff">${tx('المهارات السعودية','Saudi Skills')}</b><br>${tx('الأمانة العامة للمسابقات الوطنية للمهارات — المؤسسة العامة للتدريب التقني والمهني','General Secretariat of the National Skills Competitions — TVTC')}</div>
+    <div><b style="color:#fff">${tx('المهارات السعودية','Saudi Skills')}</b><br>${tx('الأمانة العامة للمسابقات الوطنية للمهارات','General Secretariat of the National Skills Competitions')}</div>
   </div>`;
 }
 
@@ -481,7 +481,7 @@ function pageHome() {
     <div>
       <div style="max-width:860px">
         <h2 class="t">${tx('المهارات السعودية','Saudi Skills')}</h2>
-        <p class="lead">${tx('تمثل الأمانة العامة للمسابقات الوطنية للمهارات المملكة لدى WorldSkills من خلال المؤسسة العامة للتدريب التقني والمهني، وتنظم المسابقة الوطنية، وتعد المنتخب السعودي للمنافسات الخليجية والآسيوية والعالمية.','The General Secretariat of the National Skills Competitions represents the Kingdom at WorldSkills through TVTC. It runs the national competition and prepares the Saudi team for GCC, Asian and world competitions.')}</p>
+        <p class="lead">${tx('تمثل الأمانة العامة للمسابقات الوطنية للمهارات المملكة لدى WorldSkills، وتنظم المسابقة الوطنية، وتعد المنتخب السعودي للمنافسات الخليجية والآسيوية والعالمية.','The General Secretariat of the National Skills Competitions represents the Kingdom at WorldSkills. It runs the national competition and prepares the Saudi team for GCC, Asian and world competitions.')}</p>
         <a class="btn" href="#saudi">${tx('التاريخ والإنجازات والجوائز','History, achievements and awards')}</a>
       </div>
     </div>
@@ -524,7 +524,7 @@ function pageSaudi() {
   <section class="hero" style="padding:46px 0 40px"><div class="wrap">
     <span class="eyebrow">${tx('من نحن','About us')}</span>
     <h1>${tx('المهارات السعودية','Saudi Skills')}</h1>
-    <p>${tx('الأمانة العامة للمسابقات الوطنية للمهارات، الجهة الممثلة للمملكة لدى WorldSkills من خلال المؤسسة العامة للتدريب التقني والمهني.','The General Secretariat of the National Skills Competitions, representing the Kingdom at WorldSkills through TVTC.')}</p>
+    <p>${tx('الأمانة العامة للمسابقات الوطنية للمهارات، الجهة الممثلة للمملكة لدى WorldSkills.','The General Secretariat of the National Skills Competitions, representing the Kingdom at WorldSkills.')}</p>
   </div></section>
   <section class="blk"><div class="wrap">
     <div class="grid g3">
@@ -2090,7 +2090,7 @@ function skCard(s) {
 }
 const _header0 = header;
 header = function (r) {
-  return _header0(r).replace(/<a class="brand" href="#home">[\s\S]*?<\/a>/, `<a class="brand" href="#home"><img src="assets/img/logo-white.png" alt="Saudi Skills"><span class="bt"><small>${tx('الأمانة العامة للمسابقات الوطنية للمهارات', 'General Secretariat of the National Skills Competitions')}</small></span></a>`);
+  return _header0(r).replace(/<a class="brand" href="#home">[\s\S]*?<\/a>/, `<a class="brand" href="#home"><img src="assets/img/logo-white.png" alt="Saudi Skills"></a>`);
 };
 const _pageHome0 = pageHome;
 pageHome = function () {
