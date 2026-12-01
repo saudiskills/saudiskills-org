@@ -127,8 +127,19 @@
   }
   if (KIOSK) { const st = document.createElement('style'); st.textContent = 'body.ss-kiosk #hdr,body.ss-kiosk #ftr,body.ss-kiosk .pvbar{display:none!important}body.ss-kiosk #app{padding-top:8px}'; document.head.appendChild(st); }
 
+  /* The "current expert per skill" table used by the equipment template and the bills of quantities was a fixed
+     list in the page; it now follows the approved experts in the database (profile name first), on every render. */
+  function syncCurExperts() {
+    try {
+      if (typeof CUR_EXPERTS !== 'object' || !Store.loaded || !Store.loaded.experts) return;
+      const ap = Store.list('experts').filter(x => x.status === 'approved' && x.skill); if (!ap.length && role() !== 'admin' && role() !== 'od') return;
+      Object.keys(CUR_EXPERTS).forEach(k => { delete CUR_EXPERTS[k]; });
+      ap.forEach(e => { const pr = Store.get('flow', 'xprof__' + e.skill); const nm = (pr && pr.nameAr) || e.nameAr || e.nameEn || ''; if (nm && !CUR_EXPERTS[e.skill]) CUR_EXPERTS[e.skill] = nm; });
+    } catch (e) {}
+  }
   const _render = render;
   render = function () {
+    syncCurExperts();
     if (KIOSK) {
       const r0 = route();
       if (!kioskOk(r0)) { location.replace(location.pathname + location.search + (KIOSK === 'reg' ? '#register' : '#skills')); return; }
