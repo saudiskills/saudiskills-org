@@ -517,7 +517,7 @@
   function admHostPart() {
     const m = hostDoc().map || {}; const names = [...new Set(Object.values(m).map(x => x.host).filter(Boolean))];
     const by = {}; Object.keys(m).forEach(n => { if (m[n].host) (by[m[n].host] = by[m[n].host] || []).push(n); });
-    return `<div class="card"><p class="stat-l">${tx('حدّد لكل مهارة الجهة التي تستضيف مسابقتها المحلية. يظهر المقر لخبير المهارة وللمتسابق في صفحته الرئيسية.', 'Set the venue hosting each skill. It is shown to the skill expert and the competitor.')}</p>
+    return `<div class="card">
       ${Object.keys(by).length ? `<div class="toolbar" style="flex-wrap:wrap">${Object.keys(by).map(h => `<span class="badge b-blue" style="font-size:13px;padding:5px 10px">${esc(h)}: ${by[h].sort().join('، ')}</span>`).join('')}</div>` : ''}
       <datalist id="host-dl">${names.map(h => `<option value="${esc(h)}">`).join('')}</datalist>
       <div class="tbl-wrap"><table class="bq-tbl"><thead><tr><th>${tx('المهارة', 'Skill')}</th><th>${tx('مقر الاستضافة', 'Hosting venue')}</th><th>${tx('المنطقة', 'Region')}</th></tr></thead><tbody>${allSk().map(s => { const x = m[s.n] || {}; return `<tr><td>${s.n} ${esc(skName(s))}</td><td><input list="host-dl" value="${esc(x.host || '')}" style="min-width:220px" placeholder="${tx('مثال: الكلية التقنية بـ…', 'e.g. Technical College of …')}" onchange="hostSet('${s.n}','host',this.value)"></td><td><select onchange="hostSet('${s.n}','region',this.value)"><option value="">—</option>${REGIONS.map(r => `<option value="${r[0]}" ${x.region === r[0] ? 'selected' : ''}>${tx(r[1], r[2])}</option>`).join('')}</select></td></tr>`; }).join('')}</tbody></table></div></div>`;
@@ -573,16 +573,21 @@
 توفير كافة الاحتياجات الخاصة بالمسابقة وفق أوجه الصرف المعتمدة، والرفع بعد الانتهاء من المسابقة بالمصروفات ومستندات إثبات السداد.` }
   ];
   const cmtStaff = () => role() === 'admin' || role() === 'od';
-  const cmtDoc = () => { const d = flowGet('roles__committees', null) || {}; return { c: d.c || {}, sk: d.sk || {}, safety: d.safety || {} }; };
+  const cmtSaved = () => { const d = flowGet('roles__committees', null) || {}; return { c: d.c || {}, sk: d.sk || {}, safety: d.safety || {} }; };
+  /* edits are kept as a draft on this screen until «حفظ التعديلات» is pressed */
+  const cmtDoc = () => state.cmtDraft ? state.cmtDraft : JSON.parse(JSON.stringify(cmtSaved()));
   const cmtC = (d, k) => { const def = CMT_DEF.find(x => x.k === k); const c = d.c[k] || {}; return { members: c.members || def.roles.map(r => ({ name: '', role: r, note: '' })), tasks: c.tasks != null ? c.tasks : def.tasks }; };
   const cmtSkills = () => { const set = new Set(); Store.list('plans').forEach(raw => { const p = upgradePlan(raw); (p.cities || []).forEach(c => (c.skills || []).forEach(k => set.add(k.n))); }); const all = allSk(); return set.size ? all.filter(s => set.has(s.n)) : all; };
   const cmtHosts = () => [...new Set(Object.values(hostDoc().map || {}).map(x => x.host).filter(Boolean))];
   const cmtChief = (d, n) => { const o = (d.sk[n] || {}).chief; return o != null && o !== '' ? o : (curExpert(n).name || ''); };
-  async function cmtSave(d) { await Store.put('flow', 'roles__committees', { v: 1, c: d.c, sk: d.sk, safety: d.safety }); render(); }
+  async function cmtSave(d) { state.cmtDraft = d; render(); }
+  window.cmtCommit = async function () { const d = state.cmtDraft; if (!d) return; document.querySelectorAll('[id^="cmt-t-"]').forEach(el => { const k = el.id.slice(6); const c = cmtC(d, k); c.tasks = el.value.replace(/[<>]/g, ''); d.c[k] = c; });
+    try { await Store.put('flow', 'roles__committees', { v: 1, c: d.c, sk: d.sk, safety: d.safety }); state.cmtDraft = null; toast(tx('حُفظت التعديلات', 'Changes saved')); render(); } catch (e) {} };
+  window.cmtCancel = function () { state.cmtDraft = null; render(); };
   window.cmtM = async function (k, i, f, v) { const d = cmtDoc(); const c = cmtC(d, k); c.members = c.members.map(x => Object.assign({}, x)); if (!c.members[i]) return; c.members[i][f] = String(v || '').trim(); d.c[k] = c; await cmtSave(d); };
   window.cmtAdd = async function (k) { const d = cmtDoc(); const c = cmtC(d, k); c.members = c.members.concat([{ name: '', role: 'عضو', note: '' }]); d.c[k] = c; await cmtSave(d); };
   window.cmtDel = async function (k, i) { if (!(await confirmBox(tx('حذف هذا العضو من اللجنة؟', 'Remove this member?')))) return; const d = cmtDoc(); const c = cmtC(d, k); c.members = c.members.filter((x, j) => j !== i); d.c[k] = c; await cmtSave(d); };
-  window.cmtTasks = async function (k) { const el = document.getElementById('cmt-t-' + k); if (!el) return; const d = cmtDoc(); const c = cmtC(d, k); c.tasks = el.value.replace(/[<>]/g, ''); d.c[k] = c; await cmtSave(d); toast(tx('حُفظت المهام', 'Duties saved')); };
+  window.cmtTasks = async function (k) { const el = document.getElementById('cmt-t-' + k); if (!el) return; const d = cmtDoc(); const c = cmtC(d, k); c.tasks = el.value.replace(/[<>]/g, ''); d.c[k] = c; await cmtSave(d); };
   window.cmtSk = async function (n, f, v) { const d = cmtDoc(); d.sk[n] = Object.assign({}, d.sk[n] || {}, { [f]: String(v || '').trim() }); await cmtSave(d); };
   window.cmtSafe = async function (i, v) { const h = cmtHosts()[i]; if (!h) return; const d = cmtDoc(); d.safety[h] = String(v || '').trim(); await cmtSave(d); };
   const cmtTasksHTML = txt => { let h = '', open = false; String(txt || '').split('\n').map(x => x.trim()).filter(Boolean).forEach(l => { if (l[0] === '#') { if (open) h += '</ul>'; h += `<b>${esc(l.slice(1).trim())}</b>`; open = false; } else { if (!open) { h += '<ul style="margin:2px 0 8px;padding-inline-start:18px">'; open = true; } h += `<li>${esc(l)}</li>`; } }); return h + (open ? '</ul>' : ''); };
@@ -591,19 +596,20 @@
     const card = def => { const c = cmtC(d, def.k);
       return `<div class="card" style="margin-top:16px"><div class="wk-h"><h3 style="margin:0">${esc(tx(def.ar, def.en))}</h3><button class="btn sec sm" onclick="cmtAdd('${def.k}')">+ ${tx('عضو', 'Member')}</button></div>
         <div class="tbl-wrap" style="margin-top:8px"><table class="bq-tbl"><thead><tr><th>${tx('الاسم', 'Name')}</th><th>${tx('الصفة', 'Role')}</th><th>${tx('ملاحظات', 'Notes')}</th><th></th></tr></thead><tbody>${c.members.map((m, i) => `<tr><td>${inp(m.name, `cmtM('${def.k}',${i},'name',this.value)`, tx('الاسم', 'Name'), 200)}</td><td>${inp(m.role, `cmtM('${def.k}',${i},'role',this.value)`, '', 130)}</td><td>${inp(m.note, `cmtM('${def.k}',${i},'note',this.value)`, '', 200)}</td><td><button class="btn sec sm" onclick="cmtDel('${def.k}',${i})">×</button></td></tr>`).join('')}</tbody></table></div>
-        ${def.k === 'tech' ? `<h4 style="margin:16px 0 6px">${tx('أعضاء اللجنة الفنية حسب المهارة', 'Technical members per skill')}</h4><p class="stat-l">${tx('المهارات الواردة في خطط المسابقة. كبير الخبراء يُملأ من الخبير المعتمد للمهارة، ويمكن تغييره هنا.', 'Skills in the competition plans. The chief expert defaults to the approved expert of the skill.')}</p>
+        ${def.k === 'tech' ? `<h4 style="margin:16px 0 6px">${tx('أعضاء اللجنة الفنية حسب المهارة', 'Technical members per skill')}</h4>
         <div class="tbl-wrap"><table class="bq-tbl"><thead><tr><th>${tx('المهارة', 'Skill')}</th><th>${tx('كبير الخبراء', 'Chief Expert')}</th><th>${tx('نائب كبير الخبراء', 'Deputy Chief Expert')}</th><th>${tx('مدير الورشة', 'Workshop Manager')}</th><th>${tx('عضو فني من الجهة المستضيفة', 'Host technical member')}</th></tr></thead><tbody>${cmtSkills().map(s => { const x = d.sk[s.n] || {}; return `<tr><td>${s.n} ${esc(skName(s))}</td><td>${inp(x.chief, `cmtSk('${s.n}','chief',this.value)`, curExpert(s.n).name || tx('لا يوجد خبير معتمد', 'No approved expert'), 170)}</td><td>${inp(x.deputy, `cmtSk('${s.n}','deputy',this.value)`, '', 150)}</td><td>${inp(x.wm, `cmtSk('${s.n}','wm',this.value)`, '', 150)}</td><td>${inp(x.host, `cmtSk('${s.n}','host',this.value)`, '', 150)}</td></tr>`; }).join('')}</tbody></table></div>` : ''}
         <details style="margin-top:12px"><summary style="cursor:pointer;font-weight:600">${tx('مهام اللجنة', 'Duties')}</summary><div style="margin-top:8px;font-size:13.5px">${cmtTasksHTML(c.tasks)}</div>
-          <p class="stat-l">${tx('للتعديل: سطر لكل مهمة، والسطر الذي يبدأ بعلامة # عنوان.', 'To edit: one duty per line; a line starting with # is a heading.')}</p><textarea id="cmt-t-${def.k}" rows="8" style="width:100%">${esc(c.tasks)}</textarea><div style="display:flex;justify-content:flex-end;margin-top:6px"><button class="btn sec sm" onclick="cmtTasks('${def.k}')">${tx('حفظ المهام', 'Save duties')}</button></div></details></div>`; };
+          <textarea id="cmt-t-${def.k}" rows="8" style="width:100%" onchange="cmtTasks('${def.k}')">${esc(c.tasks)}</textarea></details></div>`; };
     const hosts = cmtHosts();
-    return `<div class="card"><p class="stat-l">${tx('تشكيل واحد لجميع خطط المسابقة. يظهر في قسم «الحوكمة والأدوار» من تقرير كل خطة، ولا يطّلع عليه إلا مدير النظام والمندوب الرسمي.', 'One formation for all plans; printed in the governance section of each plan report; visible to the administrator and the delegate only.')}</p></div>
+    const dirty = !!state.cmtDraft; const bar = `<div style="display:flex;gap:8px;justify-content:flex-end;align-items:center;margin-top:12px">${dirty ? `<span class="badge b-amber">${tx('تعديلات غير محفوظة', 'Unsaved changes')}</span><button class="btn sec" onclick="cmtCancel()">${tx('تراجع', 'Discard')}</button>` : ''}<button class="btn" ${dirty ? '' : 'disabled'} onclick="cmtCommit()">${dirty ? tx('حفظ التعديلات', 'Save changes') : tx('محفوظة', 'Saved')}</button></div>`;
+    return `${bar}
       ${CMT_DEF.map(card).join('')}
-      <div class="card" style="margin-top:16px"><h3>${tx('مسؤول السلامة في كل مقر', 'Safety officer per venue')}</h3>${hosts.length ? `<div class="tbl-wrap"><table class="bq-tbl"><thead><tr><th>${tx('المقر', 'Venue')}</th><th>${tx('مسؤول السلامة', 'Safety officer')}</th></tr></thead><tbody>${hosts.map((h, i) => `<tr><td>${esc(h)}</td><td>${inp(d.safety[h], `cmtSafe(${i},this.value)`, tx('الاسم', 'Name'), 220)}</td></tr>`).join('')}</tbody></table></div>` : `<p class="stat-l">${tx('حدّد المقرات في تبويب «مقرات الاستضافة» أولاً.', 'Set the venues first.')}</p>`}</div>`;
+      <div class="card" style="margin-top:16px"><h3>${tx('مسؤول السلامة في كل مقر', 'Safety officer per venue')}</h3>${hosts.length ? `<div class="tbl-wrap"><table class="bq-tbl"><thead><tr><th>${tx('المقر', 'Venue')}</th><th>${tx('مسؤول السلامة', 'Safety officer')}</th></tr></thead><tbody>${hosts.map((h, i) => `<tr><td>${esc(h)}</td><td>${inp(d.safety[h], `cmtSafe(${i},this.value)`, tx('الاسم', 'Name'), 220)}</td></tr>`).join('')}</tbody></table></div>` : `<p class="stat-l">—</p>`}</div>${bar}`;
   }
   /* printed inside the existing "Governance and roles" section of the plan report, with the report's own table style */
   window.cmtReportHTML = function (t, p) {
     try {
-      if (!cmtStaff()) return ''; const d = cmtDoc(); const e = v => esc(v || '—'); let h = '';
+      if (!cmtStaff()) return ''; const d = cmtSaved(); const e = v => esc(v || '—'); let h = '';
       const planSk = new Set(); ((p && p.cities) || []).forEach(c => (c.skills || []).forEach(k => planSk.add(k.n)));
       const planHosts = new Set(((p && p.cities) || []).map(c => c.host).filter(Boolean));
       CMT_DEF.forEach(def => { const c = cmtC(d, def.k);
