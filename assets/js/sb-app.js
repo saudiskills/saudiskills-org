@@ -157,7 +157,9 @@
     if (r === 'login') { location.hash = ro === 'competitor' ? '#me-home' : '#portal'; return; }
     if (ro === 'competitor' && r.startsWith('portal')) { location.hash = '#me-home'; return; }
     if (ro !== 'competitor' && (r === 'me' || r.startsWith('me-')) && !(ROLE.admin && state.asComp)) { location.hash = '#portal'; return; }
-    if (ro === 'expert' && r.startsWith('portal')) { const sub = r.split('-')[1] || ''; if (!X_PAGES.includes(sub)) { location.hash = '#portal-xhome'; return; } }
+    if (ro === 'expert' && r.startsWith('portal')) { const sub = r.split('-')[1] || ''; /* equipment template and bills of quantities open to the expert only while preparation is delegated for his skill */
+      const prepOk = (sub === 'req' || sub === 'equipment') && typeof prepVisible === 'function' && (() => { try { const sk = viewerSkills(); const n = state.flowSkill && sk.includes(state.flowSkill) ? state.flowSkill : sk[0]; return !!n && prepVisible(n); } catch (e) { return false; } })();
+      if (!X_PAGES.includes(sub) && !prepOk) { location.hash = '#portal-xhome'; return; } }
     return _render();
   };
   function shell(inner) {
