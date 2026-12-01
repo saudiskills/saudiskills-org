@@ -537,7 +537,7 @@ function pageSaudi() {
     </div>
   </div></section>
 
-  ${awardsHTML()}`;
+  ${typeof awardsHTML === 'function' ? awardsHTML() : ''}`;
 }
 
 /* ===== المهارات ===== */
@@ -600,7 +600,7 @@ function pageSkill(n) {
           </dl>
           <a class="btn" style="margin-top:14px;width:100%;justify-content:center" href="#register" onclick="state.regSkill='${s.n}'">${tx('سجّل في هذه المهارة','Register for this skill')}</a>
         </div>
-        ${tdBox(s)}
+        ${typeof tdBox === 'function' ? tdBox(s) : ''}
       </div>
     </div>
   </div></section>`;
