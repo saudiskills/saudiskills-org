@@ -214,7 +214,7 @@
     const S = state.ssU, U = S.list || [], F = filtered(), sel = selIds();
     const byEmail = new Set(U.map(u => (u.email || '').toLowerCase()));
     const sugE = Store.list('experts').filter(e => e.status === 'approved' && e.email && !byEmail.has(e.email.toLowerCase()));
-    const sugC = Store.list('competitors').filter(c => c.activated && c.email && !byEmail.has(c.email.toLowerCase()));
+    const sugC = Store.list('competitors').filter(c => needsAcc(c) && !byEmail.has(c.email.toLowerCase()));
     const cnt = r => U.filter(u => u.role === r).length;
     const allOn = F.length && F.every(u => S.sel[u.id]);
     return admHead(tx('الصلاحيات', 'Permissions'), tx('إدارة حسابات المستخدمين وأدوارهم. مدير النظام هو الممثل الفني. كل حساب جديد أو كلمة مرور يعيّنها المدير تُطلب من صاحبها تغييرها عند أول دخول.', 'Manage user accounts and roles. The administrator is the Technical Delegate. Any new account or password set by the administrator must be changed at first sign-in.')) +
@@ -256,11 +256,13 @@
     </div><div class="toolbar" style="margin-top:10px"><button class="btn" id="su-go" onclick="ssCreate()">${tx('إنشاء الحساب', 'Create account')}</button><span class="stat-l">${tx('تظهر لك كلمة مؤقتة عشوائية مرة واحدة لتبلّغها للمستخدم.', 'A random one-time password is shown to you once.')}</span></div></div>
 
     ${sugE.length || sugC.length ? `<div class="card" style="margin-top:16px"><div class="wk-h"><h3 style="margin:0">${tx('حسابات مقترحة', 'Suggested accounts')} (${sugE.length + sugC.length})</h3><button class="btn sec" onclick="ssCreateAll()">${tx('إنشاء الكل', 'Create all')}</button></div>
-      <p class="stat-l">${tx('خبراء معتمدون ومتسابقون مفعّلون ليس لهم حسابات بعد.', 'Approved experts and activated competitors without accounts.')}</p>
+      <p class="stat-l">${tx('خبراء معتمدون ومتسابقون متأهلون ليس لهم حسابات بعد.', 'Approved experts and qualified competitors without accounts.')}</p>
       <div class="tbl-wrap"><table class="bq-tbl"><tbody>${sugE.map(e => `<tr><td>${rl('expert')}</td><td>${esc(e.nameAr || '')}</td><td dir="ltr">${esc(e.email)}</td><td>${esc(e.skill || '')}</td><td><button class="btn sec sm" onclick="ssCreateFrom('e','${e.id}')">${tx('إنشاء', 'Create')}</button></td></tr>`).join('')}${sugC.map(c => `<tr><td>${rl('competitor')}</td><td>${esc(c.nameAr || '')}</td><td dir="ltr">${esc(c.email)}</td><td>${esc(c.skill || '')}</td><td><button class="btn sec sm" onclick="ssCreateFrom('c','${c.id}')">${tx('إنشاء', 'Create')}</button></td></tr>`).join('')}</tbody></table></div></div>` : ''}
 
     <div class="card" style="margin-top:16px"><h3>${tx('سجل الصلاحيات', 'Access log')}</h3><div class="tbl-wrap"><table class="bq-tbl"><tbody>${(S.log || []).map(x => `<tr><td class="num">${fmtDT(x.at)}</td><td dir="ltr">${esc(x.by_email || '')}</td><td>${esc(LOG_L[x.action] ? tx(LOG_L[x.action][0], LOG_L[x.action][1]) : x.action || '')}${x.detail && x.detail.role ? ' · ' + rl(x.detail.role) : ''}</td><td dir="ltr">${esc(x.target_email || '')}</td></tr>`).join('') || `<tr><td>${tx('لا توجد عمليات بعد', 'No activity yet')}</td></tr>`}</tbody></table></div></div>`;
   }
+  /* a competitor is offered an account once qualified (or already activated); creating it is the activation */
+  const needsAcc = c => !!c.email && (c.activated || (c.stage === 'qualified' && (!c.status || c.status === 'active')));
   const LOG_L = { create: ['إنشاء حساب', 'Account created'], role: ['تغيير الدور', 'Role changed'], skills: ['تغيير المهارات', 'Skills changed'], enable: ['تفعيل', 'Enabled'], disable: ['تعطيل', 'Disabled'], set_password: ['تعيين كلمة مرور مؤقتة', 'Temporary password set'], password_changed: ['غيّر كلمة المرور', 'Changed own password'], reset_password: ['إعادة الكلمة الأولية', 'Reset to initial'] };
   const errMsg = e => ({ exists: tx('يوجد حساب بهذا البريد.', 'An account with this email exists.'), email: tx('البريد غير صحيح.', 'Invalid email.'), forbidden: tx('لا تملك الصلاحية.', 'Not allowed.'), weak: tx('كلمة المرور ضعيفة: 8 أحرف على الأقل وفيها حرف ورقم ورمز.', 'Weak password: at least 8 characters with a letter, a number and a symbol.'), no_skill: tx('حدّد مهارة الخبير.', 'Choose the expert skill.'), no_record: tx('لا يوجد طلب تسجيل بهذا البريد.', 'No registration with this email.'), server_not_configured: tx('الخادم غير مهيأ بعد.', 'Server not configured.') }[e] || tx('تعذّر تنفيذ العملية', 'The operation failed') + ' (' + e + ')');
 
@@ -349,14 +351,22 @@
   window.ssCreateFrom = async function (k, id, quiet) {
     const x = Store.get(k === 'e' ? 'experts' : 'competitors', id); if (!x) return null;
     const res = await createUser({ email: x.email, name: x.nameAr || '', role: k === 'e' ? 'expert' : 'competitor', skills: [x.skill], cid: k === 'c' ? x.id : null });
+    if (res.ok && k === 'c' && !x.activated) {
+      try {
+        const rec = Object.assign({}, x, { activated: true, actAt: todayISO() }); delete rec.id; await Store.put('competitors', id, rec);
+        const r0 = Store.get('flow', `act__${id}`);
+        await Store.put('flow', `act__${id}`, { cid: id, n: x.skill, status: 'approved', at: (r0 && r0.at) || todayISO(), decidedAt: todayISO() });
+        await auditLog(x.skill, `تفعيل حساب ${x.nameAr}`);
+      } catch (e) {}
+    }
     if (!quiet) { if (!res.ok) toast(errMsg(res.error)); else { reloadUsers(); showPw([res], tx('أُنشئ الحساب', 'Account created')); } }
     return res.ok ? res : null;
   };
   window.ssCreateAll = async function () {
-    if (!(await confirmBox(tx('إنشاء حسابات لكل الخبراء المعتمدين والمتسابقين المفعّلين؟', 'Create accounts for all suggested users?')))) return;
+    if (!(await confirmBox(tx('إنشاء حسابات لكل الخبراء المعتمدين والمتسابقين المتأهلين؟', 'Create accounts for all suggested users?')))) return;
     const U = new Set((state.ssU.list || []).map(u => u.email.toLowerCase())); const made = [];
     for (const e of Store.list('experts').filter(e => e.status === 'approved' && e.email && !U.has(e.email.toLowerCase()))) { const r = await ssCreateFrom('e', e.id, true); if (r) made.push(r); }
-    for (const c of Store.list('competitors').filter(c => c.activated && c.email && !U.has(c.email.toLowerCase()))) { const r = await ssCreateFrom('c', c.id, true); if (r) made.push(r); }
+    for (const c of Store.list('competitors').filter(c => needsAcc(c) && !U.has(c.email.toLowerCase()))) { const r = await ssCreateFrom('c', c.id, true); if (r) made.push(r); }
     reloadUsers(); if (made.length) showPw(made, tx(`أُنشئ ${made.length} حساباً`, `${made.length} accounts created`)); else toast(tx('لم يُنشأ أي حساب', 'No accounts created'));
   };
 
