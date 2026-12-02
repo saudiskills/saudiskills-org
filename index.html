@@ -448,7 +448,7 @@ function footer() {
       <a href="https://x.com/saudiskills" target="_blank" rel="noopener" title="x.com/saudiskills" aria-label="${tx('حساب المهارات السعودية في منصة X','Saudi Skills on X')}" style="${ic};font:700 17px/1 Arial,Helvetica,sans-serif">X</a>
     </div>` : '';
   return `<div class="wrap" style="display:flex;justify-content:space-between;align-items:center;gap:20px;flex-wrap:wrap">
-    <div><b style="color:#fff">${tx('المهارات السعودية','Saudi Skills')}</b><br>${tx('الأمانة العامة للمسابقات الوطنية للمهارات','General Secretariat of the National Skills Competitions')}</div>
+    <div><b style="color:#fff">${tx('المهارات السعودية','Saudi Skills')}</b><br>${tx('الأمانة العامة للمسابقات الوطنية للمهارات','General Secretariat of the National Skills Competitions')}<br><a href="/privacy.html" style="color:#cfcbe6;font-size:13px">${tx('سياسة الخصوصية','Privacy policy')}</a></div>
     ${contact}
   </div>`;
 }
@@ -4511,14 +4511,16 @@ async function xfUp(n) {
   const t = document.getElementById('xf-t').value.trim(), f = document.getElementById('xf-f').files[0], sh = document.getElementById('xf-s').checked;
   if (!t || !f) { toast(tx('العنوان والملف مطلوبان', 'Title and file are required')); return; }
   if (sh && !(await confirmBox(tx('سيظهر الملف للمتسابقين. تأكد أنه لا يحتوي مشروع اختبار غير معلن. متابعة؟', 'Visible to competitors. Make sure it holds no unpublished test project. Continue?')))) return;
-  state.flowSkill = state.flowSkill || n; let file; try { file = await upAsset(f); } catch (e) { toast(tx('تعذّر رفع الملف', 'Upload failed')); return; }
+  state.flowSkill = state.flowSkill || n; window.SS_DRIVE_SHARE = sh; let file; try { file = await upAsset(f); } catch (e) { window.SS_DRIVE_SHARE = undefined; toast(tx('تعذّر رفع الملف', 'Upload failed')); return; } window.SS_DRIVE_SHARE = undefined;
   await xfPut(n, sh, xfDoc(n, sh).concat([{ id: rid(), title: t, file, date: todayISO(), by: isAdminView() ? 'admin' : 'expert' }]));
   await auditLog(n, `رفع ملف من الخبير: ${t}`); toast(tx('رُفع الملف', 'Uploaded')); render();
 }
 async function xfToggle(n, id) {
   const f = xfAll(n).find(x => x.id === id); if (!f) return;
   if (!f.sh && !(await confirmBox(tx('سيظهر الملف للمتسابقين. تأكد أنه لا يحتوي مشروع اختبار غير معلن. متابعة؟', 'Visible to competitors. Continue?')))) return;
-  await xfPut(n, !f.sh, xfDoc(n, !f.sh).concat([f])); await xfPut(n, f.sh, xfDoc(n, f.sh).filter(x => x.id !== id));
+  const fl = f.file || {}; let g = f;
+  if (fl.sec && fl.drive) { const ok = typeof window.ssDriveShare === 'function' && await window.ssDriveShare(fl.drive, fl.sec, !f.sh); if (!ok) { toast(tx('تعذّر تحديث مشاركة الملف في Google Drive، فلم يُحفظ التغيير.', 'Could not update sharing on Google Drive; nothing was saved.')); return; } g = Object.assign({}, f, { file: Object.assign({}, fl, { priv: f.sh }) }); }
+  await xfPut(n, !f.sh, xfDoc(n, !f.sh).concat([g])); await xfPut(n, f.sh, xfDoc(n, f.sh).filter(x => x.id !== id));
   await auditLog(n, `${f.sh ? 'إخفاء ملف عن المتسابقين' : 'إظهار ملف للمتسابقين'}: ${f.title}`); render();
 }
 async function xfDel(n, id) {

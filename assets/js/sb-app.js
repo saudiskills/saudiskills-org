@@ -488,6 +488,7 @@
       const r = await sb.rpc('drive_connect', { p_code: code, p_cid: gCid(), p_redirect: location.origin + '/' }); const v = r.error ? r.error.message : r.data; DRV.st = null;
       toast(v === 'ok' ? tx('تم ربط Google Drive الأمانة.', 'Secretariat Google Drive connected.') : v === 'nosecret' ? tx('أضف السر google_client_secret في Supabase Vault أولاً.', 'Add google_client_secret to Supabase Vault first.') : v === 'norefresh' ? tx('لم يمنح Google إذناً دائماً. أعد الربط.', 'Google gave no lasting permission. Reconnect.') : tx('تعذّر الربط: ', 'Could not connect: ') + v); render(); });
   })();
+  window.ssDriveShare = async function (id, sec, on) { try { const r = await sb.rpc('drive_share', { p_n: sec, p_id: id, p_on: !!on }); return r.data === 'ok'; } catch (e) { return false; } };
   window.ssDriveTrash = async function (id, sec) { if (sec) { try { const r = await sb.rpc('drive_trash', { p_n: sec, p_id: id }); if (r.data === 'ok') return; } catch (e) {} toast(tx('حُذف من الموقع، وتعذّر حذفه من Google Drive.', 'Removed here; could not remove it from Google Drive.')); return; } try { await gApi('files/' + encodeURIComponent(id), { method: 'PATCH', body: JSON.stringify({ trashed: true }) }); } catch (e) { toast(tx('حُذف من الموقع، وتعذّر حذفه من Google Drive. احذفه من Drive يدوياً.', 'Removed here; delete it from Google Drive manually.')); } };
   window.ssCreateAssoc = async function (id) {
     const x = Store.get('experts', id); if (!x) return false;
@@ -844,7 +845,7 @@
         throw new Error('Google Drive ' + r.status);
       }
       prog(f.size);
-      if (srv) { const d = await sb.rpc('drive_done', { p_n: tg.key, p_id: id }); if (!(d.data && d.data.ok)) throw new Error(tx('رُفع الملف ولم تكتمل مشاركته.', 'Uploaded, but sharing was not completed.')); closeModal(); return { name: f.name, size: f.size, at: todayISO(), url: d.data.url, drive: id, sec: tg.key }; }
+      if (srv) { const shr = window.SS_DRIVE_SHARE !== false; const d = await sb.rpc('drive_done', { p_n: tg.key, p_id: id, p_share: shr }); if (!(d.data && d.data.ok)) throw new Error(tx('رُفع الملف ولم تكتمل مشاركته.', 'Uploaded, but sharing was not completed.')); closeModal(); return { name: f.name, size: f.size, at: todayISO(), url: d.data.url, drive: id, sec: tg.key, priv: !shr }; }
       await gApi('files/' + encodeURIComponent(id) + '/permissions', { method: 'POST', body: JSON.stringify({ role: 'reader', type: 'anyone' }) });
       closeModal();
       return { name: f.name, size: f.size, at: todayISO(), url: 'https://drive.google.com/file/d/' + id + '/view', drive: id };
