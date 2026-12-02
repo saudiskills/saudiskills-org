@@ -4166,7 +4166,7 @@ pXTasksAdm = function () { const h = _pXTasksAdm1(); if (!isAdminView()) return 
 async function odSave() { const v = document.getElementById('od-e').value.trim(); await Store.put('flow', 'roles', { odEmail: v }); await auditLog('—', 'تحديث إيميل الممثل الرسمي'); toast(tx('حُفظ', 'Saved')); render(); }
 
 /* ===== إعادة تنظيم بوابة المديرين (8 بنود)، المشاركات، الملفات المهمة — 27 نوفمبر 2026 ===== */
-function trSetCard() { const G = trSetG(); return `<div class="card"><h3>${tx('إعدادات التدريب', 'Training settings')}</h3><div class="toolbar">${tx('الهدف الوطني', 'National target')} <input class="sel-status" style="width:80px" type="number" value="${esc(G.hours)}" onchange="trSetSave('hours',this.value)"> ${tx('ساعة خلال', 'hours over')} <input class="sel-status" style="width:60px" type="number" value="${esc(G.weeks)}" onchange="trSetSave('weeks',this.value)"> ${tx('أسبوعاً', 'weeks')} · ${tx('اجتياز التقييم النهائي', 'Final evaluation pass')} <input class="sel-status" style="width:60px" type="number" value="${esc(G.finPass)}" onchange="trSetSave('finPass',this.value)">%</div></div>`; }
+function trSetCard() { const G = trSetG(); return kpiSetCard() + `<div class="card"><h3>${tx('إعدادات التدريب', 'Training settings')}</h3><div class="toolbar">${tx('الهدف الوطني', 'National target')} <input class="sel-status" style="width:80px" type="number" value="${esc(G.hours)}" onchange="trSetSave('hours',this.value)"> ${tx('ساعة خلال', 'hours over')} <input class="sel-status" style="width:60px" type="number" value="${esc(G.weeks)}" onchange="trSetSave('weeks',this.value)"> ${tx('أسبوعاً', 'weeks')} · ${tx('اجتياز التقييم النهائي', 'Final evaluation pass')} <input class="sel-status" style="width:60px" type="number" value="${esc(G.finPass)}" onchange="trSetSave('finPass',this.value)">%</div></div>`; }
 /* الممثل الرسمي مدير نظام كامل الصلاحيات */
 OD_PAGES.splice(0, OD_PAGES.length);
 pRegCtl = _pRegCtl2;
@@ -4224,9 +4224,10 @@ const _pExpertsO = pExperts;
 function curExpert(n) { const p = flowGet(`xprof__${n}`, null); const e = Store.list('experts').find(x => x.skill === n && x.status === 'approved'); return { e, p, name: (p && p.nameAr) || (e && (e.nameAr || dn(e))) || '', phone: (p && p.phone) || (e && e.phone) || '', email: (p && p.email) || (e && e.email) || '' }; }
 pExperts = function () {
   const nreq = Store.list('experts').filter(e => e.status === 'pending' || e.status === 'new').length;
-  const T = admTabs('experts', [['ok', 'المعتمدون', 'Approved'], ['req', 'طلبات جديدة', 'New requests', nreq], ['tasks', 'المهام', 'Tasks'], ['perf', 'متابعة الأداء', 'Performance']]);
+  const T = admTabs('experts', [['kpi', 'تقييم المهارات', 'Skill assessment'], ['ok', 'المعتمدون', 'Approved'], ['req', 'طلبات جديدة', 'New requests', nreq], ['tasks', 'المهام', 'Tasks'], ['perf', 'متابعة الأداء', 'Performance']]);
   let body = '';
-  if (T.cur === 'ok') body = `<div class="tbl-wrap"><table class="bq-tbl"><thead><tr><th>${tx('المهارة', 'Skill')}</th><th>${tx('الخبير المعتمد', 'Approved expert')}</th><th>${tx('التواصل', 'Contact')}</th><th>${tx('بياناتي', 'Profile')}</th><th>${tx('السيرة', 'CV')}</th><th></th></tr></thead><tbody>${allSk().map(s => { const X = curExpert(s.n), pd = xpDoc(s.n), pc = xpPct(pd); return `<tr><td><b>${s.n}</b> ${skCell(s)}</td><td>${X.name ? esc(X.name) : `<span class="stat-l">${tx('لا يوجد', 'None')}</span>`}</td><td dir="ltr" style="font-size:13px;text-align:end">${esc(X.phone)}<br>${esc(X.email)}</td><td class="num" style="color:${pc === 100 ? 'var(--green)' : '#c77700'}">${pc}%</td><td>${pd.cv ? fileLink(pd.cv, tx('عرض', 'View')) : '—'}</td><td><button class="btn sec sm" onclick="expChange('${s.n}')">${X.name ? tx('تغيير', 'Change') : tx('تكليف', 'Assign')}</button></td></tr>`; }).join('')}</tbody></table></div>`;
+  if (T.cur === 'kpi') body = skKpiPage();
+  else if (T.cur === 'ok') body = `<div class="tbl-wrap"><table class="bq-tbl"><thead><tr><th>${tx('المهارة', 'Skill')}</th><th>${tx('الخبير المعتمد', 'Approved expert')}</th><th>${tx('التواصل', 'Contact')}</th><th>${tx('بياناتي', 'Profile')}</th><th>${tx('السيرة', 'CV')}</th><th></th></tr></thead><tbody>${allSk().map(s => { const X = curExpert(s.n), pd = xpDoc(s.n), pc = xpPct(pd); return `<tr><td><b>${s.n}</b> ${skCell(s)}</td><td>${X.name ? esc(X.name) : `<span class="stat-l">${tx('لا يوجد', 'None')}</span>`}</td><td dir="ltr" style="font-size:13px;text-align:end">${esc(X.phone)}<br>${esc(X.email)}</td><td class="num" style="color:${pc === 100 ? 'var(--green)' : '#c77700'}">${pc}%</td><td>${pd.cv ? fileLink(pd.cv, tx('عرض', 'View')) : '—'}</td><td><button class="btn sec sm" onclick="expChange('${s.n}')">${X.name ? tx('تغيير', 'Change') : tx('تكليف', 'Assign')}</button></td></tr>`; }).join('')}</tbody></table></div>`;
   else if (T.cur === 'req') body = stripPh(_pExpertsO());
   else if (T.cur === 'tasks') body = admTasksPart();
   else body = admPerf();
@@ -4257,6 +4258,70 @@ function admPerf() {
   ${allSk().map(s => { const n = s.n, X = curExpert(n), pc = xpPct(xpDoc(n)); const T = xtForSkill(n); const dn2 = T.filter(t => xtDone(n, t)).length, late = T.filter(t => !xtDone(n, t) && t.due < todayISO()).length; const d = trDoc(n); const recs = Store.list('flow').filter(x => String(x.id).startsWith(`trs__${n}__`)); const g = recs.filter(r => r.gradedAt && r.at); const turn = g.length ? Math.round(g.reduce((a, r) => a + (new Date(r.gradedAt) - new Date(r.at)) / 864e5, 0) / g.length * 10) / 10 : null; const w = recs.filter(r => (r.file || (r.ev && r.ev.file)) && r.score == null).length + recs.filter(r => r.joinedAt && !r.confirmed).length; const la = aud.filter(a => a.n === n && String(a.by || '').startsWith('خبير')).sort((a, b) => (b.at || '').localeCompare(a.at || ''))[0];
     const cl = v => v ? 'var(--green)' : 'var(--red)';
     return `<tr><td><b>${n}</b></td><td>${esc(X.name || '—')}</td><td class="num" style="color:${pc === 100 ? 'var(--green)' : '#c77700'}">${pc}%</td><td class="num">${T.length ? `${dn2} / ${T.length}${late ? ` <span style="color:var(--red)">(${late} ${tx('متأخرة', 'late')})</span>` : ''}` : '—'}</td><td>${d.status === 'approved' ? `<span class="badge b-green">${tx('معتمد', 'Approved')}</span>` : d.status === 'pending' ? `<span class="badge b-amber">${tx('مرسل', 'Sent')}</span>` : trItems(d).length ? `<span class="badge">${tx('مسودة', 'Draft')}</span>` : '—'}</td><td class="num">${turn == null ? '—' : turn + ' ' + tx('يوم', 'd')}</td><td class="num" style="color:${w ? '#c77700' : 'inherit'}">${w || '—'}</td><td class="num">${la ? fmtDate(la.at.slice(0, 10)) : '—'}</td></tr>`; }).join('')}</tbody></table></div>`;
+}
+
+/* ===== Skill assessment (2 Dec 2026): five indicators for the expert, the competitors' standing, and one status per skill.
+   Everything is computed from what the portal already records; the expert enters nothing for it.
+   Colours: green 90% and above, amber 70% and above, red below, grey where there is nothing to measure yet.
+   Skill status = the worse of the expert's status and the competitors' status (grey is ignored). */
+const KPI_DEF = { lead: 48, gradeOk: 3, gradeWarn: 7, scoreOk: 80, scoreWarn: 65 };
+function kpiSet() { return Object.assign({}, KPI_DEF, flowGet('kpiset', {})); }
+async function kpiSetSave(k, v) { const b = Object.assign({}, kpiSet(), { [k]: Math.max(1, +v || KPI_DEF[k]) }); delete b.id; await Store.put('flow', 'kpiset', b); await auditLog('—', 'تعديل إعدادات مؤشرات المهارات'); render(); }
+function kpiSetCard() { const K = kpiSet(); const ed = ROLE.admin && !odView() ? '' : 'disabled';
+  return `<div class="card" style="margin-bottom:16px"><h3>${tx('مؤشرات المهارات', 'Skill indicators')}</h3><div class="toolbar">${tx('الدعوة أو روابط الاختبار تُعدّ في موعدها إذا أُرسلت قبل', 'An invitation counts as on time when sent at least')} <input class="sel-status" style="width:70px" type="number" min="1" value="${esc(K.lead)}" ${ed} onchange="kpiSetSave('lead',this.value)"> ${tx('ساعة من الموعد', 'hours ahead')}</div>
+    <div class="toolbar">${tx('رصد الدرجات بعد إغلاق الاختبار خلال', 'Scores proposed after a test closes within')} <input class="sel-status" style="width:60px" type="number" min="1" value="${esc(K.gradeOk)}" ${ed} onchange="kpiSetSave('gradeOk',this.value)"> ${tx('أيام (أخضر)، وحتى', 'days (green), up to')} <input class="sel-status" style="width:60px" type="number" min="1" value="${esc(K.gradeWarn)}" ${ed} onchange="kpiSetSave('gradeWarn',this.value)"> ${tx('أيام (أصفر)', 'days (amber)')}</div></div>`; }
+const SKL = { v: null, at: 0, load: false };
+function sendLogLoad() { if (SKL.load || Date.now() - SKL.at < 30000) return; SKL.load = true; (async () => { let v = null; try { const r = await window.SS_RPC('send_log', {}); if (r && !r.error && r.data && r.data.ok) v = r.data; } catch (e) {} SKL.v = v; SKL.at = Date.now(); SKL.load = false; render(); })(); }
+const kCol = { g: '#1e7a4a', a: '#d98200', r: '#c8322b', x: '#b9b6c9' };
+const kRate = (num, den) => den ? (num / den >= .9 ? 'g' : num / den >= .7 ? 'a' : 'r') : 'x';
+function skKpi(n) {
+  const K = kpiSet(), L = SKL.v || { ws: [], ex: [] }, t = todayISO(), comps = compsAt(n), act = comps.filter(activeC), X = curExpert(n);
+  /* 1. on time: the first sending for each stage or test, against the first event it announces */
+  const firsts = {}; (L.ws || []).filter(x => x.n === n).forEach(x => { if (!firsts['w' + x.st]) firsts['w' + x.st] = x; }); (L.ex || []).filter(x => x.n === n).forEach(x => { if (!firsts['e' + x.kind]) firsts['e' + x.kind] = x; });
+  const sends = Object.values(firsts).filter(x => x.first), onT = sends.filter(x => (new Date(x.first) - new Date(x.at)) / 36e5 >= K.lead).length;
+  /* 2. workshops held: past session days with any attendance recorded; 3. attendance over those days */
+  let past = 0, held = 0, slots = 0, pres = 0;
+  WS_ST.forEach(st => { const d = wsDoc(n, st); const P = (d.sessions || []).filter(x => x.date && x.date < t); if (!P.length) return; const who = comps.filter(c => (d.att && d.att[c.id]) || (c.res && c.res[st]) || c.stage === st);
+    P.forEach(x => { past++; const k = who.filter(c => d.att && d.att[c.id] && d.att[c.id][x.id]).length; if (k) held++; slots += who.length; pres += k; }); });
+  /* 4. days from the close of a test to the proposed pass mark */
+  const gd = []; [['knowledge', ktDoc(n)], ['practical', prDoc(n)]].forEach(([st, d]) => { const to = (d.to || '').slice(0, 10); if (!to || to >= t || d.status === 'draft') return; const c = cutDoc(n, st); const at = c.status !== 'draft' && c.at ? String(c.at).slice(0, 10) : null; gd.push(Math.max(0, Math.round((new Date(at || t) - new Date(to)) / 864e5))); });
+  const gMax = gd.length ? Math.max(...gd) : null;
+  /* 5. administration tasks that are due */
+  const due = xtForSkill(n).filter(x => x.due && x.due <= t), dn = due.filter(x => xtDone(n, x)).length;
+  const E = [
+    { k: 'lead', t: tx('الالتزام بالمواعيد', 'On time'), c: kRate(onT, sends.length), v: sends.length ? `${onT} / ${sends.length}` : '—', d: tx(`دعوات وروابط أُرسلت قبل الموعد بـ${K.lead} ساعة على الأقل`, `Sent at least ${K.lead} h ahead`) },
+    { k: 'held', t: tx('تنفيذ الورش', 'Workshops held'), c: kRate(held, past), v: past ? `${held} / ${past}` : '—', d: tx('أيام الورش الماضية التي سُجّل فيها حضور', 'Past workshop days with attendance recorded') },
+    { k: 'att', t: tx('حضور المتسابقين', 'Attendance'), c: kRate(pres, slots), v: slots ? Math.round(pres / slots * 100) + '%' : '—', d: tx('متوسط الحضور في أيام الورش الماضية', 'Average attendance on past workshop days') },
+    { k: 'grade', t: tx('سرعة رصد الدرجات', 'Scoring speed'), c: gMax == null ? 'x' : gMax <= K.gradeOk ? 'g' : gMax <= K.gradeWarn ? 'a' : 'r', v: gMax == null ? '—' : tx(`${gMax} يوم`, `${gMax} d`), d: tx('الأيام بين إغلاق الاختبار واقتراح حد الاجتياز (الأطول)', 'Days from test close to the proposed pass mark (longest)') },
+    { k: 'tasks', t: tx('مهام الإدارة', 'Admin tasks'), c: kRate(dn, due.length), v: due.length ? `${dn} / ${due.length}` : '—', d: tx('المهام المستحقة المنجزة من «مهام الخبراء»', 'Due tasks completed') }];
+  const m = E.filter(x => x.c !== 'x'), pts = m.reduce((a, x) => a + (x.c === 'g' ? 2 : x.c === 'a' ? 1 : 0), 0);
+  const eSt = !X.name ? (comps.length ? 'r' : 'x') : !m.length ? 'x' : pts / m.length >= 1.6 ? 'g' : pts / m.length >= 1 ? 'a' : 'r';
+  /* competitors */
+  const R = xRanks(n, comps), ranked = act.map(c => xScore(n, c).total).filter(v => v != null), best = ranked.length ? Math.max(...ranked) : null, avg = ranked.length ? Math.round(ranked.reduce((a, b) => a + b, 0) / ranked.length * 10) / 10 : null;
+  const TL = trListDoc(n), jp = act.filter(c => +c.birthYear && japanOk(c)).length;
+  const cSt = !comps.length ? 'x' : !act.length ? 'r' : best == null ? 'x' : best >= K.scoreOk ? 'g' : best >= K.scoreWarn ? 'a' : 'r';
+  const ord = { r: 0, a: 1, g: 2 }, both = [eSt, cSt].filter(x => x !== 'x'), st = both.length ? both.sort((a, b) => ord[a] - ord[b])[0] : 'x';
+  return { n, X, E, eSt, cSt, st, reg: comps.length, act: act.length, ranked: ranked.length, best, avg, jp, tl: TL ? TL.ids.length : null, R };
+}
+const kDot = (c, title) => `<span title="${esc(title || '')}" style="display:inline-block;width:14px;height:14px;border-radius:50%;background:${kCol[c]};vertical-align:middle"></span>`;
+const kWord = c => c === 'g' ? tx('على المسار', 'On track') : c === 'a' ? tx('يحتاج متابعة', 'Needs attention') : c === 'r' ? tx('متعثر', 'Off track') : tx('لا بيانات بعد', 'No data yet');
+function skKpiPage() {
+  sendLogLoad(); const rows = allSk().map(s => [s, skKpi(s.n)]); const sel = state.kpiSel && rows.find(x => x[0].n === state.kpiSel);
+  const cnt = c => rows.filter(x => x[1].st === c).length;
+  const sum = `<div class="xk" style="margin-bottom:16px">${[['g', tx('على المسار', 'On track')], ['a', tx('يحتاج متابعة', 'Needs attention')], ['r', tx('متعثر', 'Off track')], ['x', tx('لا بيانات بعد', 'No data yet')]].map(x => `<div class="card"><div class="stat" style="color:${kCol[x[0]]}">${cnt(x[0])}</div><div class="stat-l">${x[1]}</div></div>`).join('')}</div>`;
+  const det = sel ? (() => { const s = sel[0], k = sel[1];
+    return `<div class="card" style="margin-bottom:16px;border-inline-start:5px solid ${kCol[k.st]}"><div class="wk-h"><h3 style="margin:0">${s.n} ${esc(skName(s))} · ${kWord(k.st)}</h3><button class="btn sec sm" onclick="state.kpiSel=null;render()">×</button></div>
+      <div class="grid g2" style="margin-top:12px;align-items:start"><div><b>${tx('الخبير', 'Expert')}: ${esc(k.X.name || tx('لا يوجد خبير معتمد', 'No approved expert'))}</b> ${kDot(k.eSt, kWord(k.eSt))}
+        ${k.E.map(x => `<div class="xl" title="${esc(x.d)}"><span>${kDot(x.c, kWord(x.c))} ${x.t}</span><b dir="ltr" style="white-space:nowrap">${x.v}</b></div>`).join('')}</div>
+      <div><b>${tx('المتسابقون', 'Competitors')}</b> ${kDot(k.cSt, kWord(k.cSt))}
+        <div class="xl"><span>${tx('المسجلون', 'Registered')}</span><b>${k.reg}</b></div><div class="xl"><span>${tx('المستمرون', 'Active')}</span><b>${k.act}</b></div><div class="xl"><span>${tx('مؤهلون عمرياً لليابان 2028', 'Age-eligible for Japan 2028')}</span><b>${k.jp}</b></div>
+        <div class="xl"><span>${tx('لهم مجموع نهائي', 'With a final score')}</span><b>${k.ranked}</b></div><div class="xl"><span>${tx('أعلى مجموع', 'Best score')}</span><b>${k.best == null ? '—' : k.best}</b></div><div class="xl"><span>${tx('متوسط المجموع', 'Average score')}</span><b>${k.avg == null ? '—' : k.avg}</b></div>
+        <div class="xl"><span>${tx('قائمة التدريب', 'Training list')}</span><b>${k.tl == null ? tx('لم تُعتمد', 'Not approved') : k.tl + ' ' + tx('معتمدون', 'approved')}</b></div>
+        <div style="margin-top:10px"><button class="btn sec sm" onclick="state.flowSkill='${s.n}';state.flowTab='comps';location.hash='#portal-flow'">${tx('متسابقو المهارة', 'Competitors of the skill')}</button></div></div></div></div>`; })() : '';
+  return sum + det + `<div class="tbl-wrap"><table class="bq-tbl"><thead><tr><th>${tx('المهارة', 'Skill')}</th><th>${tx('الخبير', 'Expert')}</th><th>${tx('حالة المهارة', 'Skill status')}</th>${['الالتزام بالمواعيد', 'تنفيذ الورش', 'الحضور', 'رصد الدرجات', 'مهام الإدارة'].map((x, i) => `<th style="font-size:12.5px">${tx(x, ['On time', 'Workshops', 'Attendance', 'Scoring', 'Tasks'][i])}</th>`).join('')}<th>${tx('المستمرون', 'Active')}</th><th>${tx('أعلى مجموع', 'Best')}</th><th>${tx('قائمة التدريب', 'Training list')}</th></tr></thead><tbody>
+    ${rows.map(([s, k]) => `<tr class="click" style="cursor:pointer${state.kpiSel === s.n ? ';background:#f7f5fd' : ''}" onclick="state.kpiSel='${s.n}';render()"><td><b>${s.n}</b> ${skCell(s)}</td><td>${k.X.name ? esc(k.X.name) : `<span style="color:var(--red)">${tx('لا يوجد', 'None')}</span>`}</td>
+      <td style="white-space:nowrap">${kDot(k.st)} <b style="color:${kCol[k.st]}">${kWord(k.st)}</b></td>${k.E.map(x => `<td class="num" style="white-space:nowrap">${kDot(x.c, x.d)} <span class="stat-l" dir="ltr">${x.v}</span></td>`).join('')}
+      <td class="num"><span dir="ltr">${k.act} <span class="stat-l">/ ${k.reg}</span></span></td><td class="num">${k.best == null ? '<span class="stat-l">—</span>' : `<b>${k.best}</b>`}</td><td class="num">${k.tl == null ? '<span class="stat-l">—</span>' : `<span class="badge b-green">${k.tl}</span>`}</td></tr>`).join('')}</tbody></table></div>`;
 }
 
 /* ---------- 3. المتسابقون ---------- */
