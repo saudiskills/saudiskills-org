@@ -1670,7 +1670,7 @@ function boqCalc(p, city, sk, C, E, sr) {
   sr.boq = doc; sr.items = doc.items || []; sr.cost = T.cost; sr.unpriced = T.unpriced; sr.byFin = T.byFin; sr.T = T;
 }
 function bqBadge(s) { return badge(BQ_ST, s || 'seed'); }
-function bqCanEdit(doc) { const s = doc.status || 'seed'; if (s === 'approved') return false; if (ROLE.admin) return true; return s === 'open' && doc.asgKind !== 'w'; }
+function bqCanEdit(doc) { const s = doc.status || 'seed'; if (s === 'approved') return false; if (ROLE.admin && !state.asExpert) return true; return s === 'open' && doc.asgKind !== 'w'; }
 
 /* ---------- قائمة البنود العالمية للإضافة ---------- */
 let WORLD = null;
@@ -1721,11 +1721,12 @@ async function bqUnapprove() { if (await confirmBox(tx('إلغاء الاعتم�
 
 function bqEditor(key) {
   const c = bqCtx(key); if (!c) return '';
-  if (!state.bd || state.bd.key !== key) { const doc = bqGet(c.pid, c.cid, c.n, n0(c.sk.c), n0(c.sk.e)); state.bd = { key, doc: JSON.parse(JSON.stringify(doc)), dirty: false }; }
-  const d = bqD(); const s = skill(c.n); const ed = bqCanEdit(d) && Store.canWrite; const T = bqTotals(d); const st = d.status || 'seed'; const PR = !!ROLE.admin && !state.asExpert; const NC = (ed ? 10 : 9) - (PR ? 0 : 3);
+  /* the administrator's preview as expert works on its own copy, so nothing typed there reaches the real editor */
+  if (!state.bd || state.bd.key !== key || !!state.bd.pv !== !!(ROLE.admin && state.asExpert)) { const doc = bqGet(c.pid, c.cid, c.n, n0(c.sk.c), n0(c.sk.e)); state.bd = { key, doc: JSON.parse(JSON.stringify(doc)), dirty: false, pv: !!(ROLE.admin && state.asExpert) }; }
+  const d = bqD(); const s = skill(c.n); const ed = bqCanEdit(d) && Store.canWrite; const T = bqTotals(d); const st = d.status || 'seed'; const PR = !!ROLE.admin && !state.asExpert; const PV = !!ROLE.admin && !!state.asExpert; const NC = (ed ? 10 : 9) - (PR ? 0 : 3);
   const last = (d.hist || []).slice().reverse().find(h => h.note);
   let actions = '';
-  if (ROLE.admin) {
+  if (PR) {
     if (st !== 'approved') actions += `<button class="btn" ${state.bd.dirty || st === 'seed' ? '' : 'disabled'} onclick="bqSave()">${tx('حفظ', 'Save')}</button>`;
     if (st === 'seed' || st === 'admin') actions += `<button class="btn sec" onclick="bqOpenToExpert()">${d.asgKind === 'w' ? tx('فتح التعبئة لمدير الورشة', 'Open to the workshop manager') : tx('فتح التعبئة للخبير', 'Open to expert')}</button>`;
     if (st === 'open') actions += `<button class="btn sec" onclick="bqSave('admin')">${tx('سحب التفويض', 'Withdraw delegation')}</button>`;
@@ -1733,7 +1734,7 @@ function bqEditor(key) {
     if (st !== 'approved') actions += `<button class="btn" onclick="bqApprove()">${tx('اعتماد الجدول', 'Approve')}</button>`;
     else actions += `<button class="btn sec" onclick="bqUnapprove()">${tx('إلغاء الاعتماد للتعديل', 'Withdraw approval')}</button>`;
   } else if (st === 'open') {
-    actions += `<button class="btn" ${state.bd.dirty ? '' : 'disabled'} onclick="bqSave()">${tx('حفظ', 'Save')}</button><button class="btn" onclick="bqSave('submitted')">${tx('إرسال لمدير النظام', 'Submit to administrator')}</button>`;
+    actions += `<button class="btn" ${state.bd.dirty && !PV ? '' : 'disabled'} onclick="bqSave()">${tx('حفظ', 'Save')}</button><button class="btn" ${PV ? 'disabled' : ''} onclick="bqSave('submitted')">${tx('إرسال لمدير النظام', 'Submit to administrator')}</button>`;
   }
   const info = !ed ? `<div class="conn ${st === 'approved' ? 'b-green' : 'b-blue'}">${st === 'approved' ? tx('الجدول معتمد ومقفل من التعديل.', 'Approved and locked.') : st === 'submitted' ? tx('أُرسل الجدول لمدير النظام ولا يمكن تعديله حتى يُعاد.', 'Submitted; locked until returned.') : tx('تعبئة هذا الجدول لدى مدير النظام.', 'This table is filled by the administrator.')}</div>` : (st === 'seed' ? `<div class="conn b-amber">${d.from === 'tpl' ? tx('هذه قائمة مقترحة من القالب الوطني المعتمد للمهارة، والكميات محسوبة من عدد المتسابقين والخبراء. راجعها ثم احفظ.', 'Proposed from the approved national template; quantities from the numbers. Review, then save.') : tx('القالب الوطني لهذه المهارة لم يُعتمد بعد، فهذه قائمة مقترحة من قوائم WorldSkills بعد دمج المكرر. راجع الكميات والأسعار ثم احفظ.', 'The national template is not approved yet; this is a merged WorldSkills list. Review, then save.')}</div>` : '');
   const rows = CH.map(ch => {
@@ -1760,7 +1761,7 @@ function bqEditor(key) {
         <div class="stat-l">${esc(c.city.name || '')} · ${n0(c.sk.c)} ${tx('متسابق', 'competitors')} · ${n0(c.sk.e)} ${tx('خبير', 'experts')} · ${bqBadge(st)}${d.approvedAt ? ' ' + fmtDate(d.approvedAt) : ''}</div></div>
       <div style="display:flex;gap:8px;flex-wrap:wrap">${actions}</div></div>
     <div class="form" style="margin-top:14px">
-      ${fld(tx('المسؤول عن التعبئة', 'Responsible for filling'), ROLE.admin && st !== 'approved' ? `<select id="bq-as" onchange="bqAssignee(this.value)"><option value="">${tx('— اختر —', '— choose —')}</option><optgroup label="${tx('خبراء المهارة', 'Skill experts')}">${[...new Set([CUR_EXPERTS[c.n], ...Store.list('experts').filter(e => e.skill === c.n && !['rejected', 'withdrawn'].includes(e.status || '')).map(e => e.nameAr)].filter(Boolean))].map(nm => `<option value="x:${esc(nm)}" ${d.asgKind !== 'w' && d.assignee === nm ? 'selected' : ''}>${esc(nm)}</option>`).join('')}</optgroup><optgroup label="${tx('مدراء الورش', 'Workshop managers')}">${(typeof window.SS_STAFF === 'function' ? window.SS_STAFF() : []).filter(u => u.active && (u.scopes || []).includes('equip')).map(u => `<option value="w:${u.id}" ${d.asgKind === 'w' && d.asgId === u.id ? 'selected' : ''}>${esc(u.name || u.email)}${u.title ? ' — ' + esc(u.title) : ''}</option>`).join('')}</optgroup></select>` : `<input disabled value="${esc(d.assignee || '—')}">`, { hint: tx('يفتح مدير النظام التعبئة للخبير بضغطة، ويعتمدها بعد الإرسال.', 'The administrator opens filling to the expert and approves after submission.') })}
+      ${fld(tx('المسؤول عن التعبئة', 'Responsible for filling'), PR && st !== 'approved' ? `<select id="bq-as" onchange="bqAssignee(this.value)"><option value="">${tx('— اختر —', '— choose —')}</option><optgroup label="${tx('خبراء المهارة', 'Skill experts')}">${[...new Set([CUR_EXPERTS[c.n], ...Store.list('experts').filter(e => e.skill === c.n && !['rejected', 'withdrawn', 'inactive', 'former'].includes(e.status || '')).map(e => e.nameAr)].filter(Boolean))].map(nm => `<option value="x:${esc(nm)}" ${d.asgKind !== 'w' && d.assignee === nm ? 'selected' : ''}>${esc(nm)}</option>`).join('')}</optgroup><optgroup label="${tx('مدراء الورش', 'Workshop managers')}">${(typeof window.SS_STAFF === 'function' ? window.SS_STAFF() : []).filter(u => u.active && (u.scopes || []).includes('equip')).map(u => `<option value="w:${u.id}" ${d.asgKind === 'w' && d.asgId === u.id ? 'selected' : ''}>${esc(u.name || u.email)}${u.title ? ' — ' + esc(u.title) : ''}</option>`).join('')}</optgroup></select>` : `<input disabled value="${esc(d.assignee || '—')}">`, { hint: tx('يفتح مدير النظام التعبئة للخبير بضغطة، ويعتمدها بعد الإرسال.', 'The administrator opens filling to the expert and approves after submission.') })}
       ${last ? fld(tx('آخر ملاحظة', 'Last note'), `<input disabled value="${esc(last.note)}">`) : ''}
     </div>
     ${info}
