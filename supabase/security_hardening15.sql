@@ -16,12 +16,13 @@ alter table public.ws_checkins enable row level security;
 revoke all on public.ws_codes, public.ws_tries, public.ws_checkins from public, anon, authenticated;
 
 -- the session behind a key  <skill>__<stage>__<session id>
+drop function if exists public.ws_sess(text);
 create or replace function public.ws_sess(p_key text, out n text, out st text, out sid text, out label text, out day text,
-                                         out opens timestamptz, out closes timestamptz, out closed boolean, out found boolean)
+                                         out opens timestamptz, out closes timestamptz, out closed boolean, out hit boolean)
 language plpgsql stable security definer set search_path = public as $$
 declare d jsonb; s jsonb;
 begin
-  found := false;
+  hit := false;
   if coalesce(p_key, '') !~ '^[A-Za-z0-9_.-]{5,120}$' then return; end if;
   n := split_part(p_key, '__', 1); st := split_part(p_key, '__', 2); sid := split_part(p_key, '__', 3);
   if n = '' or st not in ('intro', 'special') or sid = '' then return; end if;
@@ -35,7 +36,7 @@ begin
     closes := ((s->>'date') || ' ' || (s->>'t2'))::timestamp at time zone 'Asia/Riyadh';
     opens := closes - interval '15 minutes';
   end if;
-  found := true;
+  hit := true;
 end $$;
 revoke all on function public.ws_sess(text) from public, anon, authenticated;
 
@@ -45,7 +46,7 @@ language plpgsql stable security definer set search_path = public as $$
 declare s record; stt text;
 begin
   select * into s from public.ws_sess(p_key);
-  if not coalesce(s.found, false) or s.closed or s.opens is null then return jsonb_build_object('state', 'na'); end if;
+  if not coalesce(s.hit, false) or s.closed or s.opens is null then return jsonb_build_object('state', 'na'); end if;
   stt := case when now() < s.opens then 'before' when now() <= s.closes + interval '5 minutes' then 'open' else 'after' end;
   return jsonb_build_object('state', stt, 'skill', s.n, 'stage', s.st, 'label', s.label, 'date', s.day,
     'opens', to_char(s.opens at time zone 'Asia/Riyadh', 'HH24:MI'), 'closes', to_char(s.closes at time zone 'Asia/Riyadh', 'HH24:MI'));
@@ -61,7 +62,7 @@ begin
   r := public.my_role();
   if r is null or r not in ('admin', 'od', 'expert') then return null; end if;
   select * into s from public.ws_sess(p_key);
-  if not coalesce(s.found, false) then return null; end if;
+  if not coalesce(s.hit, false) then return null; end if;
   if r = 'expert' and not (s.n = any(public.my_skills())) then return null; end if;
   select code into c from public.ws_codes where key = p_key;
   if c is null then
@@ -80,7 +81,7 @@ language plpgsql security definer set search_path = public as $$
 declare s record; ip text; k int; e text; ph text; cid text; c text; claims text; doc text;
 begin
   select * into s from public.ws_sess(p_key);
-  if not coalesce(s.found, false) or s.closed or s.opens is null then return 'closed'; end if;
+  if not coalesce(s.hit, false) or s.closed or s.opens is null then return 'closed'; end if;
   delete from public.ws_tries where at < now() - interval '1 day';
   ip := public.req_ip();
   select count(*) into k from public.ws_tries t where t.at > now() - interval '10 minutes' and (ip is null or t.ip_hash = ip);
