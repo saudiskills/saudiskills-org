@@ -3217,13 +3217,43 @@ function xsWS(n) {
   const st = state.xsWs || 'intro'; const W = wkDoc(n, st); const d = wsDoc(n, st); const L2 = compsAt(n, st).filter(activeC);
   return `<div class="toolbar">${WS_ST.map(k => `<button class="chip ${st === k ? 'on' : ''}" onclick="state.xsWs='${k}';render()">${esc(stgName(k))}</button>`).join('')}${!d.closed ? `<button class="btn" onclick="wkEdit('${n}','${st}')">+ ${tx('ورشة جديدة', 'New workshop')}</button>` : ''}</div>
   ${(W.list || []).map((w, i) => `<div class="wsc"><div class="wk-h"><div><b style="font-size:16px">${w.file ? fileLink(w.file, w.name) : esc(w.name)}</b> ${w.status === 'published' ? `<span class="badge b-green">${tx('منشورة', 'Published')}</span>` : `<span class="badge">${tx('مسودة', 'Draft')}</span>`}
-      <div class="stat-l">${fmtDate(w.from)}${w.to && w.to !== w.from ? ' – ' + fmtDate(w.to) : ''}${w.time ? ' · ' + esc(w.time) : ''}</div>${w.goal ? `<div style="font-size:14px;margin-top:4px">${esc(w.goal)}</div>` : ''}</div>
+      <div class="stat-l">${fmtDate(w.from)}${w.to && w.to !== w.from ? ' – ' + fmtDate(w.to) : ''}${w.time ? ' · ' + esc(w.time) : ''}${w.link ? ` · <a href="${esc(safeUrl(w.link))}" target="_blank" rel="noopener">${tx('رابط اللقاء', 'Meeting link')}</a>` : ` · <span style="color:var(--red)">${tx('بلا رابط لقاء', 'No meeting link')}</span>`}</div>${w.goal ? `<div style="font-size:14px;margin-top:4px">${esc(w.goal)}</div>` : ''}</div>
       ${!d.closed ? `<div style="display:flex;gap:6px;flex-wrap:wrap">${w.status !== 'published' ? `<button class="btn sm" onclick="wkPublish('${n}','${st}',${i})">${tx('اعتماد ونشر', 'Approve and publish')}</button><button class="btn sec sm" onclick="wkEdit('${n}','${st}',${i})">${tx('تعديل', 'Edit')}</button>` : `<button class="btn sec sm" onclick="wkUnpub('${n}','${st}',${i})">${tx('إلغاء النشر', 'Unpublish')}</button>`}<button class="btn sec sm" onclick="wkDel('${n}','${st}',${i})">×</button></div>` : ''}</div></div>`).join('') || `<div class="card">${emptyBox(tx('لا توجد ورش في هذه المرحلة', 'No workshops at this stage'), tx('أنشئ ورشة بملف محتواها وتاريخها، ثم اعتمدها للنشر.', 'Create a workshop, then publish it.'))}</div>`}
+  ${(W.list || []).length && !d.closed ? wsInvBar(n, st) : ''}
   ${(d.sessions || []).length ? `<div class="card" style="margin-top:16px"><h3>${tx('الحضور', 'Attendance')} <span class="stat-l">(${tx('الحد الأدنى', 'minimum')} ${ATT_MIN}%)</span></h3>
     ${d.closed ? `<div class="conn b-green">${tx('أُنهيت هذه المرحلة وطُبّقت نتيجة الحضور.', 'This stage is closed and attendance applied.')}</div>` : ''}
     ${L2.length ? `<div class="tbl-wrap"><table class="bq-tbl"><thead><tr><th>${tx('المتسابق', 'Competitor')}</th>${d.sessions.map(x => `<th style="font-size:12px">${esc(x.date ? x.date.slice(5) : '')}${x.t2 ? `<br><span style="font-weight:400">${esc(x.t1 || '')}–${esc(x.t2)}</span>` : ''}${!d.closed ? `<br><button class="btn sec sm" style="padding:2px 8px;margin-top:4px" onclick="wsLink('${n}','${st}','${x.id}')">${tx('رابط الحضور', 'Check-in link')}</button>` : ''}</th>`).join('')}<th>${tx('الحضور', 'Attendance')}</th><th>${tx('استثناء', 'Exception')}</th></tr></thead><tbody>
       ${L2.map(c => { const a = (d.att && d.att[c.id]) || {}; const pc = attPct(d, c.id); const e = exDoc(c.id, st); return `<tr><td><b>${esc(c.nameAr)}</b></td>${d.sessions.map(x => `<td><input type="checkbox" style="width:20px;height:20px" ${a[x.id] ? 'checked' : ''} ${d.closed ? 'disabled' : ''} onchange="wsMark('${n}','${st}','${c.id}','${x.id}',this.checked)"></td>`).join('')}<td class="num"><b style="color:${pc >= ATT_MIN ? 'var(--green)' : 'var(--red)'}">${pc}%</b></td><td>${e ? `<span class="badge ${e.status === 'approved' ? 'b-green' : e.status === 'rejected' ? 'b-red' : 'b-amber'}">${e.status === 'approved' ? tx('معتمد', 'Approved') : e.status === 'rejected' ? tx('مرفوض', 'Rejected') : tx('بانتظار الإدارة', 'Pending')}</span>` : pc < ATT_MIN && !d.closed ? `<button class="btn sec sm" onclick="exAsk('${c.id}','${st}')">${tx('طلب استثناء', 'Request')}</button>` : '—'}</td></tr>`; }).join('')}</tbody></table></div>
     ${!d.closed ? `<div style="margin-top:12px"><button class="btn" onclick="wsClose('${n}','${st}')">${tx('إنهاء المرحلة وتطبيق نتيجة الحضور', 'Close the stage and apply attendance')}</button></div>` : ''}` : `<p class="stat-l">${tx('لا يوجد متسابقون في هذه المرحلة.', 'No competitors at this stage.')}</p>`}</div>` : ''}`;
+}
+/* Schedule by e-mail: the database chooses the recipients (active competitors at this stage) and refuses while anything is missing. */
+const WSI = {};
+function wsInvLoad(n, st, force) { const k = n + '|' + st, c = WSI[k]; if (c && c.load) return; if (c && !force && Date.now() - c.at < 20000) return; WSI[k] = Object.assign(c || {}, { load: true });
+  (async () => { let v = null; try { const r = await window.SS_RPC('ws_invite_info', { p_n: n, p_st: st }); if (r && !r.error && r.data && r.data.ok) v = r.data; } catch (e) {} WSI[k] = { v, at: Date.now(), load: false }; render(); })(); }
+const wsIssue = x => { const [k, nm] = [x.slice(0, x.indexOf(':')), x.slice(x.indexOf(':') + 1)]; return k === 'draft' ? tx(`ورشة لم تُنشر: ${nm}`, `Not published: ${nm}`) : k === 'notime' ? tx(`بلا تاريخ أو وقت: ${nm}`, `No date or time: ${nm}`) : k === 'nolink' ? tx(`بلا رابط لقاء: ${nm}`, `No meeting link: ${nm}`) : k === 'noname' ? tx('ورشة بلا اسم', 'A workshop has no name') : tx('لا توجد ورشة منشورة', 'No published workshop'); };
+function wsInvBar(n, st) {
+  wsInvLoad(n, st); const c = WSI[n + '|' + st], v = c && c.v;
+  return `<div class="card" style="margin-top:12px"><div class="wk-h"><div><b>${tx('جدول الورش للمتسابقين', 'Workshop schedule for competitors')}</b>
+    <div class="stat-l">${!v ? '' : v.sentAt ? `${tx('أُرسل', 'Sent')} ${fmtDate(v.sentAt)} · ${v.sentCnt} ${tx('مستلماً', 'recipients')}${v.changed ? ` · <span style="color:var(--red)">${tx('تغيّر الجدول بعد الإرسال', 'Changed since sending')}</span>` : ''}` : tx('لم يُرسل بعد', 'Not sent yet')}</div></div>
+    <button class="btn" onclick="wsInvOpen('${n}','${st}')">${v && v.sentAt ? tx('إرسال تحديث', 'Send an update') : tx('إرسال الجدول', 'Send the schedule')}</button></div></div>`;
+}
+async function wsInvOpen(n, st) {
+  let v = null; try { const r = await window.SS_RPC('ws_invite_info', { p_n: n, p_st: st }); if (r && !r.error && r.data && r.data.ok) v = r.data; } catch (e) {}
+  if (!v) { toast(tx('تعذّر التحقق. حاول مرة أخرى.', 'Could not check. Please retry.')); return; }
+  const iss = (v.issues || []).map(wsIssue); if (!v.count) iss.push(tx('لا يوجد متسابقون مستمرون في هذه المرحلة', 'No active competitors at this stage'));
+  if (v.count && v.left < v.count) iss.push(tx(`رصيد البريد اليوم ${v.left} رسالة، والمطلوب ${v.count}`, `E-mail allowance today is ${v.left}; ${v.count} needed`));
+  if (iss.length) { modal(tx('لا يمكن الإرسال', 'Cannot send'), iss.map(x => `<div class="xl"><span style="color:var(--red)">${esc(x)}</span></div>`).join(''), `<button class="btn" onclick="closeModal()">${tx('إغلاق', 'Close')}</button>`); return; }
+  modal(tx('إرسال جدول الورش', 'Send the workshop schedule'), `<div class="conn b-green" style="margin-bottom:12px"><b>${tx(`سترسل إلى ${v.count} متسابقاً في مرحلة «${stgName(st)}»`, `This goes to ${v.count} competitors at "${stgName(st)}"`)}</b></div>
+    <div class="tbl-wrap"><table class="bq-tbl"><thead><tr><th>${tx('التاريخ', 'Date')}</th><th>${tx('الوقت', 'Time')}</th><th>${tx('الورشة', 'Workshop')}</th><th>${tx('الرابط', 'Link')}</th></tr></thead><tbody>${(v.days || []).map(x => `<tr><td>${fmtDate(x.date)}</td><td dir="ltr">${esc(x.t1)} – ${esc(x.t2)}</td><td>${esc(x.name)}</td><td dir="ltr" style="font-size:12.5px;word-break:break-all">${esc(x.link)}</td></tr>`).join('')}</tbody></table></div>`,
+    `<button class="btn sec" onclick="closeModal()">${tx('إلغاء', 'Cancel')}</button><button class="btn" id="wsi-go" onclick="wsInvGo('${n}','${st}')">${tx(`إرسال إلى ${v.count}`, `Send to ${v.count}`)}</button>`);
+}
+async function wsInvGo(n, st) {
+  const b = document.getElementById('wsi-go'); if (b) b.disabled = true; let v = null;
+  try { const r = await window.SS_RPC('ws_invite', { p_n: n, p_st: st }); if (r && !r.error) v = r.data; } catch (e) {}
+  closeModal();
+  if (v && v.ok) { await auditLog(n, `إرسال جدول ${stgName(st)} إلى ${v.sent} متسابقاً`); toast(tx(`أُرسل الجدول إلى ${v.sent} متسابقاً`, `Schedule sent to ${v.sent} competitors`)); }
+  else toast(v && v.reason === 'cap' ? tx('رصيد البريد اليوم لا يكفي', 'Not enough e-mail allowance today') : v && v.reason === 'incomplete' ? tx('البيانات غير مكتملة', 'Details are incomplete') : tx('تعذّر الإرسال', 'Could not send'));
+  wsInvLoad(n, st, true);
 }
 function wkEdit(n, st, i) {
   const w = i != null ? wkDoc(n, st).list[i] : { name: '', from: '', to: '', time: '', goal: '' };
@@ -3234,6 +3264,7 @@ function wkEdit(n, st, i) {
     ${fld(tx('إلى تاريخ', 'To'), `<input id="wk-b" type="date" value="${esc(w.to)}">`)}
     ${fld(tx('وقت البداية', 'Start time'), `<input id="wk-t1" type="time" value="${esc(w.t1 || '')}">`, { req: 1 })}
     ${fld(tx('وقت النهاية', 'End time'), `<input id="wk-t2" type="time" value="${esc(w.t2 || '')}">`, { req: 1 })}
+    ${fld(tx('رابط اللقاء (Zoom أو غيره)', 'Meeting link (Zoom or other)'), `<input id="wk-u" type="url" dir="ltr" placeholder="https://" value="${esc(w.link || '')}">`, { req: 1, full: 1 })}
     ${fld(tx('الهدف من الورشة', 'Purpose'), `<textarea id="wk-g">${esc(w.goal)}</textarea>`, { full: 1 })}</div>`,
     `<button class="btn sec" onclick="closeModal()">${tx('إلغاء', 'Cancel')}</button><button class="btn" onclick="wkSaveGo('${n}','${st}',${i != null ? i : 'null'})">${tx('حفظ', 'Save')}</button>`);
 }
@@ -3241,16 +3272,19 @@ async function wkSaveGo(n, st, i) {
   const name = document.getElementById('wk-n').value.trim(), from = document.getElementById('wk-a').value, to = document.getElementById('wk-b').value || from;
   if (!name || !from) { toast(tx('الاسم وتاريخ البداية مطلوبان', 'Name and start date are required')); return; } if (to < from) { toast(tx('تاريخ النهاية قبل البداية', 'End is before start')); return; }
   const t1 = document.getElementById('wk-t1').value, t2 = document.getElementById('wk-t2').value;
+  const link = document.getElementById('wk-u').value.trim();
+  if (link && !/^https:\/\/[^\s<>"']{4,390}$/.test(link)) { toast(tx('رابط اللقاء يبدأ بـ https://', 'The meeting link must start with https://')); return; }
   if (!/^\d{2}:\d{2}$/.test(t1) || !/^\d{2}:\d{2}$/.test(t2) || t2 <= t1) { toast(tx('حدّد وقت البداية والنهاية، والنهاية بعد البداية', 'Set the start and end time; the end must be after the start')); return; }
   const fe = document.getElementById('wk-f'); const f = fe.files && fe.files[0]; let file = null;
   if (f) { if (!/\.(pdf|pptx?)$/i.test(f.name)) { toast(tx('الملف يجب أن يكون PDF أو PowerPoint', 'PDF or PowerPoint only')); return; } if (f.size > 50 * 1024 * 1024) { toast(tx('الحد 50 ميجابايت', 'Max 50 MB')); return; } try { file = await upAsset(f); } catch (e) { toast(tx('تعذّر رفع الملف', 'Upload failed')); return; } }
   const W = wkDoc(n, st); const base = i != null ? W.list[i] : { id: rid(), status: 'draft' };
-  const w = Object.assign({}, base, { name, from, to, t1, t2, time: t1 + ' – ' + t2, goal: document.getElementById('wk-g').value.trim() }); if (file) w.file = file;
+  const w = Object.assign({}, base, { name, from, to, t1, t2, link, time: t1 + ' – ' + t2, goal: document.getElementById('wk-g').value.trim() }); if (file) w.file = file;
   if (i != null) W.list[i] = w; else W.list = (W.list || []).concat([w]); closeModal(); await wkSave(n, st, W); render();
 }
 async function wkPublish(n, st, i) {
   const W = wkDoc(n, st); const w = W.list[i]; if (!w.file) { if (!(await confirmBox(tx('لا يوجد ملف محتوى لهذه الورشة. نشرها بدون ملف؟', 'No content file. Publish anyway?')))) return; }
   if (!w.t1 || !w.t2) { toast(tx('حدّد وقت البداية والنهاية للورشة أولاً', 'Set the workshop start and end time first')); return; }
+  if (!w.link) { toast(tx('أضف رابط اللقاء أولاً', 'Add the meeting link first')); return; }
   w.status = 'published'; w.pubAt = todayISO(); await wkSave(n, st, W);
   const d = wsDoc(n, st); const ex = new Set((d.sessions || []).map(x => x.id));
   daysBetween(w.from, w.to).forEach(dt => { const id = `${w.id}_${dt}`; if (!ex.has(id)) d.sessions = (d.sessions || []).concat([{ id, date: dt, label: w.name, open: false, wid: w.id, t1: w.t1, t2: w.t2 }]); });
