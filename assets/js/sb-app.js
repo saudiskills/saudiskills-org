@@ -7,6 +7,7 @@
   const role = () => (A.ok() ? P().role : null);
   const ROLE_L = { admin: ['مدير النظام', 'Administrator'], od: ['الممثل الرسمي', 'Official Delegate'], expert: ['خبير', 'Expert'], competitor: ['متسابق', 'Competitor'], viewer: ['الإدارة التنفيذية', 'Executive management'], assoc: ['خبير إضافي', 'Additional expert'] };
   window.SS_ROLE = () => (A.ok() ? P().role : null);
+  window.SS_SCOPE = sc => !A.ok() || P().role !== 'viewer' || (P().scopes || ['kpi', 'comps']).includes(sc);
   const rl = r => (ROLE_L[r] ? tx(ROLE_L[r][0], ROLE_L[r][1]) : r);
   const TEMP_H = 72;
   const tempExpired = () => P() && P().must_change && (Date.now() - new Date(P().temp_set_at).getTime()) / 36e5 > TEMP_H;
@@ -205,7 +206,10 @@
     const ro = P().role;
     /* executive management: one read-only page (skill assessment, the skill view and the competitor card) */
     if (ro === 'viewer') { if (r !== 'portal-view') { location.hash = '#portal-view'; return; }
-      return shell(`<section class="blk"><div class="wrap"><div class="ph"><div><h2>${tx('تقييم المهارات', 'Skill assessment')}</h2></div></div>${typeof skKpiPage === 'function' ? skKpiPage() : ''}</div></section>`); }
+      if (!P().info_done) return shell(`<section class="blk"><div class="wrap" style="max-width:640px"><div class="ph"><div><h2>${tx('أكمل بياناتك', 'Complete your details')}</h2></div></div><div class="card"><div class="form">
+        ${fld(tx('الاسم', 'Name'), `<input id="mi-n" value="${esc(P().name || '')}">`, { req: 1, full: 1 })}${fld(tx('رقم الجوال', 'Mobile'), `<input id="mi-p" dir="ltr" placeholder="05XXXXXXXX" value="${esc(P().phone || '')}">`, { req: 1 })}${fld(tx('الجهة', 'Organisation'), `<input id="mi-o" value="${esc(P().org || '')}">`, { req: 1 })}
+        ${fld(tx('البريد الإلكتروني', 'Email'), `<input dir="ltr" disabled value="${esc(P().email || '')}">`, { full: 1 })}</div><button class="btn" id="mi-go" style="margin-top:12px" onclick="ssMyInfo()">${tx('حفظ', 'Save')}</button></div></div></section>`);
+      return shell(`<section class="blk"><div class="wrap"><div class="ph"><div><h2>${esc(P().title || tx('الإدارة التنفيذية', 'Executive management'))}</h2></div></div>${typeof vwPage === 'function' ? vwPage() : ''}</div></section>`); }
     /* additional expert: his own page only (home, his competitors, his details) */
     if (ro === 'assoc') { if (r !== 'portal-assoc') { location.hash = '#portal-assoc'; return; }
       return shell(`<section class="blk"><div class="wrap">${typeof assocPage === 'function' ? assocPage() : ''}</div></section>`); }
@@ -229,7 +233,7 @@
     const ro = role();
     // the management link is shown only to staff; competitors get "My account", visitors get "Sign in"
     h = h.replace(/<a([^>]*)href="#portal"([^>]*)>([^<]*)<\/a>/, (m, a1, a2) => ro === 'admin' || ro === 'od' || ro === 'expert' ? m : ro === 'competitor' ? `<a${a1}href="#me-home"${a2}>${tx('حسابي', 'My account')}</a>` : `<a${a1}href="#login"${a2}>${tx('الدخول', 'Sign in')}</a>`);
-    if (A.session) h = h.replace(/(<button class="menu-btn")/, `<span class="ss-user" style="display:flex;gap:8px;align-items:center;font-size:12.5px;color:#fff;margin-inline-start:12px;white-space:nowrap"><span style="color:#fff;opacity:.85" title="${esc(A.session.user.email)}">${ro ? rl(ro) : ''}</span><button class="btn sec sm" type="button" onclick="ssLogout()">${tx('خروج', 'Sign out')}</button></span>$1`);
+    if (A.session) h = h.replace(/(<button class="menu-btn")/, `<span class="ss-user" style="display:flex;gap:8px;align-items:center;font-size:12.5px;color:#fff;margin-inline-start:12px;white-space:nowrap"><span style="color:#fff;opacity:.85" title="${esc(A.session.user.email)}">${ro ? esc(ro === 'viewer' && P().title ? P().title : rl(ro)) : ''}</span><button class="btn sec sm" type="button" onclick="ssLogout()">${tx('خروج', 'Sign out')}</button></span>$1`);
     return h;
   };
 
@@ -264,6 +268,7 @@
   const selIds = () => Object.keys(state.ssU.sel).filter(k => state.ssU.sel[k]);
 
   function usersPage() {
+    if (role() === 'od') return admHead(tx('الصلاحيات', 'Permissions'), '') + staffCard();
     if (role() !== 'admin') return emptyBox(tx('لمدير النظام فقط', 'Administrator only'), '');
     if (!state.ssU.list && !state.ssU.loading) loadUsers();
     const S = state.ssU, U = S.list || [], F = filtered(), sel = selIds();
@@ -273,6 +278,7 @@
     const cnt = r => U.filter(u => u.role === r).length;
     const allOn = F.length && F.every(u => S.sel[u.id]);
     return admHead(tx('الصلاحيات', 'Permissions'), tx('إدارة حسابات المستخدمين وأدوارهم. مدير النظام هو الممثل الفني. كل حساب جديد أو كلمة مرور يعيّنها المدير تُطلب من صاحبها تغييرها عند أول دخول.', 'Manage user accounts and roles. The administrator is the Technical Delegate. Any new account or password set by the administrator must be changed at first sign-in.')) +
+    staffCard() +
     `<div class="stats" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin-bottom:14px">${['admin', 'od', 'expert', 'assoc', 'competitor', 'viewer'].map(r => `<div class="card" style="padding:12px 14px"><div class="stat-l">${rl(r)}</div><b style="font-size:22px">${cnt(r)}</b></div>`).join('')}</div>
     <div class="card"><div class="wk-h" style="flex-wrap:wrap;gap:8px"><h3 style="margin:0">${tx('المستخدمون', 'Users')} (${F.length}${F.length !== U.length ? ' / ' + U.length : ''})</h3>
       <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
@@ -417,6 +423,52 @@
     if (!quiet) { if (!res.ok) toast(errMsg(res.error)); else { reloadUsers(); showPw([res], tx('أُنشئ الحساب', 'Account created')); } }
     return res.ok ? res : null;
   };
+  window.ssMyInfo = async function () {
+    const v = id => (document.getElementById(id).value || '').trim(); const n = v('mi-n'), ph = v('mi-p'), o = v('mi-o');
+    if (!n || !o) { toast(tx('أكمل كل الخانات', 'Complete all fields')); return; } if (!/^05\d{8}$/.test(ph)) { toast(tx('رقم الجوال: 10 أرقام يبدأ بـ 05.', 'Mobile: 10 digits starting with 05.')); return; }
+    const b = document.getElementById('mi-go'); if (b) b.disabled = true; const r = await sb.rpc('my_info_save', { p_name: n, p_phone: ph, p_org: o });
+    if (r.error || r.data !== 'ok') { toast(tx('تعذّر الحفظ', 'Could not save')); if (b) b.disabled = false; return; }
+    Object.assign(P(), { name: n, phone: ph, org: o, info_done: true }); render();
+  };
+  /* ---------- administrative users: added by the administrator or the Official Delegate; read-only, with scopes ---------- */
+  const SCOPES = [['kpi', 'المؤشرات', 'Indicators'], ['comps', 'بيانات المتسابقين', 'Competitor data'], ['plan', 'الخطة والميزانية', 'Plan and budget'], ['files', 'الملفات', 'Files']];
+  const TITLES = ['الإدارة التنفيذية', 'المتابعة', 'المالية'];
+  state.ssStaff = state.ssStaff || { list: null, loading: false };
+  async function loadStaff() { state.ssStaff.loading = true; const r = await sb.rpc('staff_list'); state.ssStaff.loading = false; state.ssStaff.list = r.error || !Array.isArray(r.data) ? [] : r.data; render(); }
+  const staffErr = e => ({ forbidden: tx('غير مصرّح', 'Not allowed'), name: tx('أدخل الاسم', 'Enter the name'), email: tx('البريد الإلكتروني غير صحيح', 'Invalid email'), phone: tx('رقم الجوال: 10 أرقام يبدأ بـ 05.', 'Mobile: 10 digits starting with 05.'), title: tx('اختر المسمى', 'Choose the title'), exists: tx('يوجد حساب بهذا البريد', 'An account with this email exists'), scopes: tx('اختر صلاحية واحدة على الأقل', 'Choose at least one') }[e] || e);
+  function staffCard() {
+    const S = state.ssStaff; if (!S.list && !S.loading) loadStaff(); const U = S.list || [];
+    return `<div class="card" style="margin-bottom:16px"><div class="wk-h" style="flex-wrap:wrap;gap:8px"><h3 style="margin:0">${tx('المستخدمون الإداريون', 'Administrative users')} (${U.length})</h3><button class="btn" onclick="ssStaffDlg()">+ ${tx('إضافة مستخدم', 'Add a user')}</button></div>
+      ${U.length ? `<div class="tbl-wrap" style="margin-top:12px"><table class="bq-tbl"><thead><tr><th>${tx('الاسم', 'Name')}</th><th>${tx('المسمى', 'Title')}</th><th>${tx('البريد', 'Email')}</th><th>${tx('الجوال', 'Mobile')}</th><th>${tx('صلاحيات الاطلاع', 'May view')}</th><th>${tx('الحالة', 'Status')}</th><th></th></tr></thead><tbody>
+        ${U.map(u => `<tr><td><b>${esc(u.name || '')}</b>${u.org ? `<div class="stat-l">${esc(u.org)}</div>` : ''}</td><td>${esc(u.title || '—')}</td><td dir="ltr">${esc(u.email)}</td><td dir="ltr">${esc(u.phone || '—')}</td>
+          <td>${SCOPES.filter(x => (u.scopes || []).includes(x[0])).map(x => `<span class="badge b-blue">${tx(x[1], x[2])}</span>`).join(' ')}</td>
+          <td>${!u.active ? `<span class="badge b-red">${tx('معطّل', 'Disabled')}</span>` : u.must_change ? `<span class="badge b-amber">${tx('لم يدخل بعد', 'Not signed in yet')}</span>` : `<span class="badge b-green">${tx('فعّال', 'Active')}</span>`}</td>
+          <td style="white-space:nowrap"><button class="btn sec sm" title="${tx('صلاحيات الاطلاع', 'Access')}" onclick="ssStaffDlg('${u.id}')">⚙ ${tx('الصلاحيات', 'Access')}</button> <button class="btn sec sm" onclick="ssStaffAct('${u.id}',${u.active ? 'false' : 'true'})">${u.active ? tx('تعطيل', 'Disable') : tx('تفعيل', 'Enable')}</button></td></tr>`).join('')}</tbody></table></div>` : ''}</div>`;
+  }
+  window.ssStaffDlg = function (id) {
+    const u = id ? (state.ssStaff.list || []).find(x => x.id === id) : null; if (id && !u) return; const sc = u ? (u.scopes || []) : ['kpi', 'comps']; const other = u && u.title && !TITLES.includes(u.title);
+    modal(u ? tx('صلاحيات الاطلاع', 'Access') + ' — ' + esc(u.name || '') : tx('إضافة مستخدم إداري', 'Add an administrative user'), `<div class="form">
+      ${u ? '' : fld(tx('الاسم', 'Name'), '<input id="sf-n">', { req: 1, full: 1 }) + fld(tx('البريد الإلكتروني', 'Email'), '<input id="sf-e" type="email" dir="ltr">', { req: 1 }) + fld(tx('رقم الجوال', 'Mobile'), '<input id="sf-p" dir="ltr" placeholder="05XXXXXXXX">', { req: 1 })}
+      ${fld(tx('المسمى', 'Title'), `<select id="sf-t" onchange="document.getElementById('sf-to').style.display=this.value==='__o'?'':'none'">${TITLES.map(t => `<option ${u && u.title === t ? 'selected' : ''}>${t}</option>`).join('')}<option value="__o" ${other ? 'selected' : ''}>${tx('مسمى آخر', 'Other')}</option></select>`, { req: 1 })}
+      ${fld(tx('المسمى الآخر', 'Other title'), `<input id="sf-o" value="${other ? esc(u.title) : ''}">`).replace('<div class="fld', `<div id="sf-to" style="${other ? '' : 'display:none'}" class="fld`)}
+      ${fld(tx('صلاحيات الاطلاع', 'May view'), `<div style="display:flex;gap:16px;flex-wrap:wrap;padding-top:6px">${SCOPES.map(x => `<label style="display:inline-flex;gap:6px;align-items:center;white-space:nowrap"><input type="checkbox" class="sf-sc" value="${x[0]}" ${sc.includes(x[0]) ? 'checked' : ''} style="width:18px;height:18px"> ${tx(x[1], x[2])}</label>`).join('')}</div>`, { full: 1 })}</div>`,
+      `<button class="btn sec" onclick="closeModal()">${tx('إلغاء', 'Cancel')}</button><button class="btn" id="sf-go" onclick="ssStaffSave(${u ? `'${u.id}'` : ''})">${tx('حفظ', 'Save')}</button>`);
+  };
+  window.ssStaffSave = async function (id) {
+    const g = i => (document.getElementById(i) || {}).value || ''; const t0 = g('sf-t'), title = (t0 === '__o' ? g('sf-o') : t0).trim(); const scopes = [...document.querySelectorAll('.sf-sc:checked')].map(x => x.value);
+    if (!title) { toast(staffErr('title')); return; } if (!scopes.length) { toast(staffErr('scopes')); return; }
+    const b = document.getElementById('sf-go');
+    if (id) { if (b) b.disabled = true; const r = await sb.rpc('staff_set', { p_id: id, p_title: title, p_scopes: scopes }); if (r.error || r.data !== 'ok') { toast(staffErr(r.error ? r.error.message : r.data)); if (b) b.disabled = false; return; } closeModal(); toast(tx('تم الحفظ', 'Saved')); loadStaff(); return; }
+    const name = g('sf-n').trim(), email = g('sf-e').trim(), phone = g('sf-p').trim();
+    if (!name) { toast(staffErr('name')); return; } if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) { toast(staffErr('email')); return; } if (!/^05\d{8}$/.test(phone)) { toast(staffErr('phone')); return; }
+    if (b) b.disabled = true; const r = await sb.rpc('staff_create', { p_email: email, p_name: name, p_phone: phone, p_title: title, p_scopes: scopes }); const d = r.data || {}; const err = r.error ? r.error.message : d.error;
+    if (err) { toast(staffErr(err)); if (b) b.disabled = false; return; }
+    closeModal(); loadStaff(); if (role() === 'admin' && state.ssU) { state.ssU.list = null; } showPw([{ email: d.email, password: d.password }], tx('أُنشئ الحساب', 'Account created'));
+  };
+  window.ssStaffAct = async function (id, on) {
+    const r = await sb.rpc('staff_set', { p_id: id, p_active: on }); if (r.error || r.data !== 'ok') { toast(staffErr(r.error ? r.error.message : r.data)); return; } loadStaff();
+  };
+  window.ssDriveTrash = async function (id) { try { await gApi('files/' + encodeURIComponent(id), { method: 'PATCH', body: JSON.stringify({ trashed: true }) }); } catch (e) { toast(tx('حُذف من الموقع، وتعذّر حذفه من Google Drive. احذفه من Drive يدوياً.', 'Removed here; delete it from Google Drive manually.')); } };
   window.ssCreateAssoc = async function (id) {
     const x = Store.get('experts', id); if (!x) return false;
     const res = await createUser({ email: x.email, name: x.nameAr || '', role: 'assoc' });
@@ -730,6 +782,8 @@
   const gFolder = async (name, parent) => (await gApi('files?fields=id', { method: 'POST', body: JSON.stringify(Object.assign({ name, mimeType: 'application/vnd.google-apps.folder' }, parent ? { parents: [parent] } : {})) })).id;
   const gAlive = async id => { try { const r = await gApi('files/' + encodeURIComponent(id) + '?fields=id,trashed'); return !r.trashed; } catch (e) { return false; } };
   async function driveFolderFor(key, label) {
+    if (role() === 'expert') { const nm = 'المهارات السعودية — ' + label; const q = encodeURIComponent(`name = '${nm.replace(/'/g, "\\'")}' and mimeType = 'application/vnd.google-apps.folder' and trashed = false`);
+      const r = await gApi('files?fields=files(id)&q=' + q); return (r.files && r.files[0] && r.files[0].id) || gFolder(nm); }
     const d = JSON.parse(JSON.stringify(flowGet('roles__drive', null) || {})); delete d.id; d.f = d.f || {}; let ch = false;
     if (!d.root || !(await gAlive(d.root))) { d.root = await gFolder('ملفات موقع المهارات السعودية'); d.f = {}; ch = true; }
     if (!d.f[key] || !(await gAlive(d.f[key]))) { d.f[key] = await gFolder(label, d.root); ch = true; }
@@ -775,7 +829,7 @@
   upAsset = async function (f) {
     try {
       if (f && f.size > DRIVE_MIN) {
-        if (role() !== 'admin' && role() !== 'od') throw new Error(tx('حجم الملف يتجاوز الحد المسموح (50 م.ب).', 'The file exceeds the size limit (50 MB).'));
+        if (role() !== 'admin' && role() !== 'od' && role() !== 'expert') throw new Error(tx('حجم الملف يتجاوز الحد المسموح (50 م.ب).', 'The file exceeds the size limit (50 MB).'));
         return await driveUpload(f);
       }
       return await _upAsset(f);
@@ -839,8 +893,8 @@
 
   const _pp = pagePortal;
   pagePortal = function (sub) {
-    if (sub !== 'users') { const h0 = _pp(sub); return role() === 'admin' ? h0 : h0.replace(/<a href="#portal-users"[^>]*>[\s\S]*?<\/a>/, ''); }
-    if (role() !== 'admin') { setTimeout(() => { location.hash = '#portal-overview'; }, 0); return _pp('overview').replace(/<a href="#portal-users"[^>]*>[\s\S]*?<\/a>/, ''); }
+    if (sub !== 'users') { const h0 = _pp(sub); return role() === 'admin' || role() === 'od' ? h0 : h0.replace(/<a href="#portal-users"[^>]*>[\s\S]*?<\/a>/, ''); }
+    if (role() !== 'admin' && role() !== 'od') { setTimeout(() => { location.hash = '#portal-overview'; }, 0); return _pp('overview').replace(/<a href="#portal-users"[^>]*>[\s\S]*?<\/a>/, ''); }
     let h = _pp('settings'); const a = h.indexOf('<main>'), b = h.lastIndexOf('</main>');
     if (a < 0 || b < 0) return h;
     h = h.slice(0, a + 6) + usersPage() + h.slice(b);

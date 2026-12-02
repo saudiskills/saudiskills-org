@@ -4224,10 +4224,11 @@ const _pExpertsO = pExperts;
 function curExpert(n) { const p = flowGet(`xprof__${n}`, null); const e = Store.list('experts').find(x => x.skill === n && x.status === 'approved'); return { e, p, name: (p && p.nameAr) || (e && (e.nameAr || dn(e))) || '', phone: (p && p.phone) || (e && e.phone) || '', email: (p && p.email) || (e && e.email) || '' }; }
 pExperts = function () {
   const nreq = Store.list('experts').filter(e => e.status === 'pending' || e.status === 'new').length;
-  const T = admTabs('experts', [['kpi', 'تقييم المهارات', 'Skill assessment'], ['xa', 'الخبراء الإضافيون', 'Additional experts'], ['ok', 'المعتمدون', 'Approved'], ['req', 'طلبات جديدة', 'New requests', nreq], ['tasks', 'المهام', 'Tasks'], ['perf', 'متابعة الأداء', 'Performance']]);
+  const T = admTabs('experts', [['kpi', 'تقييم المهارات', 'Skill assessment'], ['xa', 'الخبراء الإضافيون', 'Additional experts'], ['xf', 'ملفات الخبراء', 'Expert files'], ['ok', 'المعتمدون', 'Approved'], ['req', 'طلبات جديدة', 'New requests', nreq], ['tasks', 'المهام', 'Tasks'], ['perf', 'متابعة الأداء', 'Performance']]);
   let body = '';
   if (T.cur === 'kpi') body = skKpiPage();
   else if (T.cur === 'xa') body = xaPage();
+  else if (T.cur === 'xf') body = xfAdmin();
   else if (T.cur === 'ok') body = `<div class="tbl-wrap"><table class="bq-tbl"><thead><tr><th>${tx('المهارة', 'Skill')}</th><th>${tx('الخبير المعتمد', 'Approved expert')}</th><th>${tx('التواصل', 'Contact')}</th><th>${tx('بياناتي', 'Profile')}</th><th>${tx('السيرة', 'CV')}</th><th></th></tr></thead><tbody>${allSk().map(s => { const X = curExpert(s.n), pd = xpDoc(s.n), pc = xpPct(pd); return `<tr><td><b>${s.n}</b> ${skCell(s)}</td><td>${X.name ? esc(X.name) : `<span class="stat-l">${tx('لا يوجد', 'None')}</span>`}</td><td dir="ltr" style="font-size:13px;text-align:end">${esc(X.phone)}<br>${esc(X.email)}</td><td class="num" style="color:${pc === 100 ? 'var(--green)' : '#c77700'}">${pc}%</td><td>${pd.cv ? fileLink(pd.cv, tx('عرض', 'View')) : '—'}</td><td><button class="btn sec sm" onclick="expChange('${s.n}')">${X.name ? tx('تغيير', 'Change') : tx('تكليف', 'Assign')}</button></td></tr>`; }).join('')}</tbody></table></div>`;
   else if (T.cur === 'req') body = stripPh(_pExpertsO());
   else if (T.cur === 'tasks') body = admTasksPart();
@@ -4489,6 +4490,80 @@ async function assocSave() {
   (window.SS_ASSOC() || []).forEach(x => Object.assign(x, p)); toast(tx('تم الحفظ', 'Saved')); render();
 }
 
+/* ===== ملفات الخبير المعتمد (جولة 21): xfl__<n> ما يظهر للمتسابقين، xfd__<n> ما يبقى للخبير والإدارة ===== */
+const xfDoc = (n, sh) => (flowGet(`${sh ? 'xfl' : 'xfd'}__${n}`, { list: [] }).list || []);
+const xfAll = n => xfDoc(n, true).map(f => Object.assign({}, f, { sh: true })).concat(xfDoc(n, false).map(f => Object.assign({}, f, { sh: false }))).sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+const xfSize = b => !b ? '—' : b >= 1073741824 ? (b / 1073741824).toFixed(2) + ' GB' : b >= 1048576 ? Math.round(b / 1048576) + ' MB' : Math.max(1, Math.round(b / 1024)) + ' KB';
+const xfClean = f => { const r = Object.assign({}, f); delete r.sh; return r; };
+async function xfPut(n, sh, L) { await Store.put('flow', `${sh ? 'xfl' : 'xfd'}__${n}`, { list: L.map(xfClean) }); }
+const xfRows = (n, L, adm) => L.map(f => `<tr><td>${adm ? `<b>${n}</b> ` : ''}${fileLink(f.file, f.title)}<div class="stat-l">${esc((f.file || {}).name || '')}</div></td><td class="num" dir="ltr">${xfSize((f.file || {}).size)}${(f.file || {}).drive ? ' · Drive' : ''}</td><td class="num">${fmtDate(f.date)}</td>
+  <td>${f.sh ? `<span class="badge b-green">${tx('يظهر للمتسابقين', 'Shown to competitors')}</span>` : `<span class="badge">${tx('للخبير فقط', 'Expert only')}</span>`}</td>
+  <td style="white-space:nowrap"><button class="btn sec sm" onclick="xfToggle('${n}','${f.id}')">${f.sh ? tx('إخفاء', 'Hide') : tx('إظهار للمتسابقين', 'Show')}</button> <button class="btn sec sm" onclick="xfDel('${n}','${f.id}')">${tx('حذف', 'Delete')}</button></td></tr>`).join('');
+function xfCard(n) {
+  const L = xfAll(n);
+  return `<div class="card" style="margin-bottom:16px"><h3>${tx('ملفاتي', 'My files')}</h3><div class="form">
+    ${fld(tx('العنوان', 'Title'), '<input id="xf-t">', { req: 1, full: 1 })}${fld(tx('الملف', 'File'), '<input id="xf-f" type="file">', { req: 1, full: 1 })}
+    <label class="chk full"><input type="checkbox" id="xf-s" checked> ${tx('يظهر لمتسابقي المهارة', 'Shown to the competitors of the skill')}</label></div>
+    <button class="btn" id="xf-go" style="margin-top:10px" onclick="xfUp('${n}')">${tx('رفع الملف', 'Upload')}</button>
+    ${L.length ? `<div class="tbl-wrap" style="margin-top:14px"><table class="bq-tbl"><thead><tr><th>${tx('الملف', 'File')}</th><th>${tx('الحجم', 'Size')}</th><th>${tx('التاريخ', 'Date')}</th><th>${tx('المشاركة', 'Sharing')}</th><th></th></tr></thead><tbody>${xfRows(n, L)}</tbody></table></div>` : ''}</div>`;
+}
+async function xfUp(n) {
+  const t = document.getElementById('xf-t').value.trim(), f = document.getElementById('xf-f').files[0], sh = document.getElementById('xf-s').checked;
+  if (!t || !f) { toast(tx('العنوان والملف مطلوبان', 'Title and file are required')); return; }
+  if (sh && !(await confirmBox(tx('سيظهر الملف للمتسابقين. تأكد أنه لا يحتوي مشروع اختبار غير معلن. متابعة؟', 'Visible to competitors. Make sure it holds no unpublished test project. Continue?')))) return;
+  state.flowSkill = state.flowSkill || n; let file; try { file = await upAsset(f); } catch (e) { toast(tx('تعذّر رفع الملف', 'Upload failed')); return; }
+  await xfPut(n, sh, xfDoc(n, sh).concat([{ id: rid(), title: t, file, date: todayISO(), by: isAdminView() ? 'admin' : 'expert' }]));
+  await auditLog(n, `رفع ملف من الخبير: ${t}`); toast(tx('رُفع الملف', 'Uploaded')); render();
+}
+async function xfToggle(n, id) {
+  const f = xfAll(n).find(x => x.id === id); if (!f) return;
+  if (!f.sh && !(await confirmBox(tx('سيظهر الملف للمتسابقين. تأكد أنه لا يحتوي مشروع اختبار غير معلن. متابعة؟', 'Visible to competitors. Continue?')))) return;
+  await xfPut(n, !f.sh, xfDoc(n, !f.sh).concat([f])); await xfPut(n, f.sh, xfDoc(n, f.sh).filter(x => x.id !== id));
+  await auditLog(n, `${f.sh ? 'إخفاء ملف عن المتسابقين' : 'إظهار ملف للمتسابقين'}: ${f.title}`); render();
+}
+async function xfDel(n, id) {
+  const f = xfAll(n).find(x => x.id === id); if (!f) return; if (!(await confirmBox(tx('حذف الملف؟', 'Delete the file?')))) return;
+  await xfPut(n, f.sh, xfDoc(n, f.sh).filter(x => x.id !== id)); await auditLog(n, `حذف ملف خبير: ${f.title}`);
+  if ((f.file || {}).drive && typeof window.ssDriveTrash === 'function') window.ssDriveTrash(f.file.drive);
+  render();
+}
+function xfComp(n) { const L = xfDoc(n, true).slice().sort((a, b) => (b.date || '').localeCompare(a.date || '')); if (!L.length) return '';
+  return `<div class="card" style="margin-bottom:12px"><h3>${tx('ملفات الخبير', 'Expert files')}</h3>${L.map(f => `<div class="task"><span><b>${esc(f.title)}</b><div class="stat-l">${fmtDate(f.date)} · <span dir="ltr">${xfSize((f.file || {}).size)}</span></div></span>${fileLink(f.file, tx('فتح', 'Open')).replace('<a ', '<a class="btn sec sm" ')}</div>`).join('')}</div>`; }
+function xfAdmin() {
+  const rows = allSk().map(s => [s, xfAll(s.n)]).filter(x => x[1].length);
+  if (!rows.length) return `<div class="card"><p class="stat-l">${tx('لم يرفع الخبراء ملفات بعد.', 'No expert files yet.')}</p></div>`;
+  return rows.map(([s, L]) => `<div class="card" style="margin-bottom:16px"><h3>${s.n} ${esc(skName(s))} <span class="badge">${L.length}</span> <span class="stat-l">${esc(curExpert(s.n).name || '')}</span></h3>
+    <div class="tbl-wrap"><table class="bq-tbl"><thead><tr><th>${tx('الملف', 'File')}</th><th>${tx('الحجم', 'Size')}</th><th>${tx('التاريخ', 'Date')}</th><th>${tx('المشاركة', 'Sharing')}</th><th></th></tr></thead><tbody>${xfRows(s.n, L)}</tbody></table></div></div>`).join('');
+}
+
+/* ===== شاشات المستخدم الإداري (جولة 21): الخطة والميزانية، والملفات، حسب صلاحيات الاطلاع ===== */
+function vwPlan() {
+  const P2 = Store.list('plans').slice().sort((a, b) => (a.sat || a.start || '').localeCompare(b.sat || b.start || ''));
+  if (!P2.length) return `<div class="card"><p class="stat-l">${tx('لا توجد خطط بعد.', 'No plans yet.')}</p></div>`;
+  return P2.map(p0 => { const p = JSON.parse(JSON.stringify(p0)); let R = null; try { R = computePlan(p); } catch (e) {} const a = p.appr || { status: 'draft' };
+    return `<div class="card" style="margin-bottom:16px"><div class="wk-h"><h3 style="margin:0">${esc(p.name || '—')}</h3>${badge(APPR, a.status || 'draft')}</div>
+      ${a.status === 'approved' && a.letterNo ? `<div class="stat-l">${tx('خطاب الاعتماد', 'Approval letter')} ${esc(a.letterNo)} · ${fmtDate(a.letterDate)}</div>` : ''}
+      ${R ? `<div class="tbl-wrap" style="margin-top:12px"><table class="bq-tbl"><thead><tr><th>${tx('المدينة', 'City')}</th><th>${tx('الجهة المستضيفة', 'Host')}</th><th>${tx('المهارات', 'Skills')}</th><th>${tx('المتسابقون', 'Competitors')}</th><th>${tx('التكلفة', 'Cost')}</th></tr></thead><tbody>
+        ${R.cities.map(cr => `<tr><td><b>${esc(cr.city.name || '—')}</b></td><td>${esc(cr.city.host || '—')}</td><td class="num">${cr.skills.length}</td><td class="num">${cr.C}</td><td class="num">${sar(cr.total)}</td></tr>`).join('')}
+        <tr><td colspan="4">${tx('البنود المركزية', 'Central items')}</td><td class="num">${sar(R.central)}</td></tr>
+        <tr><td colspan="4">${tx('احتياطي الطوارئ', 'Contingency')} (${p.cont}%)</td><td class="num">${sar(R.contAmt)}</td></tr>
+        <tr><td colspan="4">${tx('ضريبة القيمة المضافة', 'VAT')} (${p.vat}%)</td><td class="num">${sar(R.vatAmt)}</td></tr>
+        <tr style="background:var(--green-l)"><td colspan="4"><b>${tx('الإجمالي العام', 'Grand total')}</b></td><td class="num"><b>${sar(R.total)}</b></td></tr></tbody></table></div>` : `<p class="stat-l">${tx('تعذّر حساب الخطة.', 'The plan could not be computed.')}</p>`}</div>`; }).join('');
+}
+function vwFiles() {
+  const L = filesList().slice().sort((a, b) => (b.date || '').localeCompare(a.date || '')); if (!L.length) return `<div class="card"><p class="stat-l">${tx('لا توجد ملفات حالياً', 'No files yet')}</p></div>`;
+  return FILE_CATS.map(c => { const F = L.filter(f => f.cat === c[0]); if (!F.length) return ''; return `<div class="card" style="margin-bottom:12px"><h3>${tx(c[1], c[2])}</h3>${F.map(f => `<div class="task"><span><b>${esc(f.title)}</b><div class="stat-l">${tx('الإصدار', 'v')} ${esc(f.ver || '—')} · ${fmtDate(f.date)} · ${f.skills === 'all' ? tx('كل المهارات', 'All skills') : esc((f.skills || []).join('، '))}</div></span><button class="btn sec sm" onclick="fileView('${f.id}')">${tx('عرض', 'View')}</button></div>`).join('')}</div>`; }).join('');
+}
+const VW_SC = s => typeof window.SS_SCOPE !== 'function' || window.SS_SCOPE(s);
+const _skExpertViewSc = skExpertView;
+skExpertView = function (s, k) { if (RO_VIEW() && !VW_SC('comps')) { state.kpiComp = null; const h = _skExpertViewSc(s, k); const i = h.lastIndexOf('<div class="card" style="margin-top:16px"><h3>'); return i > 0 ? h.slice(0, i) : h; } return _skExpertViewSc(s, k); };
+function vwPage() {
+  const tabs = [['kpi', 'تقييم المهارات', 'Skill assessment'], ['plan', 'الخطة والميزانية', 'Plan and budget'], ['files', 'الملفات', 'Files']].filter(t => VW_SC(t[0]));
+  if (!tabs.length) return `<div class="card"><p class="stat-l">${tx('لم تُمنح صلاحية اطلاع بعد.', 'No access granted yet.')}</p></div>`;
+  const cur = tabs.find(t => t[0] === state.vwTab) ? state.vwTab : tabs[0][0];
+  return (tabs.length > 1 ? `<div class="xs-tabs">${tabs.map(t => `<button class="${cur === t[0] ? 'on' : ''}" onclick="state.vwTab='${t[0]}';render()">${tx(t[1], t[2])}</button>`).join('')}</div>` : '') + (cur === 'kpi' ? skKpiPage() : cur === 'plan' ? vwPlan() : vwFiles());
+}
+
 /* ---------- 3. المتسابقون ---------- */
 const _pCompetitorsO = pCompetitors;
 pCompetitors = function () {
@@ -4622,12 +4697,12 @@ function filesScreen(kind, id, n) {
   if (!L2.length) return emptyBox(tx('لا توجد ملفات حالياً', 'No files yet'), '');
   return FILE_CATS.map(c => { const F = L2.filter(f => f.cat === c[0]); if (!F.length) return ''; return `<div class="card" style="margin-bottom:12px"><h3>${tx(c[1], c[2])}</h3>${F.map(f => `<div class="task"><span><a href="javascript:void 0" onclick="fileView('${f.id}','${key}')"><b>${esc(f.title)}</b></a> ${!R(f) ? `<span class="badge b-amber">${tx('جديد', 'New')}</span>` : ''}${f.ack && !R(f) ? ` <span class="badge b-red">${tx('مطلوب الاطلاع', 'Please read')}</span>` : ''}<div class="stat-l">${tx('الإصدار', 'v')} ${esc(f.ver || '—')} · ${fmtDate(f.date)}</div></span><button class="btn sec sm" onclick="fileView('${f.id}','${key}')">${tx('عرض', 'View')}</button></div>`).join('')}</div>`; }).join('');
 }
-function pXFiles() { const H = xHead(tx('الملفات', 'Files'), tx('الملفات المهمة من الإدارة لمهارتك.', 'Important files from the administration.')); if (!H) return noSkill(); return H.html + filesScreen('exp', H.n, H.n); }
+function pXFiles() { const H = xHead(tx('الملفات', 'Files'), tx('الملفات المهمة من الإدارة لمهارتك.', 'Important files from the administration.')); if (!H) return noSkill(); const adm = filesList().filter(f => fileAud(f, 'exp', H.n)).length; return H.html + xfCard(H.n) + (adm || !xfAll(H.n).length ? `<h3 style="margin:18px 0 10px">${tx('ملفات الإدارة', 'Administration files')}</h3>` + filesScreen('exp', H.n, H.n) : ''); }
 /* حساب المتسابق: شاشة الملفات */
 const _meShell1 = meShell;
 meShell = function (c, act, body) { let h = _meShell1(c, act, body); const nNew = filesList().filter(f => fileAud(f, 'comp', c.skill) && !fileReads(f.id)[readKey('comp', c.id)]).length; return h.replace(/(<a href="#me-train"[^>]*>[^<]*<\/a>)/, `$1<a href="#me-files" class="${act === 'me-files' ? 'on' : ''}">${tx('الملفات', 'Files')}${nNew ? ` <span class="badge b-amber">${nNew}</span>` : ''}</a>`); };
 const _pageHome6 = pageHome;
-pageHome = function () { const r = route(); if (r === 'me-files') { const c = meComp(); if (c && c.activated) return meShell(c, 'me-files', filesScreen('comp', c.id, c.skill)); } return _pageHome6(); };
+pageHome = function () { const r = route(); if (r === 'me-files') { const c = meComp(); if (c && c.activated) { const xf = xfComp(c.skill), adm = filesList().filter(f => fileAud(f, 'comp', c.skill)).length; return meShell(c, 'me-files', xf + (adm || !xf ? filesScreen('comp', c.id, c.skill) : '')); } } return _pageHome6(); };
 /* شارة الملفات الجديدة في قائمة الخبير */
 const _pagePortal5 = pagePortal;
 pagePortal = function (sub) { let h = _pagePortal5(sub); if (ROLE.admin && !state.asExpert) return h; const n = state.flowSkill || viewerSkills()[0]; if (!n) return h; const k = filesList().filter(f => fileAud(f, 'exp', n) && !fileReads(f.id)[readKey('exp', n)]).length; return k ? h.replace(/(<a href="#portal-xfiles"[^>]*>[^<]*)/, `$1 <span class="badge b-amber">${k}</span>`) : h; };
