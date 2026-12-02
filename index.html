@@ -2592,7 +2592,7 @@ function pageCheckin(key) {
   const q = state.ci && state.ci.key === key ? state.ci : (state.ci = { key, info: null, res: '' });
   const box = inner => `<section class="blk"><div class="wrap" style="max-width:560px"><div class="card">${inner}</div></div></section>`;
   if (!q.info) {
-    if (!q.load) { q.load = true; (async () => { let v = { state: 'na' }; try { const r = await window.SS_RPC('ws_info', { p_key: key }); if (r && !r.error && r.data) v = r.data; } catch (e) {} q.info = v; q.load = false; scheduleRender(); })(); }
+    if (!q.load) { q.load = true; (async () => { let v = { state: 'na' }; try { const r = await window.SS_RPC('ws_info', { p_key: key }); if (r && !r.error && r.data) v = r.data; } catch (e) {} q.info = v; q.load = false; render(); })(); }
     return box(`<p style="text-align:center;margin:0">${tx('جارٍ التحقق…', 'Checking…')}</p>`);
   }
   const I = q.info, sk = I.skill ? skill(I.skill) : null;
