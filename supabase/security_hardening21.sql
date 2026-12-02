@@ -9,6 +9,15 @@
 -- =====================================================================
 
 -- ---------- A. the competitor reads the shared list of his skill's expert ----------
+-- both lists belong to the skill named in their id
+do $$ declare s text; begin
+  select pg_get_functiondef('public.docs_derive()'::regprocedure) into s;
+  if position('''xfl''' in s) = 0 then
+    s := replace(s, '''ws'',''wsk'',''cut'') then new.skill := seg[2];', '''ws'',''wsk'',''cut'',''xfl'',''xfd'') then new.skill := seg[2];');
+    if position('''xfl''' in s) = 0 then raise exception 'docs_derive: patch point not found'; end if;
+    execute s;
+  end if;
+end $$;
 drop policy if exists docs_comp_read on public.docs;
 create policy docs_comp_read on public.docs for select to authenticated
   using (public.my_role() = 'competitor' and (
