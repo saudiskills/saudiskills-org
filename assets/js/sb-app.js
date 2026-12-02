@@ -468,7 +468,27 @@
   window.ssStaffAct = async function (id, on) {
     const r = await sb.rpc('staff_set', { p_id: id, p_active: on }); if (r.error || r.data !== 'ok') { toast(staffErr(r.error ? r.error.message : r.data)); return; } loadStaff();
   };
-  window.ssDriveTrash = async function (id) { try { await gApi('files/' + encodeURIComponent(id), { method: 'PATCH', body: JSON.stringify({ trashed: true }) }); } catch (e) { toast(tx('حُذف من الموقع، وتعذّر حذفه من Google Drive. احذفه من Drive يدوياً.', 'Removed here; delete it from Google Drive manually.')); } };
+  const DRV = { st: null, busy: false };
+  window.ssDriveBar = function () {
+    if (role() !== 'admin' && role() !== 'od') return '';
+    if (!DRV.st && !DRV.busy) { DRV.busy = true; sb.rpc('drive_status').then(r => { DRV.busy = false; DRV.st = (r && r.data) || {}; render(); }); }
+    const on = DRV.st && DRV.st.connected;
+    return `<div class="card" style="margin-bottom:16px"><div class="wk-h" style="flex-wrap:wrap;gap:8px"><div><b>${tx('Google Drive الأمانة', 'Secretariat Google Drive')}</b> ${!DRV.st ? '' : on ? `<span class="badge b-green">${tx('مربوط', 'Connected')}</span>` : `<span class="badge b-red">${tx('غير مربوط', 'Not connected')}</span>`}</div>${role() === 'admin' && DRV.st ? `<button class="btn ${on ? 'sec' : ''}" onclick="ssDriveConnect()">${on ? tx('إعادة الربط', 'Reconnect') : tx('ربط الحساب', 'Connect')}</button>` : ''}</div></div>`;
+  };
+  window.ssDriveConnect = function () {
+    if (!gCid()) { toast(tx('لم يُضبط ربط Google Drive بعد.', 'Google Drive is not connected yet.')); return; }
+    if (DRV.st && DRV.st.secret === false) { toast(tx('أضف السر google_client_secret في Supabase Vault أولاً.', 'Add google_client_secret to Supabase Vault first.')); return; }
+    const red = location.origin + '/'; try { sessionStorage.setItem('ss_drive', '1'); } catch (e) {}
+    location.href = 'https://accounts.google.com/o/oauth2/v2/auth?response_type=code&access_type=offline&prompt=consent&include_granted_scopes=false&state=ssdrive&scope=' + encodeURIComponent('https://www.googleapis.com/auth/drive.file') + '&client_id=' + encodeURIComponent(gCid()) + '&redirect_uri=' + encodeURIComponent(red);
+  };
+  (function () { let q; try { q = new URLSearchParams(location.search); } catch (e) { return; } if (q.get('state') !== 'ssdrive') return; const code = q.get('code'), gerr = q.get('error');
+    try { history.replaceState(null, '', location.pathname + '#portal-experts'); } catch (e) {}
+    A.whenReady.then(async () => { state.admTab = state.admTab || {}; state.admTab.experts = 'xf';
+      if (gerr || !code) { toast(tx('لم يكتمل الربط مع Google.', 'The Google connection was not completed.')); return; } if (role() !== 'admin') return;
+      const r = await sb.rpc('drive_connect', { p_code: code, p_cid: gCid(), p_redirect: location.origin + '/' }); const v = r.error ? r.error.message : r.data; DRV.st = null;
+      toast(v === 'ok' ? tx('تم ربط Google Drive الأمانة.', 'Secretariat Google Drive connected.') : v === 'nosecret' ? tx('أضف السر google_client_secret في Supabase Vault أولاً.', 'Add google_client_secret to Supabase Vault first.') : v === 'norefresh' ? tx('لم يمنح Google إذناً دائماً. أعد الربط.', 'Google gave no lasting permission. Reconnect.') : tx('تعذّر الربط: ', 'Could not connect: ') + v); render(); });
+  })();
+  window.ssDriveTrash = async function (id, sec) { if (sec) { try { const r = await sb.rpc('drive_trash', { p_n: sec, p_id: id }); if (r.data === 'ok') return; } catch (e) {} toast(tx('حُذف من الموقع، وتعذّر حذفه من Google Drive.', 'Removed here; could not remove it from Google Drive.')); return; } try { await gApi('files/' + encodeURIComponent(id), { method: 'PATCH', body: JSON.stringify({ trashed: true }) }); } catch (e) { toast(tx('حُذف من الموقع، وتعذّر حذفه من Google Drive. احذفه من Drive يدوياً.', 'Removed here; delete it from Google Drive manually.')); } };
   window.ssCreateAssoc = async function (id) {
     const x = Store.get('experts', id); if (!x) return false;
     const res = await createUser({ email: x.email, name: x.nameAr || '', role: 'assoc' });
@@ -794,14 +814,19 @@
     const s = n && SKILLS.find(x => x.n === n); return s ? { key: s.n, label: `${s.n} ${s.ar} — ${s.en}` } : { key: 'shared', label: 'مشترك' };
   }
   const mb = b => b >= 1073741824 ? (b / 1073741824).toFixed(2) + ' GB' : Math.round(b / 1048576) + ' MB';
+  const DSRV = { v: null };
+  async function driveSrv() { if (DSRV.v == null) { try { const r = await sb.rpc('drive_status'); DSRV.v = !!(r.data && r.data.connected); } catch (e) { DSRV.v = false; } } return DSRV.v; }
   async function driveUpload(f) {
-    const tg = driveTarget(); await gToken();
+    const srv = role() === 'expert' && await driveSrv(); let tg = driveTarget(); if (role() === 'expert' && tg.key === 'shared') { const n = (viewerSkills() || [])[0]; if (n) tg = { key: n, label: n }; }
+    if (!srv) await gToken();
     modal(tx('رفع إلى Google Drive', 'Uploading to Google Drive'), `<p><b>${esc(f.name)}</b> · <span dir="ltr">${mb(f.size)}</span></p><progress id="dr-p" max="100" value="0" style="width:100%;height:18px"></progress><p class="stat-l" id="dr-t" dir="ltr">0%</p>`, '');
     const prog = sent => { const p = document.getElementById('dr-p'), t = document.getElementById('dr-t'); const pc = Math.floor(sent / f.size * 100); if (p) p.value = pc; if (t) t.textContent = pc + '% · ' + mb(sent) + ' / ' + mb(f.size); };
     try {
-      const folder = await driveFolderFor(tg.key, tg.label); const tok = await gToken();
-      const init = await fetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable&fields=id', { method: 'POST', headers: { Authorization: 'Bearer ' + tok, 'Content-Type': 'application/json; charset=UTF-8', 'X-Upload-Content-Type': f.type || 'application/octet-stream', 'X-Upload-Content-Length': String(f.size) }, body: JSON.stringify({ name: f.name, parents: [folder] }) });
-      const loc = init.ok && init.headers.get('Location'); if (!loc) throw new Error('Google Drive ' + init.status);
+      let loc;
+      if (srv) { const b = await sb.rpc('drive_begin', { p_n: tg.key, p_name: f.name, p_size: f.size, p_type: f.type || 'application/octet-stream', p_origin: location.origin }); loc = b.data && b.data.ok && b.data.url; if (!loc) throw new Error(tx('تعذّر فتح الرفع إلى Google Drive.', 'Could not start the upload to Google Drive.')); }
+      else { const folder = await driveFolderFor(tg.key, tg.label); const tok = await gToken();
+        const init = await fetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable&fields=id', { method: 'POST', headers: { Authorization: 'Bearer ' + tok, 'Content-Type': 'application/json; charset=UTF-8', 'X-Upload-Content-Type': f.type || 'application/octet-stream', 'X-Upload-Content-Length': String(f.size) }, body: JSON.stringify({ name: f.name, parents: [folder] }) });
+        loc = init.ok && init.headers.get('Location'); if (!loc) throw new Error('Google Drive ' + init.status); }
       const CH = 16 * 1024 * 1024; let off = 0, id = null, fails = 0;
       const next = r => { const m = /bytes=0-(\d+)/.exec(r.headers.get('Range') || ''); return m ? +m[1] + 1 : null; };
       while (!id) {
@@ -819,6 +844,7 @@
         throw new Error('Google Drive ' + r.status);
       }
       prog(f.size);
+      if (srv) { const d = await sb.rpc('drive_done', { p_n: tg.key, p_id: id }); if (!(d.data && d.data.ok)) throw new Error(tx('رُفع الملف ولم تكتمل مشاركته.', 'Uploaded, but sharing was not completed.')); closeModal(); return { name: f.name, size: f.size, at: todayISO(), url: d.data.url, drive: id, sec: tg.key }; }
       await gApi('files/' + encodeURIComponent(id) + '/permissions', { method: 'POST', body: JSON.stringify({ role: 'reader', type: 'anyone' }) });
       closeModal();
       return { name: f.name, size: f.size, at: todayISO(), url: 'https://drive.google.com/file/d/' + id + '/view', drive: id };

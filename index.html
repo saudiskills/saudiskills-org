@@ -4496,7 +4496,7 @@ const xfAll = n => xfDoc(n, true).map(f => Object.assign({}, f, { sh: true })).c
 const xfSize = b => !b ? '—' : b >= 1073741824 ? (b / 1073741824).toFixed(2) + ' GB' : b >= 1048576 ? Math.round(b / 1048576) + ' MB' : Math.max(1, Math.round(b / 1024)) + ' KB';
 const xfClean = f => { const r = Object.assign({}, f); delete r.sh; return r; };
 async function xfPut(n, sh, L) { await Store.put('flow', `${sh ? 'xfl' : 'xfd'}__${n}`, { list: L.map(xfClean) }); }
-const xfRows = (n, L, adm) => L.map(f => `<tr><td>${adm ? `<b>${n}</b> ` : ''}${fileLink(f.file, f.title)}<div class="stat-l">${esc((f.file || {}).name || '')}</div></td><td class="num" dir="ltr">${xfSize((f.file || {}).size)}${(f.file || {}).drive ? ' · Drive' : ''}</td><td class="num">${fmtDate(f.date)}</td>
+const xfRows = (n, L, adm) => L.map(f => `<tr><td>${adm ? `<b>${n}</b> ` : ''}${fileLink(f.file, f.title)}<div class="stat-l">${esc((f.file || {}).name || '')}</div></td><td class="num" dir="ltr">${xfSize((f.file || {}).size)}${(f.file || {}).sec ? ' · ' + tx('Drive الأمانة', 'Secretariat Drive') : (f.file || {}).drive ? ' · Drive' : ''}</td><td class="num">${fmtDate(f.date)}</td>
   <td>${f.sh ? `<span class="badge b-green">${tx('يظهر للمتسابقين', 'Shown to competitors')}</span>` : `<span class="badge">${tx('للخبير فقط', 'Expert only')}</span>`}</td>
   <td style="white-space:nowrap"><button class="btn sec sm" onclick="xfToggle('${n}','${f.id}')">${f.sh ? tx('إخفاء', 'Hide') : tx('إظهار للمتسابقين', 'Show')}</button> <button class="btn sec sm" onclick="xfDel('${n}','${f.id}')">${tx('حذف', 'Delete')}</button></td></tr>`).join('');
 function xfCard(n) {
@@ -4524,15 +4524,15 @@ async function xfToggle(n, id) {
 async function xfDel(n, id) {
   const f = xfAll(n).find(x => x.id === id); if (!f) return; if (!(await confirmBox(tx('حذف الملف؟', 'Delete the file?')))) return;
   await xfPut(n, f.sh, xfDoc(n, f.sh).filter(x => x.id !== id)); await auditLog(n, `حذف ملف خبير: ${f.title}`);
-  if ((f.file || {}).drive && typeof window.ssDriveTrash === 'function') window.ssDriveTrash(f.file.drive);
+  if ((f.file || {}).drive && typeof window.ssDriveTrash === 'function') window.ssDriveTrash(f.file.drive, f.file.sec);
   render();
 }
 function xfComp(n) { const L = xfDoc(n, true).slice().sort((a, b) => (b.date || '').localeCompare(a.date || '')); if (!L.length) return '';
   return `<div class="card" style="margin-bottom:12px"><h3>${tx('ملفات الخبير', 'Expert files')}</h3>${L.map(f => `<div class="task"><span><b>${esc(f.title)}</b><div class="stat-l">${fmtDate(f.date)} · <span dir="ltr">${xfSize((f.file || {}).size)}</span></div></span>${fileLink(f.file, tx('فتح', 'Open')).replace('<a ', '<a class="btn sec sm" ')}</div>`).join('')}</div>`; }
 function xfAdmin() {
-  const rows = allSk().map(s => [s, xfAll(s.n)]).filter(x => x[1].length);
-  if (!rows.length) return `<div class="card"><p class="stat-l">${tx('لم يرفع الخبراء ملفات بعد.', 'No expert files yet.')}</p></div>`;
-  return rows.map(([s, L]) => `<div class="card" style="margin-bottom:16px"><h3>${s.n} ${esc(skName(s))} <span class="badge">${L.length}</span> <span class="stat-l">${esc(curExpert(s.n).name || '')}</span></h3>
+  const rows = allSk().map(s => [s, xfAll(s.n)]).filter(x => x[1].length); const bar = typeof window.ssDriveBar === 'function' ? window.ssDriveBar() : '';
+  if (!rows.length) return bar + `<div class="card"><p class="stat-l">${tx('لم يرفع الخبراء ملفات بعد.', 'No expert files yet.')}</p></div>`;
+  return bar + rows.map(([s, L]) => `<div class="card" style="margin-bottom:16px"><h3>${s.n} ${esc(skName(s))} <span class="badge">${L.length}</span> <span class="stat-l">${esc(curExpert(s.n).name || '')}</span></h3>
     <div class="tbl-wrap"><table class="bq-tbl"><thead><tr><th>${tx('الملف', 'File')}</th><th>${tx('الحجم', 'Size')}</th><th>${tx('التاريخ', 'Date')}</th><th>${tx('المشاركة', 'Sharing')}</th><th></th></tr></thead><tbody>${xfRows(s.n, L)}</tbody></table></div></div>`).join('');
 }
 
