@@ -30,7 +30,7 @@
   AUTH.reloadProfile = loadProfile;
 
   /* ---------- db: collection(c).onSnapshot / doc(id).set / doc(id).delete ---------- */
-  const KTK = {}, VIEW = {};
+  const KTK = {}, VIEW = {}, EXP = {};
   const ID_OK = /^[^'"<>&\\`\s]{1,200}$/;   // a document id never carries quotes, markup or spaces
   // visitors' registration files live in their own bucket; older ones stay where they were
   const signed = async path => {
@@ -63,8 +63,13 @@
                   if (data.length < step) break; from += step;
                 }
                 // executive management: no row access at all; one function returns a reduced, read-only copy
-                if (AUTH.ok() && (AUTH.profile.role === 'viewer' || AUTH.profile.role === 'assoc') && ['competitors', 'experts', 'flow', 'plans', 'prices', 'natlist', 'boq'].includes(col)) {
+                if (AUTH.ok() && (AUTH.profile.role === 'viewer' || AUTH.profile.role === 'assoc') && ['competitors', 'experts', 'flow', 'plans', 'prices', 'natlist', 'boq'].includes(col)
+                    && !(AUTH.profile.role === 'viewer' && !(AUTH.profile.scopes || ['kpi', 'comps']).some(x => x !== 'equip'))) {
                   try { VIEW.p = VIEW.p || sb.rpc(AUTH.profile.role === 'assoc' ? 'assoc_data' : 'viewer_data'); const v = await VIEW.p; if (!v.error && v.data && v.data.ok && Array.isArray(v.data.me)) VIEW.me = v.data.me.map(x => Object.assign({ id: x.id }, x.data)); if (!v.error && v.data && v.data.ok && col === 'flow' && Array.isArray(v.data.files)) map.set('files', { id: 'files', data: { list: v.data.files } }); if (!v.error && v.data && v.data.ok) (v.data[col] || []).forEach(x => { if (x && ID_OK.test(x.id)) map.set(x.id, { id: x.id, data: x.data }); }); } catch (e) {}
+                }
+                // experts: no money reaches them; plans, bills of quantities and the national template come stripped of prices
+                if (AUTH.ok() && AUTH.profile.role === 'expert' && ['plans', 'boq', 'natlist'].includes(col)) {
+                  try { EXP.p = EXP.p || sb.rpc('expert_docs'); const v = await EXP.p; if (!v.error && v.data && v.data.ok) (v.data[col] || []).forEach(x => { if (x && ID_OK.test(x.id)) map.set(x.id, { id: x.id, data: x.data }); }); } catch (e) {}
                 }
                 // the files list and the final evaluation are hidden from experts / competitors; the database returns their own share
                 if (col === 'flow' && AUTH.ok() && (AUTH.profile.role === 'expert' || AUTH.profile.role === 'competitor')) {
@@ -94,6 +99,11 @@
                   const k = await sb.from('docs').upsert({ col, id: 'ktk__' + id.slice(4), data: { ans } }, { onConflict: 'col,id' });
                   if (k.error) throw new Error('تعذّر حفظ مفتاح الإجابات.');
                   body = Object.assign({}, body, { questions: body.questions.map(q => { const c = Object.assign({}, q); delete c.ans; return c; }) });
+                }
+                if (AUTH.ok() && AUTH.profile.role === 'expert' && (col === 'boq' || col === 'natlist')) {
+                  const r = await sb.rpc('expert_doc_put', { p_col: col, p_id: id, p_data: body });
+                  if (r.error || r.data !== 'ok') throw new Error('لا تملك صلاحية حفظ هذا السجل.');
+                  return;
                 }
                 const row = { col, id, data: body };
                 const anon = !AUTH.session;
