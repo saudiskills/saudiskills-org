@@ -42,12 +42,14 @@ begin
   r := r || ' E=' || coalesce(public.assoc_data()->>'ok', '∅') || '/' || public.assoc_save('{"nameAr":"x","phone":"0559998888"}');
   reset role;
   -- the accounts follow the records
+  perform set_config('request.jwt.claims', '', true);
   update public.docs set data = data || '{"status":"former"}' where col = 'experts' and id = 'zzx2';
   update public.docs set data = data || '{"status":"approved"}' where col = 'experts' and id = 'zzx1';
   perform set_config('request.jwt.claims', json_build_object('sub', ad, 'role', 'authenticated')::text, true); set local role authenticated;
   j := public.assoc_sync('zz9'); r := r || ' Y1=' || coalesce(j::text, '∅');
   reset role;
   select role, skills into t, sk from public.profiles where id = au; r := r || '/' || t || '/' || coalesce(array_to_string(sk, ','), '∅');
+  perform set_config('request.jwt.claims', '', true);
   update public.docs set data = data || '{"status":"former"}' where col = 'experts' and id = 'zzx1';
   update public.docs set data = data || '{"status":"former"}' where col = 'experts' and id = 'zzx3';
   perform set_config('request.jwt.claims', json_build_object('sub', ad, 'role', 'authenticated')::text, true); set local role authenticated;
