@@ -1711,10 +1711,7 @@ async function bqSave(status, note) {
   try { await Store.put('boq', state.bd.key, body); state.bd.doc = Object.assign({}, body); state.bd.dirty = false; toast(status ? tx('تم تحديث الحالة', 'Status updated') : tx('تم حفظ جدول الكميات', 'Saved')); render(); } catch (e) {}
 }
 function bdSave(s, n) { return state.bd && state.bd.kind === 'tpl' ? tSave(s, n) : bqSave(s, n); }
-async function bqOpenToExpert() { const d = bqD(); if (!d.assignee) { toast(tx('اختر المسؤول عن التعبئة أولاً', 'Choose who fills it first')); return; }
-  /* the expert sees the equipment screens only when preparation is delegated for the skill: open it in the same step */
-  const c = bqCtx(state.bd.key); if (c && d.asgKind !== 'w' && typeof prepDoc === 'function') { const p = prepDoc(c.n); const t = todayISO(); if (!p.open || (p.from && p.from > t)) { try { await prepSave(c.n, Object.assign({}, p, { open: true, from: p.from && p.from <= t ? p.from : '' })); } catch (e) {} } }
-  bdSave('open'); }
+function bqOpenToExpert() { const d = bqD(); if (!d.assignee) { toast(tx('اختر المسؤول عن التعبئة أولاً', 'Choose who fills it first')); return; } bdSave('open'); }
 function bqReturn() {
   modal(tx('إعادة الجدول للخبير', 'Return to expert'), `${fld(tx('ملاحظة للخبير', 'Note to the expert'), '<textarea id="bq-rn"></textarea>', { full: 1 })}`,
     `<button class="btn sec" onclick="closeModal()">${tx('إلغاء', 'Cancel')}</button><button class="btn" onclick="const v=document.getElementById('bq-rn').value.trim();if(!v){toast('${tx('اكتب الملاحظة', 'Write a note')}');return}closeModal();bdSave('open',v)">${tx('إعادة', 'Return')}</button>`);
