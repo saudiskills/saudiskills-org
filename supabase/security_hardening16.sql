@@ -170,7 +170,7 @@ create or replace function public.ws_remind() returns int
 language plpgsql security definer set search_path = public as $$
 declare x record; api_key text; k int; total int := 0; arr jsonb; body text; st_at timestamptz;
 begin
-  begin select s.decrypted_secret into api_key from vault.decrypted_secrets s where s.name = 'resend_api_key' limit 1; exception when others then key := null; end;
+  begin select s.decrypted_secret into api_key from vault.decrypted_secrets s where s.name = 'resend_api_key' limit 1; exception when others then api_key := null; end;
   if coalesce(api_key, '') = '' then return 0; end if;
   for x in
     select i.n, i.st, e.value as d from (select distinct n, st from public.ws_invites) i
