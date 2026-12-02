@@ -151,7 +151,7 @@ begin
     where p.role = 'expert' and p_n = any(coalesce(p.skills, '{}'))
       and not exists (select 1 from public.docs d where d.col = 'experts' and d.data->>'skill' = p_n and d.data->>'status' = 'approved' and lower(d.data->>'email') = lower(p.email));
   get diagnostics dn = row_count;
-  update public.profiles p set role = 'assoc', skills = null
+  update public.profiles p set role = 'assoc', skills = '{}'
     where p.role = 'expert' and coalesce(array_length(p.skills, 1), 0) = 0
       and exists (select 1 from public.docs d where d.col = 'experts' and lower(d.data->>'email') = lower(p.email) and coalesce(d.data->>'status', '') not in ('approved', 'rejected', 'withdrawn'));
   get diagnostics k = row_count;
