@@ -61,7 +61,7 @@ begin
   for x in select * from jsonb_array_elements(case when jsonb_typeof(d->'items') = 'array' then d->'items' else '[]'::jsonb end) loop
     if x->>'k' = p_k then
       hit := true;
-      x := case when p_ok is null then x - 'ok' - 'okAt' - 'okBy' else x || jsonb_build_object('ok', p_ok, 'okAt', public.riyadh_ts(), 'okBy', me) end;
+      x := case when p_ok is null then x - 'ok' - 'okAt' - 'okBy' else x || jsonb_build_object('ok', p_ok, 'okAt', to_char(now() at time zone 'Asia/Riyadh', 'YYYY-MM-DD HH24:MI'), 'okBy', me) end;
     end if;
     it := it || jsonb_build_array(x);
   end loop;
