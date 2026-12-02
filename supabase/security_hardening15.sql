@@ -78,7 +78,7 @@ grant execute on function public.ws_code(text) to authenticated;
 -- 'ok' | 'nomatch' | 'closed' | 'busy'
 create or replace function public.ws_checkin(p_key text, p_email text, p_phone text, p_code text) returns text
 language plpgsql security definer set search_path = public as $$
-declare s record; ip text; k int; e text; ph text; cid text; c text; claims text; doc text;
+declare s record; ip text; k int; e text; ph text; v_cid text; c text; claims text; doc text;
 begin
   select * into s from public.ws_sess(p_key);
   if not coalesce(s.hit, false) or s.closed or s.opens is null then return 'closed'; end if;
@@ -92,21 +92,21 @@ begin
   if e = '' or length(e) > 200 or ph !~ '^05[0-9]{8}$' or coalesce(p_code, '') !~ '^[0-9]{4}$' then return 'nomatch'; end if;
   select code into c from public.ws_codes where key = p_key;
   if c is null or c <> p_code then return 'nomatch'; end if;
-  select d.id into cid from public.docs d
+  select d.id into v_cid from public.docs d
     where d.col = 'competitors' and d.data->>'skill' = s.n and d.data->>'stage' = s.st
       and coalesce(d.data->>'status', 'active') = 'active'
       and lower(d.data->>'email') = e and regexp_replace(coalesce(d.data->>'phone', ''), '[^0-9]', '', 'g') = ph
     limit 1;
-  if cid is null then return 'nomatch'; end if;
+  if v_cid is null then return 'nomatch'; end if;
   doc := 'ws__' || s.n || '__' || s.st;
   -- written as the system, like the SQL editor: the visitor has no rights on this document
   claims := current_setting('request.jwt.claims', true);
   perform set_config('request.jwt.claims', '', true); perform set_config('request.jwt.claim.role', '', true);
   update public.docs d set data = d.data || jsonb_build_object('att',
-      coalesce(d.data->'att', '{}'::jsonb) || jsonb_build_object(cid, coalesce(d.data->'att'->cid, '{}'::jsonb) || jsonb_build_object(s.sid, 1)))
+      coalesce(d.data->'att', '{}'::jsonb) || jsonb_build_object(v_cid, coalesce(d.data->'att'->v_cid, '{}'::jsonb) || jsonb_build_object(s.sid, 1)))
     where d.col = 'flow' and d.id = doc;
   perform set_config('request.jwt.claims', coalesce(claims, ''), true);
-  insert into public.ws_checkins(key, cid) values (p_key, cid) on conflict (key, cid) do nothing;
+  insert into public.ws_checkins(key, cid) values (p_key, v_cid) on conflict (key, cid) do nothing;
   return 'ok';
 end $$;
 revoke all on function public.ws_checkin(text, text, text, text) from public;
