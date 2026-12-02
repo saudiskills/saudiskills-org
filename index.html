@@ -1670,7 +1670,7 @@ function boqCalc(p, city, sk, C, E, sr) {
   sr.boq = doc; sr.items = doc.items || []; sr.cost = T.cost; sr.unpriced = T.unpriced; sr.byFin = T.byFin; sr.T = T;
 }
 function bqBadge(s) { return badge(BQ_ST, s || 'seed'); }
-function bqCanEdit(doc) { const s = doc.status || 'seed'; if (s === 'approved') return false; if (ROLE.admin) return true; return s === 'open'; }
+function bqCanEdit(doc) { const s = doc.status || 'seed'; if (s === 'approved') return false; if (ROLE.admin) return true; return s === 'open' && doc.asgKind !== 'w'; }
 
 /* ---------- قائمة البنود العالمية للإضافة ---------- */
 let WORLD = null;
@@ -1701,17 +1701,17 @@ function bqMark() { state.bd.dirty = true; }
 function bqSet(i, f, v) { const x = bqD().items[i]; if (f === 'q' || f === 'price' || f === 'av' || f === 'per') v = v === '' ? '' : Math.max(0, +v); x[f] = v; bqMark(); render(); }
 function bqDel(i) { bqD().items.splice(i, 1); bqMark(); render(); }
 function bqCons(f, v) { const d = bqD(); d.cons = d.cons || { amount: '', note: '' }; d.cons[f] = f === 'amount' ? (v === '' ? '' : Math.max(0, +v)) : v; bqMark(); render(); }
-function bqAssignee(v) { bqD().assignee = v.trim(); bqMark(); render(); }
+function bqAssignee(v) { const d = bqD(); v = String(v || ''); if (v.startsWith('w:')) { const u = (typeof window.SS_STAFF === 'function' ? window.SS_STAFF() : []).find(x => x.id === v.slice(2)); d.asgKind = 'w'; d.asgId = v.slice(2); d.assignee = u ? u.name : ''; } else { d.asgKind = 'x'; d.asgId = ''; d.assignee = v.replace(/^x:/, '').trim(); } bqMark(); render(); }
 async function bqSave(status, note) {
   const c = bqCtx(state.bd.key); if (!c) return; const d = bqD();
   const prev = d.status || 'seed'; let s = status || (prev === 'seed' ? 'admin' : prev);
-  const body = { plan: c.pid, city: c.cid, n: c.n, items: d.items, cons: d.cons || { amount: '', note: '' }, assignee: d.assignee || '', status: s, hist: (d.hist || []).slice(-30) };
+  const body = { plan: c.pid, city: c.cid, n: c.n, items: d.items, cons: d.cons || { amount: '', note: '' }, assignee: d.assignee || '', asgKind: d.asgKind || 'x', asgId: d.asgId || '', xFilled: !!d.xFilled || !ROLE.admin, status: s, hist: (d.hist || []).slice(-30) };
   if (status && status !== prev) body.hist.push({ s: status, at: new Date().toISOString(), by: ROLE.admin ? 'admin' : 'expert', note: note || '' });
   if (s === 'approved') body.approvedAt = todayISO(); else body.approvedAt = '';
   try { await Store.put('boq', state.bd.key, body); state.bd.doc = Object.assign({}, body); state.bd.dirty = false; toast(status ? tx('تم تحديث الحالة', 'Status updated') : tx('تم حفظ جدول الكميات', 'Saved')); render(); } catch (e) {}
 }
 function bdSave(s, n) { return state.bd && state.bd.kind === 'tpl' ? tSave(s, n) : bqSave(s, n); }
-function bqOpenToExpert() { const d = bqD(); if (!d.assignee) { toast(tx('اكتب اسم الخبير المسؤول عن التعبئة أولاً', 'Enter the responsible expert first')); return; } bdSave('open'); }
+function bqOpenToExpert() { const d = bqD(); if (!d.assignee) { toast(tx('اختر المسؤول عن التعبئة أولاً', 'Choose who fills it first')); return; } bdSave('open'); }
 function bqReturn() {
   modal(tx('إعادة الجدول للخبير', 'Return to expert'), `${fld(tx('ملاحظة للخبير', 'Note to the expert'), '<textarea id="bq-rn"></textarea>', { full: 1 })}`,
     `<button class="btn sec" onclick="closeModal()">${tx('إلغاء', 'Cancel')}</button><button class="btn" onclick="const v=document.getElementById('bq-rn').value.trim();if(!v){toast('${tx('اكتب الملاحظة', 'Write a note')}');return}closeModal();bdSave('open',v)">${tx('إعادة', 'Return')}</button>`);
@@ -1722,12 +1722,12 @@ async function bqUnapprove() { if (await confirmBox(tx('إلغاء الاعتم�
 function bqEditor(key) {
   const c = bqCtx(key); if (!c) return '';
   if (!state.bd || state.bd.key !== key) { const doc = bqGet(c.pid, c.cid, c.n, n0(c.sk.c), n0(c.sk.e)); state.bd = { key, doc: JSON.parse(JSON.stringify(doc)), dirty: false }; }
-  const d = bqD(); const s = skill(c.n); const ed = bqCanEdit(d) && Store.canWrite; const T = bqTotals(d); const st = d.status || 'seed';
+  const d = bqD(); const s = skill(c.n); const ed = bqCanEdit(d) && Store.canWrite; const T = bqTotals(d); const st = d.status || 'seed'; const PR = !!ROLE.admin; const NC = (ed ? 10 : 9) - (PR ? 0 : 3);
   const last = (d.hist || []).slice().reverse().find(h => h.note);
   let actions = '';
   if (ROLE.admin) {
     if (st !== 'approved') actions += `<button class="btn" ${state.bd.dirty || st === 'seed' ? '' : 'disabled'} onclick="bqSave()">${tx('حفظ', 'Save')}</button>`;
-    if (st === 'seed' || st === 'admin') actions += `<button class="btn sec" onclick="bqOpenToExpert()">${tx('فتح التعبئة للخبير', 'Open to expert')}</button>`;
+    if (st === 'seed' || st === 'admin') actions += `<button class="btn sec" onclick="bqOpenToExpert()">${d.asgKind === 'w' ? tx('فتح التعبئة لمدير الورشة', 'Open to the workshop manager') : tx('فتح التعبئة للخبير', 'Open to expert')}</button>`;
     if (st === 'open') actions += `<button class="btn sec" onclick="bqSave('admin')">${tx('سحب التفويض', 'Withdraw delegation')}</button>`;
     if (st === 'submitted') actions += `<button class="btn sec" onclick="bqReturn()">${tx('إعادة للخبير بملاحظة', 'Return with a note')}</button>`;
     if (st !== 'approved') actions += `<button class="btn" onclick="bqApprove()">${tx('اعتماد الجدول', 'Approve')}</button>`;
@@ -1739,17 +1739,18 @@ function bqEditor(key) {
   const rows = CH.map(ch => {
     const idx = d.items.map((x, i) => [x, i]).filter(([x]) => x.ch === ch[0]); if (!idx.length) return '';
     const sub = idx.reduce((a, [x]) => a + bqLine(x).cost, 0);
-    return `<tr class="full"><td colspan="${ed ? 10 : 9}" style="background:var(--green-l);color:var(--green-d);font-weight:700">${esc(tx(ch[1], ch[2]))} <span class="stat-l">(${idx.length})</span></td></tr>` + idx.map(([x, i], j) => { const r = bqLine(x); return `<tr>
-      <td class="num" data-l="م">${j + 1}</td>
+    return `<tr class="full"><td colspan="${NC}" style="background:var(--green-l);color:var(--green-d);font-weight:700">${esc(tx(ch[1], ch[2]))} <span class="stat-l">(${idx.length})</span></td></tr>` + idx.map(([x, i], j) => { const r = bqLine(x); return `<tr>
+      <td class="num" data-l="م">${j + 1}${PR && x.ok === true ? `<div title="${tx('تم توفيره', 'Provided')}${x.okAt ? ' ' + esc(x.okAt) : ''}" style="color:#1e7a4a;font-weight:700;font-size:16px">✓</div>` : PR && x.ok === false ? `<div title="${tx('لم يُوفَّر', 'Not provided')}${x.okAt ? ' ' + esc(x.okAt) : ''}" style="color:var(--red);font-weight:700;font-size:16px">✗</div>` : ''}</td>
       <td class="wide" data-l="${tx('البند', 'Item')}" style="min-width:150px">${ed ? `<input class="sel-status" style="width:100%;font-weight:600" id="bq-${i}-ar" value="${esc(x.ar)}" placeholder="${tx('الاسم بالعربية', 'Arabic name')}" onchange="bqSet(${i},'ar',this.value)"><input class="sel-status" style="width:100%;margin-top:3px;font-size:12px;direction:ltr" id="bq-${i}-en" value="${esc(x.en)}" onchange="bqSet(${i},'en',this.value)">` : `<b>${esc(x.ar || x.en)}</b><div class="stat-l" style="direction:ltr;text-align:start">${esc(x.en)}</div>`}</td>
       <td class="wide" data-l="${tx('المواصفة', 'Specification')}" style="min-width:120px">${ed ? `<textarea class="sel-status" style="width:100%;min-height:40px" id="bq-${i}-sp" onchange="bqSet(${i},'spec',this.value)">${esc(x.spec)}</textarea>` : esc(x.spec)}</td>
       <td data-l="${tx('الوحدة', 'Unit')}">${ed ? `<input class="sel-status" style="width:56px" id="bq-${i}-u" value="${esc(x.unit)}" onchange="bqSet(${i},'unit',this.value)">` : esc(x.unit)}</td>
       <td data-l="${tx('الكمية', 'Qty')}">${ed ? `<input class="sel-status" style="width:66px" type="number" min="0" id="bq-${i}-q" value="${esc(x.q)}" onchange="bqSet(${i},'q',this.value)">${x.qs !== '' && x.qs != null && +x.qs !== +x.q ? `<div class="stat-l">${tx('مقترح', 'suggested')}: ${x.qs}</div>` : ''}${x.so !== 'host' ? `<div class="stat-l" style="margin-top:3px">${tx('متوفر', 'available')} <input class="sel-status" style="width:46px" type="number" min="0" id="bq-${i}-av" value="${esc(x.av || '')}" onchange="bqSet(${i},'av',this.value)"></div>` : ''}` : num(n0(x.q)) + (n0(x.av) ? `<div class="stat-l">${tx('متوفر', 'available')} ${num(n0(x.av))}</div>` : '')}</td>
-      <td data-l="${tx('المصدر', 'Source')}">${ed ? `<select class="sel-status" style="width:96px" id="bq-${i}-so" onchange="bqSet(${i},'so',this.value)">${opt(SO, x.so)}</select>` : esc(lbl(SO, x.so))}</td>
+      ${PR ? `      <td data-l="${tx('المصدر', 'Source')}">${ed ? `<select class="sel-status" style="width:96px" id="bq-${i}-so" onchange="bqSet(${i},'so',this.value)">${opt(SO, x.so)}</select>` : esc(lbl(SO, x.so))}</td>
       <td data-l="${tx('سعر الوحدة', 'Unit price')}">${x.so === 'host' ? '<span class="stat-l">—</span>' : ed ? `<input class="sel-status" style="width:82px;${r.unpriced ? 'border-color:var(--red)' : ''}" type="number" min="0" id="bq-${i}-p" value="${esc(x.price)}" onchange="bqSet(${i},'price',this.value)">` : (x.price !== '' ? sar(+x.price) : '—')}</td>
       <td class="num" data-l="${tx('الإجمالي', 'Total')}"><b>${x.so === 'host' ? '—' : r.unpriced ? `<span style="color:var(--red)">${tx('بلا سعر', 'unpriced')}</span>` : sar(r.cost)}</b></td>
+` : ''}
       <td class="wide" data-l="${tx('الموقع والملاحظات', 'Location and notes')}" style="min-width:120px">${ed ? `<select class="sel-status" style="width:100%" id="bq-${i}-l" onchange="bqSet(${i},'loc',this.value)">${LOCS.map(l => `<option value="${esc(l)}" ${l === (x.loc || '') ? 'selected' : ''}>${l ? esc(l) : tx('— الموقع (اختياري) —', '— location (optional) —')}</option>`).join('')}</select><textarea class="sel-status" style="width:100%;min-height:36px;margin-top:3px" id="bq-${i}-n" placeholder="${tx('ملاحظات', 'Notes')}" onchange="bqSet(${i},'note',this.value)">${esc(x.note)}</textarea>` : esc([x.loc, x.note].filter(Boolean).join(' — '))}</td>
-      ${ed ? `<td data-l=""><button class="btn sec sm" title="${tx('حذف', 'Remove')}" onclick="bqDel(${i})">×</button></td>` : ''}</tr>`; }).join('') + `<tr class="sub full"><td colspan="7" style="text-align:end;color:var(--muted)">${tx('مجموع', 'Subtotal')}: ${esc(tx(ch[1], ch[2]))}</td><td class="num"><b>${sar(sub)}</b></td><td colspan="${ed ? 2 : 1}"></td></tr>`;
+      ${ed ? `<td data-l=""><button class="btn sec sm" title="${tx('حذف', 'Remove')}" onclick="bqDel(${i})">×</button></td>` : ''}</tr>`; }).join('') + (PR ? `<tr class="sub full"><td colspan="7" style="text-align:end;color:var(--muted)">${tx('مجموع', 'Subtotal')}: ${esc(tx(ch[1], ch[2]))}</td><td class="num"><b>${sar(sub)}</b></td><td colspan="${ed ? 2 : 1}"></td></tr>` : '');
   }).join('');
   const cons = d.cons || { amount: '', note: '' };
   return `<div class="card" id="bq-editor" style="margin-top:18px">
@@ -1759,16 +1760,17 @@ function bqEditor(key) {
         <div class="stat-l">${esc(c.city.name || '')} · ${n0(c.sk.c)} ${tx('متسابق', 'competitors')} · ${n0(c.sk.e)} ${tx('خبير', 'experts')} · ${bqBadge(st)}${d.approvedAt ? ' ' + fmtDate(d.approvedAt) : ''}</div></div>
       <div style="display:flex;gap:8px;flex-wrap:wrap">${actions}</div></div>
     <div class="form" style="margin-top:14px">
-      ${fld(tx('المسؤول عن التعبئة (خبير المهارة)', 'Responsible for filling (skill expert)'), ROLE.admin && st !== 'approved' ? `<input id="bq-as" list="bq-exp" value="${esc(d.assignee || '')}" onchange="bqAssignee(this.value)" placeholder="${tx('اختر أو اكتب الاسم', 'Pick or type a name')}"><datalist id="bq-exp">${[...new Set([CUR_EXPERTS[c.n], ...Store.list('experts').filter(e => e.skill === c.n).map(e => e.nameAr)].filter(Boolean))].map(nm => `<option value="${esc(nm)}">`).join('')}</datalist>` : `<input disabled value="${esc(d.assignee || '—')}">`, { hint: tx('يفتح مدير النظام التعبئة للخبير بضغطة، ويعتمدها بعد الإرسال.', 'The administrator opens filling to the expert and approves after submission.') })}
+      ${fld(tx('المسؤول عن التعبئة', 'Responsible for filling'), ROLE.admin && st !== 'approved' ? `<select id="bq-as" onchange="bqAssignee(this.value)"><option value="">${tx('— اختر —', '— choose —')}</option><optgroup label="${tx('خبراء المهارة', 'Skill experts')}">${[...new Set([CUR_EXPERTS[c.n], ...Store.list('experts').filter(e => e.skill === c.n && !['rejected', 'withdrawn'].includes(e.status || '')).map(e => e.nameAr)].filter(Boolean))].map(nm => `<option value="x:${esc(nm)}" ${d.asgKind !== 'w' && d.assignee === nm ? 'selected' : ''}>${esc(nm)}</option>`).join('')}</optgroup><optgroup label="${tx('مدراء الورش', 'Workshop managers')}">${(typeof window.SS_STAFF === 'function' ? window.SS_STAFF() : []).filter(u => u.active && (u.scopes || []).includes('equip')).map(u => `<option value="w:${u.id}" ${d.asgKind === 'w' && d.asgId === u.id ? 'selected' : ''}>${esc(u.name || u.email)}${u.title ? ' — ' + esc(u.title) : ''}</option>`).join('')}</optgroup></select>` : `<input disabled value="${esc(d.assignee || '—')}">`, { hint: tx('يفتح مدير النظام التعبئة للخبير بضغطة، ويعتمدها بعد الإرسال.', 'The administrator opens filling to the expert and approves after submission.') })}
       ${last ? fld(tx('آخر ملاحظة', 'Last note'), `<input disabled value="${esc(last.note)}">`) : ''}
     </div>
     ${info}
-    <div class="tbl-wrap" style="margin-top:12px"><table><thead><tr><th>م</th><th>${tx('البند', 'Item')}</th><th>${tx('المواصفة', 'Specification')}</th><th>${tx('الوحدة', 'Unit')}</th><th>${tx('الكمية', 'Qty')}</th><th>${tx('المصدر', 'Source')}</th><th>${tx('سعر الوحدة', 'Unit price')}</th><th>${tx('الإجمالي', 'Total')}</th><th>${tx('الموقع والملاحظات', 'Location and notes')}</th>${ed ? '<th></th>' : ''}</tr></thead><tbody>
-    ${rows || `<tr><td colspan="10" class="empty">${tx('لا توجد بنود. أضف بنداً.', 'No items. Add one.')}</td></tr>`}
-    <tr class="full"><td colspan="${ed ? 10 : 9}" style="background:var(--gold-l);color:#a8480f;font-weight:700">${tx('المستهلكات والقرطاسية والملحقات (مبلغ تقديري)', 'Consumables, stationery and accessories (estimate)')}</td></tr>
+    <div class="tbl-wrap" style="margin-top:12px"><table><thead><tr><th>م</th><th>${tx('البند', 'Item')}</th><th>${tx('المواصفة', 'Specification')}</th><th>${tx('الوحدة', 'Unit')}</th><th>${tx('الكمية', 'Qty')}</th>${PR ? `<th>${tx('المصدر', 'Source')}</th><th>${tx('سعر الوحدة', 'Unit price')}</th><th>${tx('الإجمالي', 'Total')}</th>` : ''}<th>${PR ? tx('الموقع والملاحظات', 'Location and notes') : tx('الملاحظات', 'Notes')}</th>${ed ? '<th></th>' : ''}</tr></thead><tbody>
+    ${rows || `<tr><td colspan="${NC}" class="empty">${tx('لا توجد بنود. أضف بنداً.', 'No items. Add one.')}</td></tr>`}
+    ${PR ? `    <tr class="full"><td colspan="${ed ? 10 : 9}" style="background:var(--gold-l);color:#a8480f;font-weight:700">${tx('المستهلكات والقرطاسية والملحقات (مبلغ تقديري)', 'Consumables, stationery and accessories (estimate)')}</td></tr>
     <tr class="full"><td></td><td colspan="5">${tx('تفاصيلها في ملحق الوثيقة', 'Detailed in the annex')} (${bqConsList(c.n).length} ${tx('بنداً من القائمة العالمية', 'items in the WorldSkills list')})${ed ? `<textarea class="sel-status" style="width:100%;margin-top:4px;min-height:36px" id="bq-cn" placeholder="${tx('ملاحظات', 'Notes')}" onchange="bqCons('note',this.value)">${esc(cons.note)}</textarea>` : (cons.note ? `<div class="stat-l">${esc(cons.note)}</div>` : '')}</td>
       <td>${ed ? `<input class="sel-status" style="width:100px" type="number" min="0" id="bq-ca" value="${esc(cons.amount)}" onchange="bqCons('amount',this.value)">` : (cons.amount !== '' ? sar(+cons.amount) : '—')}</td><td class="num"><b>${cons.amount !== '' && cons.amount != null ? sar(n0(cons.amount)) : `<span style="color:var(--red)">${tx('لم يُقدّر', 'not set')}</span>`}</b></td><td colspan="${ed ? 2 : 1}"></td></tr>
     <tr class="full" style="background:var(--green-l)"><td colspan="7"><b>${tx('إجمالي تكلفة تجهيزات المهارة (قبل الضريبة)', 'Skill equipment total (before VAT)')}</b>${T.unpriced ? ` <span style="color:var(--red);font-size:12px">(${T.unpriced} ${tx('بنداً بلا سعر', 'unpriced')})</span>` : ''}</td><td class="num"><b>${sar(T.cost)}</b></td><td colspan="${ed ? 2 : 1}"></td></tr>
+` : ''}
     </tbody></table></div>
     ${ed ? `<div class="toolbar" style="margin-top:12px"><button class="btn sec" onclick="bqAddModal()">+ ${tx('إضافة بند', 'Add item')}</button><span class="stat-l">${tx('من القوائم العالمية للمهارات كلها، أو بند يدوي.', 'From all WorldSkills lists, or a manual item.')}</span></div>` : ''}
     <div class="note">${tx('الكمية تُدخل يدوياً، والرقم المقترح يحسب متسابقاً واحداً لكل جهاز وما يلزم للخبراء. «متوفر لدى الجهة» لا تُحسب له تكلفة. المواصفات بالوظيفة مع «أو ما يعادله» دون اشتراط علامة تجارية.', 'Quantities are entered manually; the suggestion counts one per competitor plus what experts need. Items provided by the host carry no cost. Specifications are functional, "or equivalent".')}</div>
@@ -4559,11 +4561,56 @@ function vwFiles() {
 const VW_SC = s => typeof window.SS_SCOPE !== 'function' || window.SS_SCOPE(s);
 const _skExpertViewSc = skExpertView;
 skExpertView = function (s, k) { if (RO_VIEW() && !VW_SC('comps')) { state.kpiComp = null; const h = _skExpertViewSc(s, k); const i = h.lastIndexOf('<div class="card" style="margin-top:16px"><h3>'); return i > 0 ? h.slice(0, i) : h; } return _skExpertViewSc(s, k); };
+/* ===== مدير الورشة (جولة 24): قوائم التجهيزات المسندة له فقط، بلا أسعار، وعلامة ✓/✗ لكل بند ===== */
+const eqSt = s => s === 'open' ? `<span class="badge b-blue">${tx('مفتوحة', 'Open')}</span>` : s === 'submitted' ? `<span class="badge b-amber">${tx('أُرسلت', 'Submitted')}</span>` : `<span class="badge b-green">${tx('معتمدة', 'Approved')}</span>`;
+const EQ = { list: null, busy: false, open: null, draft: null };
+async function eqLoad() { EQ.busy = true; const r = await window.SS_RPC('equip_list'); EQ.busy = false; EQ.list = Array.isArray(r.data) ? r.data : []; render(); }
+const eqCount = L => ({ ok: (L.items || []).filter(x => x.ok === true).length, no: (L.items || []).filter(x => x.ok === false).length, all: (L.items || []).length });
+function eqPage() {
+  if (!EQ.list && !EQ.busy) eqLoad(); const L = EQ.list || [];
+  const cur = EQ.open && L.find(x => x.key === EQ.open);
+  if (cur) return eqView(cur);
+  if (!L.length) return EQ.list ? `<div class="card"><p class="stat-l">${tx('لا توجد قوائم تجهيزات مسندة لك.', 'No equipment lists are assigned to you.')}</p></div>` : '';
+  return `<div class="tbl-wrap"><table class="bq-tbl"><thead><tr><th>${tx('المهارة', 'Skill')}</th><th>${tx('المدينة', 'City')}</th><th>${tx('البنود', 'Items')}</th><th>${tx('تم توفيره', 'Provided')}</th><th>${tx('الحالة', 'Status')}</th></tr></thead><tbody>
+    ${L.map(x => { const k = eqCount(x); return `<tr class="click" style="cursor:pointer" onclick="EQ.open='${x.key}';EQ.draft=null;render()"><td><b>${esc(x.n)}</b> ${skCell(skill(x.n))}</td><td>${esc(x.city || '—')}</td><td class="num">${k.all}</td><td class="num"><b style="color:${k.ok === k.all && k.all ? '#1e7a4a' : 'inherit'}">${k.ok} / ${k.all}</b></td><td>${eqSt(x.status)}</td></tr>`; }).join('')}</tbody></table></div>`;
+}
+function eqView(L) {
+  const open = L.status === 'open', ed = open && L.direct, k = eqCount(L);
+  if (ed && !EQ.draft) EQ.draft = JSON.parse(JSON.stringify(L.items || []));
+  const items = ed ? EQ.draft : (L.items || []);
+  const mk = (x) => open ? `<div style="display:flex;gap:6px;justify-content:center"><button class="btn ${x.ok === true ? '' : 'sec'} sm" style="min-width:42px;${x.ok === true ? 'background:#1e7a4a;border-color:#1e7a4a' : ''}" onclick="eqMark('${L.key}','${x.k}',${x.ok === true ? 'null' : 'true'})">✓</button><button class="btn ${x.ok === false ? '' : 'sec'} sm" style="min-width:42px;${x.ok === false ? 'background:var(--red);border-color:var(--red)' : ''}" onclick="eqMark('${L.key}','${x.k}',${x.ok === false ? 'null' : 'false'})">✗</button></div>`
+    : `<div style="text-align:center;font-weight:700;font-size:16px;color:${x.ok === true ? '#1e7a4a' : 'var(--red)'}">${x.ok === true ? '✓' : x.ok === false ? '✗' : ''}</div>`;
+  const inp = (i, f, w, t) => `<input class="sel-status" style="width:${w}" ${t ? `type="${t}" min="0"` : ''} value="${esc(items[i][f] == null ? '' : items[i][f])}" onchange="EQ.draft[${i}].${f}=this.value">`;
+  const rows = items.map((x, i) => `<tr><td class="num">${i + 1}</td>
+    <td>${ed ? inp(i, 'ar', '100%') : `<b>${esc(x.ar || x.en || '')}</b>${x.en ? `<div class="stat-l" style="direction:ltr;text-align:start">${esc(x.en)}</div>` : ''}`}</td>
+    <td>${ed ? `<textarea class="sel-status" style="width:100%;min-height:38px" onchange="EQ.draft[${i}].spec=this.value">${esc(x.spec || '')}</textarea>` : esc(x.spec || '')}</td>
+    <td>${ed ? inp(i, 'unit', '60px') : esc(x.unit || '')}</td><td class="num">${ed ? inp(i, 'q', '64px', 'number') : esc(x.q == null ? '' : x.q)}</td>
+    <td>${ed ? `<textarea class="sel-status" style="width:100%;min-height:38px" onchange="EQ.draft[${i}].note=this.value">${esc(x.note || '')}</textarea>` : esc(x.note || '')}</td>
+    <td>${x.k ? mk(x) : ''}</td>${ed ? `<td><button class="btn sec sm" onclick="EQ.draft.splice(${i},1);render()">×</button></td>` : ''}</tr>`).join('');
+  return `<button class="btn sec" onclick="EQ.open=null;EQ.draft=null;render()" style="margin-bottom:12px">→ ${tx('قوائم التجهيزات', 'Equipment lists')}</button>
+  <div class="card"><div class="wk-h" style="flex-wrap:wrap;gap:8px"><div><h3 style="margin:0">${esc(L.n)} ${esc(skName(skill(L.n)))}</h3><div class="stat-l">${esc(L.city || '')} · ${eqSt(L.status)} · ${tx('تم توفيره', 'Provided')} <b>${k.ok} / ${k.all}</b></div></div>
+    ${ed ? `<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn sec" onclick="EQ.draft.push({ar:'',spec:'',unit:'',q:'',note:''});render()">+ ${tx('إضافة بند', 'Add item')}</button><button class="btn" id="eq-sv" onclick="eqSave('${L.key}',false)">${tx('حفظ', 'Save')}</button><button class="btn sec" onclick="eqSave('${L.key}',true)">${tx('إرسال لمدير النظام', 'Submit to administrator')}</button></div>` : ''}</div>
+    <div class="tbl-wrap" style="margin-top:12px"><table><thead><tr><th>م</th><th>${tx('البند', 'Item')}</th><th>${tx('المواصفة', 'Specification')}</th><th>${tx('الوحدة', 'Unit')}</th><th>${tx('الكمية', 'Qty')}</th><th>${tx('الملاحظات', 'Notes')}</th><th style="text-align:center">${tx('تم توفيره', 'Provided')}</th>${ed ? '<th></th>' : ''}</tr></thead><tbody>
+    ${rows || `<tr><td colspan="${ed ? 8 : 7}" class="empty">${tx('لا توجد بنود.', 'No items.')}</td></tr>`}</tbody></table></div></div>`;
+}
+async function eqMark(key, k, v) {
+  if (EQ.draft && EQ.draft.some(x => !x.k)) { toast(tx('احفظ البنود الجديدة أولاً', 'Save the new items first')); return; }
+  const r = await window.SS_RPC('equip_mark', { p_key: key, p_k: k, p_ok: v }); if (r.error || r.data !== 'ok') { toast(tx('تعذّر الحفظ', 'Could not save')); return; }
+  const L = (EQ.list || []).find(x => x.key === key); if (L) (L.items || []).forEach(x => { if (x.k === k) { if (v == null) delete x.ok; else x.ok = v; } });
+  if (EQ.draft) EQ.draft.forEach(x => { if (x.k === k) { if (v == null) delete x.ok; else x.ok = v; } }); render();
+}
+async function eqSave(key, submit) {
+  const D = (EQ.draft || []).filter(x => String(x.ar || '').trim());
+  if (submit && !(await confirmBox(tx('إرسال القائمة لمدير النظام؟ لن تستطيع تعديل البنود بعدها.', 'Submit the list? You will not be able to edit the items afterwards.')))) return;
+  const r = await window.SS_RPC('equip_save', { p_key: key, p_items: D.map(x => ({ k: x.k || '', ch: x.ch || '', ar: x.ar || '', en: x.en || '', spec: x.spec || '', unit: x.unit || '', q: String(x.q == null ? '' : x.q), note: x.note || '' })), p_submit: !!submit });
+  if (r.error || r.data !== 'ok') { toast(tx('تعذّر الحفظ', 'Could not save')); return; }
+  toast(submit ? tx('أُرسلت القائمة', 'Submitted') : tx('تم الحفظ', 'Saved')); EQ.draft = null; await eqLoad();
+}
 function vwPage() {
-  const tabs = [['kpi', 'تقييم المهارات', 'Skill assessment'], ['plan', 'الخطة والميزانية', 'Plan and budget'], ['files', 'الملفات', 'Files']].filter(t => VW_SC(t[0]));
+  const tabs = [['equip', 'التجهيزات', 'Equipment'], ['kpi', 'تقييم المهارات', 'Skill assessment'], ['plan', 'الخطة والميزانية', 'Plan and budget'], ['files', 'الملفات', 'Files']].filter(t => t[0] === 'equip' ? typeof window.SS_SCOPE === 'function' && window.SS_ROLE && window.SS_ROLE() === 'viewer' && window.SS_SCOPE('equip') && (window.SS_MYSCOPES ? window.SS_MYSCOPES().includes('equip') : false) : VW_SC(t[0]));
   if (!tabs.length) return `<div class="card"><p class="stat-l">${tx('لم تُمنح صلاحية اطلاع بعد.', 'No access granted yet.')}</p></div>`;
   const cur = tabs.find(t => t[0] === state.vwTab) ? state.vwTab : tabs[0][0];
-  return (tabs.length > 1 ? `<div class="xs-tabs">${tabs.map(t => `<button class="${cur === t[0] ? 'on' : ''}" onclick="state.vwTab='${t[0]}';render()">${tx(t[1], t[2])}</button>`).join('')}</div>` : '') + (cur === 'kpi' ? skKpiPage() : cur === 'plan' ? vwPlan() : vwFiles());
+  return (tabs.length > 1 ? `<div class="xs-tabs">${tabs.map(t => `<button class="${cur === t[0] ? 'on' : ''}" onclick="state.vwTab='${t[0]}';render()">${tx(t[1], t[2])}</button>`).join('')}</div>` : '') + (cur === 'equip' ? eqPage() : cur === 'kpi' ? skKpiPage() : cur === 'plan' ? vwPlan() : vwFiles());
 }
 
 /* ---------- 3. المتسابقون ---------- */

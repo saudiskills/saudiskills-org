@@ -8,6 +8,7 @@
   const ROLE_L = { admin: ['مدير النظام', 'Administrator'], od: ['الممثل الرسمي', 'Official Delegate'], expert: ['خبير', 'Expert'], competitor: ['متسابق', 'Competitor'], viewer: ['الإدارة التنفيذية', 'Executive management'], assoc: ['خبير إضافي', 'Additional expert'] };
   window.SS_ROLE = () => (A.ok() ? P().role : null);
   window.SS_SCOPE = sc => !A.ok() || P().role !== 'viewer' || (P().scopes || ['kpi', 'comps']).includes(sc);
+  window.SS_MYSCOPES = () => (A.ok() && P().role === 'viewer' ? (P().scopes || ['kpi', 'comps']) : []);
   const rl = r => (ROLE_L[r] ? tx(ROLE_L[r][0], ROLE_L[r][1]) : r);
   const TEMP_H = 72;
   const tempExpired = () => P() && P().must_change && (Date.now() - new Date(P().temp_set_at).getTime()) / 36e5 > TEMP_H;
@@ -431,8 +432,9 @@
     Object.assign(P(), { name: n, phone: ph, org: o, info_done: true }); render();
   };
   /* ---------- administrative users: added by the administrator or the Official Delegate; read-only, with scopes ---------- */
-  const SCOPES = [['kpi', 'المؤشرات', 'Indicators'], ['comps', 'بيانات المتسابقين', 'Competitor data'], ['plan', 'الخطة والميزانية', 'Plan and budget'], ['files', 'الملفات', 'Files']];
-  const TITLES = ['الإدارة التنفيذية', 'المتابعة', 'المالية'];
+  const SCOPES = [['kpi', 'المؤشرات', 'Indicators'], ['comps', 'بيانات المتسابقين', 'Competitor data'], ['plan', 'الخطة والميزانية', 'Plan and budget'], ['files', 'الملفات', 'Files'], ['equip', 'التجهيزات', 'Equipment']];
+  const TITLES = ['الإدارة التنفيذية', 'المتابعة', 'المالية', 'مدير الورشة'];
+  window.SS_STAFF = () => { const S = state.ssStaff; if (S && !S.list && !S.loading && (role() === 'admin' || role() === 'od')) loadStaff(); return (S && S.list) || []; };
   state.ssStaff = state.ssStaff || { list: null, loading: false };
   async function loadStaff() { state.ssStaff.loading = true; const r = await sb.rpc('staff_list'); state.ssStaff.loading = false; state.ssStaff.list = r.error || !Array.isArray(r.data) ? [] : r.data; render(); }
   const staffErr = e => ({ forbidden: tx('غير مصرّح', 'Not allowed'), name: tx('أدخل الاسم', 'Enter the name'), email: tx('البريد الإلكتروني غير صحيح', 'Invalid email'), phone: tx('رقم الجوال: 10 أرقام يبدأ بـ 05.', 'Mobile: 10 digits starting with 05.'), title: tx('اختر المسمى', 'Choose the title'), exists: tx('يوجد حساب بهذا البريد', 'An account with this email exists'), scopes: tx('اختر صلاحية واحدة على الأقل', 'Choose at least one') }[e] || e);
@@ -449,7 +451,7 @@
     const u = id ? (state.ssStaff.list || []).find(x => x.id === id) : null; if (id && !u) return; const sc = u ? (u.scopes || []) : ['kpi', 'comps']; const other = u && u.title && !TITLES.includes(u.title);
     modal(u ? tx('صلاحيات الاطلاع', 'Access') + ' — ' + esc(u.name || '') : tx('إضافة مستخدم إداري', 'Add an administrative user'), `<div class="form">
       ${u ? '' : fld(tx('الاسم', 'Name'), '<input id="sf-n">', { req: 1, full: 1 }) + fld(tx('البريد الإلكتروني', 'Email'), '<input id="sf-e" type="email" dir="ltr">', { req: 1 }) + fld(tx('رقم الجوال', 'Mobile'), '<input id="sf-p" dir="ltr" placeholder="05XXXXXXXX">', { req: 1 })}
-      ${fld(tx('المسمى', 'Title'), `<select id="sf-t" onchange="document.getElementById('sf-to').style.display=this.value==='__o'?'':'none'">${TITLES.map(t => `<option ${u && u.title === t ? 'selected' : ''}>${t}</option>`).join('')}<option value="__o" ${other ? 'selected' : ''}>${tx('مسمى آخر', 'Other')}</option></select>`, { req: 1 })}
+      ${fld(tx('المسمى', 'Title'), `<select id="sf-t" onchange="document.getElementById('sf-to').style.display=this.value==='__o'?'':'none';if(this.value==='مدير الورشة')document.querySelectorAll('.sf-sc').forEach(c=>{c.checked=c.value==='equip'})">${TITLES.map(t => `<option ${u && u.title === t ? 'selected' : ''}>${t}</option>`).join('')}<option value="__o" ${other ? 'selected' : ''}>${tx('مسمى آخر', 'Other')}</option></select>`, { req: 1 })}
       ${fld(tx('المسمى الآخر', 'Other title'), `<input id="sf-o" value="${other ? esc(u.title) : ''}">`).replace('<div class="fld', `<div id="sf-to" style="${other ? '' : 'display:none'}" class="fld`)}
       ${fld(tx('صلاحيات الاطلاع', 'May view'), `<div style="display:flex;gap:16px;flex-wrap:wrap;padding-top:6px">${SCOPES.map(x => `<label style="display:inline-flex;gap:6px;align-items:center;white-space:nowrap"><input type="checkbox" class="sf-sc" value="${x[0]}" ${sc.includes(x[0]) ? 'checked' : ''} style="width:18px;height:18px"> ${tx(x[1], x[2])}</label>`).join('')}</div>`, { full: 1 })}</div>`,
       `<button class="btn sec" onclick="closeModal()">${tx('إلغاء', 'Cancel')}</button><button class="btn" id="sf-go" onclick="ssStaffSave(${u ? `'${u.id}'` : ''})">${tx('حفظ', 'Save')}</button>`);
