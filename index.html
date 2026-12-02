@@ -1573,6 +1573,7 @@ const BQ_MAIN = new Set(['Equipment and Tools','IT Hardware','IT Software','Furn
 const BQ_ACC = /\b(cable|hdmi|usb|mouse ?pad|socket|rj45|flash drive|hub|batter|adapter|extension|power strip|plug|pager|cord|extension lead)\b/i;
 const ROLE = { admin: false, uid: '', known: false };
 (function () { const st = document.createElement('style'); st.textContent = `#bq-editor td.num,.bq-tbl td.num{white-space:nowrap}#bq-editor td,#bq-editor th{padding:6px 5px}
+.bq-tbl td:has(> .xc-out){background:#fdf1f0}
 @media (max-width:760px){#bq-editor thead{display:none}#bq-editor tbody tr{display:grid;grid-template-columns:1fr 1fr;gap:4px 10px;padding:10px 4px;border-bottom:1px solid var(--line)}#bq-editor tbody td{border:0;padding:2px 2px}#bq-editor td[data-l]::before{content:attr(data-l);display:block;font-size:11px;color:var(--muted)}#bq-editor td.wide{grid-column:1/-1}#bq-editor tr.full{display:block}#bq-editor tr.full td{display:block}#bq-editor td input,#bq-editor td select,#bq-editor td textarea{width:100%!important}}`; document.head.appendChild(st); })();
 const bqNorm = s => String(s || '').trim().toLowerCase().replace(/\s+/g, ' ');
 
@@ -2444,7 +2445,7 @@ function flowWS(n) {
   const base = location.href.split('#')[0];
   return `<div class="toolbar">${WS_ST.map(k => `<button class="chip ${st === k ? 'on' : ''}" onclick="state.flowWs='${k}';render()">${esc(stgName(k))}</button>`).join('')}</div>
   <div class="card"><h3>${tx('الجلسات', 'Sessions')}</h3>
-    ${(d.sessions || []).length ? `<div class="tbl-wrap"><table class="bq-tbl"><thead><tr><th>${tx('اليوم', 'Day')}</th><th>${tx('التاريخ', 'Date')}</th><th>${tx('رابط تسجيل الحضور', 'Check-in link')}</th><th></th></tr></thead><tbody>${d.sessions.map((x, i) => `<tr><td>${esc(x.label || (tx('اليوم', 'Day') + ' ' + (i + 1)))}</td><td class="num">${x.date ? fmtDate(x.date) : '—'}</td><td>${x.open ? `<span class="badge b-green">${tx('مفتوح', 'Open')}</span> <button class="btn sec sm" onclick="navigator.clipboard&&navigator.clipboard.writeText('${base}#checkin-${n}__${st}__${x.id}');toast('${tx('نُسخ الرابط', 'Link copied')}')">${tx('نسخ الرابط', 'Copy link')}</button>` : `<span class="badge">${tx('مغلق', 'Closed')}</span>`}</td><td style="white-space:nowrap">${ed && !d.closed ? `<button class="btn sec sm" onclick="wsToggle('${n}','${st}',${i})">${x.open ? tx('إغلاق التسجيل', 'Close') : tx('فتح التسجيل', 'Open')}</button> <button class="btn sec sm" onclick="wsDelS('${n}','${st}',${i})">×</button>` : ''}</td></tr>`).join('')}</tbody></table></div>` : `<p class="stat-l">${tx('لم تُضف جلسات بعد.', 'No sessions yet.')}</p>`}
+    ${(d.sessions || []).length ? `<div class="tbl-wrap"><table class="bq-tbl"><thead><tr><th>${tx('اليوم', 'Day')}</th><th>${tx('التاريخ', 'Date')}</th><th>${tx('رابط تسجيل الحضور', 'Check-in link')}</th><th></th></tr></thead><tbody>${d.sessions.map((x, i) => `<tr><td>${esc(x.label || (tx('اليوم', 'Day') + ' ' + (i + 1)))}</td><td class="num">${x.date ? fmtDate(x.date) : '—'}</td><td>${x.t2 ? `<span class="stat-l">${esc(x.t1 || '')}–${esc(x.t2)}</span> <button class="btn sec sm" onclick="wsLink('${n}','${st}','${x.id}')">${tx('رابط الحضور', 'Check-in link')}</button>` : '—'}</td><td style="white-space:nowrap">${ed && !d.closed ? `<button class="btn sec sm" onclick="wsDelS('${n}','${st}',${i})">×</button>` : ''}</td></tr>`).join('')}</tbody></table></div>` : `<p class="stat-l">${tx('لم تُضف جلسات بعد.', 'No sessions yet.')}</p>`}
     ${ed && !d.closed ? `<div class="toolbar" style="margin-top:10px"><input type="date" id="ws-d"><input id="ws-l" placeholder="${tx('اسم الجلسة (اختياري)', 'Session name (optional)')}"><button class="btn sec" onclick="wsAddS('${n}','${st}')">+ ${tx('إضافة جلسة', 'Add session')}</button></div>` : ''}
   </div>
   <div class="card" style="margin-top:16px"><h3>${tx('الحضور', 'Attendance')} <span class="stat-l">(${tx('الحد الأدنى', 'minimum')} ${ATT_MIN}%)</span></h3>
@@ -2573,22 +2574,44 @@ function pageTrack() {
 }
 
 /* ---------- رابط تسجيل الحضور ---------- */
-function pageCheckin(key) {
-  if (!/^[A-Za-z0-9_.-]{1,120}$/.test(String(key || ''))) key = '';
-  const [n, st, sid] = key.split('__'); const d = wsDoc(n, st); const sess = (d.sessions || []).find(x => x.id === sid); const q = state.ci || {};
-  if (!sess || !sess.open || d.closed) return `<section class="blk"><div class="wrap" style="max-width:640px"><div class="card" style="text-align:center"><b>${tx('تسجيل الحضور غير متاح الآن', 'Check-in is not open now')}</b></div></div></section>`;
-  let msg = '';
-  if (q.done) { const c = trackFind(q.email, q.last4); msg = !c || c.skill !== n || c.stage !== st || !activeC(c) ? `<div class="elig b-red" style="margin-top:12px">${tx('لم نجد متسابقاً مسجلاً في هذه الورشة بهذه البيانات.', 'No competitor in this workshop matches these details.')}</div>` : q.ok ? `<div class="elig b-green" style="margin-top:12px">✓ ${tx('سُجّل حضورك. شكراً لك.', 'Your attendance is recorded. Thank you.')}</div>` : ''; }
-  return `<section class="blk"><div class="wrap" style="max-width:640px"><h2 class="t">${tx('تسجيل الحضور', 'Check in')}</h2><p class="lead">${esc(stgName(st))} · ${tx('المهارة', 'Skill')} ${n} ${esc(skName(skill(n)))} · ${esc(sess.label || '')} ${sess.date ? fmtDate(sess.date) : ''}</p>
-    <div class="card"><form onsubmit="event.preventDefault();ciGo('${key}',this.em.value,this.l4.value);return false"><div class="form">
-      ${fld(tx('البريد الإلكتروني', 'Email'), `<input name="em" type="email" dir="ltr" required value="${esc(q.email || '')}">`, { req: 1 })}
-      ${fld(tx('آخر 4 أرقام من الجوال', 'Last 4 digits of mobile'), `<input name="l4" dir="ltr" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" required value="${esc(q.last4 || '')}">`, { req: 1 })}
-    </div><div style="margin-top:14px"><button class="btn" type="submit">${tx('تسجيل الحضور', 'Check in')}</button></div></form>${msg}</div></div></section>`;
+/* Attendance by link: the page asks the database, which alone decides (time window, code, who is registered). */
+const hm15 = t2 => { const m = (+t2.slice(0, 2)) * 60 + (+t2.slice(3, 5)) - 15; const x = Math.max(0, m); return String(Math.floor(x / 60)).padStart(2, '0') + ':' + String(x % 60).padStart(2, '0'); };
+async function wsLink(n, st, sid) {
+  const x = (wsDoc(n, st).sessions || []).find(q => q.id === sid); if (!x) return;
+  if (!x.t2) { toast(tx('أضف وقت البداية والنهاية للورشة أولاً', 'Add the workshop start and end time first')); return; }
+  const key = `${n}__${st}__${sid}`, url = location.href.split('#')[0].split('?')[0] + '#checkin-' + key;
+  let code = ''; try { const r = await window.SS_RPC('ws_code', { p_key: key }); code = (r && !r.error && r.data) || ''; } catch (e) {}
+  modal(tx('رابط الحضور', 'Check-in link') + ' · ' + esc(x.label || '') + ' ' + (x.date ? fmtDate(x.date) : ''), `
+    <div class="xl"><span>${tx('يفتح التسجيل', 'Opens')}</span><b dir="ltr">${hm15(x.t2)} – ${esc(x.t2)}</b></div>
+    <div class="xl"><span>${tx('رمز الحضور', 'Code')}</span><b dir="ltr" style="font-size:34px;letter-spacing:8px">${esc(code || '—')}</b></div>
+    <div style="margin-top:10px;padding:10px;border:1px solid var(--line);border-radius:10px;word-break:break-all" dir="ltr">${esc(url)}</div>`,
+    `<button class="btn sec" onclick="closeModal()">${tx('إغلاق', 'Close')}</button><button class="btn" onclick="navigator.clipboard&&navigator.clipboard.writeText('${url}');toast('${tx('نُسخ الرابط', 'Link copied')}')">${tx('نسخ الرابط', 'Copy link')}</button>`);
 }
-async function ciGo(key, email, last4) {
-  const [n, st, sid] = key.split('__'); const c = trackFind(email, last4); state.ci = { email, last4, done: true, ok: false };
-  if (c && c.skill === n && c.stage === st && activeC(c)) { const d = wsDoc(n, st); d.att = Object.assign({}, d.att || {}); d.att[c.id] = Object.assign({}, d.att[c.id] || {}, { [sid]: 1 }); await wsSave(n, st, d); state.ci.ok = true; }
-  render();
+function pageCheckin(key) {
+  if (!/^[A-Za-z0-9_.-]{5,120}$/.test(String(key || ''))) key = '';
+  const q = state.ci && state.ci.key === key ? state.ci : (state.ci = { key, info: null, res: '' });
+  const box = inner => `<section class="blk"><div class="wrap" style="max-width:560px"><div class="card">${inner}</div></div></section>`;
+  if (!q.info) {
+    if (!q.load) { q.load = true; (async () => { let v = { state: 'na' }; try { const r = await window.SS_RPC('ws_info', { p_key: key }); if (r && !r.error && r.data) v = r.data; } catch (e) {} q.info = v; q.load = false; scheduleRender(); })(); }
+    return box(`<p style="text-align:center;margin:0">${tx('جارٍ التحقق…', 'Checking…')}</p>`);
+  }
+  const I = q.info, sk = I.skill ? skill(I.skill) : null;
+  const head = I.state === 'na' ? '' : `<h2 class="t" style="margin:0 0 6px">${tx('تسجيل الحضور', 'Check in')}</h2><p class="stat-l" style="margin:0 0 14px">${esc(I.label || '')}${I.date ? ' · ' + fmtDate(I.date) : ''}${sk ? ' · ' + I.skill + ' ' + esc(skName(sk)) : ''}</p>`;
+  if (q.res === 'ok') return box(head + `<div class="elig b-green">✓ ${tx('سُجّل حضورك.', 'You are checked in.')}</div>`);
+  if (I.state === 'na') return box(`<b style="display:block;text-align:center">${tx('تسجيل الحضور غير متاح', 'Check-in is not available')}</b>`);
+  if (I.state === 'before') return box(head + `<b>${tx('يفتح تسجيل الحضور الساعة', 'Check-in opens at')} <span dir="ltr">${esc(I.opens)}</span></b><div style="margin-top:12px"><button class="btn sec" onclick="state.ci=null;render()">${tx('تحديث', 'Refresh')}</button></div>`);
+  if (I.state === 'after' || q.res === 'closed') return box(head + `<b>${tx('انتهى وقت تسجيل الحضور', 'Check-in time is over')}</b>`);
+  const msg = q.res === 'nomatch' ? `<div class="elig b-red" style="margin-top:12px">${tx('البيانات أو الرمز غير صحيح.', 'The details or the code are not correct.')}</div>` : q.res === 'busy' ? `<div class="elig b-red" style="margin-top:12px">${tx('محاولات كثيرة. انتظر قليلاً ثم حاول.', 'Too many attempts. Please wait and retry.')}</div>` : '';
+  return box(head + `<form onsubmit="event.preventDefault();ciGo('${key}',this);return false"><div class="form" style="grid-template-columns:1fr">
+      ${fld(tx('البريد الإلكتروني', 'Email'), `<input name="em" type="email" dir="ltr" required value="${esc(q.em || '')}">`, { req: 1, full: 1 })}
+      ${fld(tx('رقم الجوال', 'Mobile'), `<input name="ph" dir="ltr" inputmode="numeric" pattern="05[0-9]{8}" maxlength="10" placeholder="05xxxxxxxx" required value="${esc(q.ph || '')}">`, { req: 1, full: 1 })}
+      ${fld(tx('رمز الحضور', 'Code'), `<input name="cd" dir="ltr" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" required style="font-size:22px;letter-spacing:6px;text-align:center">`, { req: 1, full: 1 })}
+    </div><button class="btn" id="ci-go" type="submit" style="width:100%;margin-top:14px">${tx('تسجيل الحضور', 'Check in')}</button></form>${msg}`);
+}
+async function ciGo(key, f) {
+  const q = state.ci; q.em = f.em.value.trim(); q.ph = f.ph.value.trim(); const b = document.getElementById('ci-go'); if (b) b.disabled = true;
+  let v = 'nomatch'; try { const r = await window.SS_RPC('ws_checkin', { p_key: key, p_email: q.em, p_phone: q.ph, p_code: f.cd.value.trim() }); if (r && !r.error && r.data) v = r.data; else v = 'busy'; } catch (e) { v = 'busy'; }
+  q.res = v; render();
 }
 
 /* ---------- الربط بالصفحات القائمة ---------- */
@@ -2840,11 +2863,30 @@ function pXHome() {
 }
 
 /* ---------- المتسابقون: ملاحظات، طلب استبعاد، ترشيح للتفعيل ---------- */
+function trListCard(n) {
+  if (!isAdminView()) return ''; const d = trListDoc(n), T = trainees(n), R = xRanks(n, compsAt(n)); const me = ROLE.admin && !ROLE.odOnly;
+  const names = L => L.map(c => `<div class="xl"><span>${esc(c.nameAr || '—')}</span><span class="stat-l">${R[c.id] ? tx('الترتيب', 'Rank') + ' ' + R[c.id] + ' · ' : ''}${(x => x == null ? '—' : x)(xScore(n, c).total)}</span></div>`).join('');
+  if (d) { const L = compsAt(n).filter(c => d.ids.includes(c.id));
+    return `<div class="card" style="margin-bottom:16px;border-inline-start:5px solid #1e7a4a"><div class="wk-h"><h3 style="margin:0">${tx('قائمة التدريب', 'Training list')} <span class="badge b-green">${tx('معتمدة', 'Approved')} · ${fmtDate(d.at)}</span></h3>${me ? `<button class="btn sec sm" onclick="trListCancel('${n}')">${tx('إلغاء الاعتماد', 'Cancel approval')}</button>` : ''}</div>${names(L)}</div>`; }
+  if (!T.length) return '';
+  return `<div class="card" style="margin-bottom:16px;border-inline-start:5px solid #ea5b1f"><div class="wk-h"><h3 style="margin:0">${tx('قائمة التدريب', 'Training list')} <span class="badge ${T.length > TR_MAX ? 'b-red' : ''}">${T.length} ${tx('من', 'of')} ${TR_MAX}</span></h3>${me ? `<button class="btn" ${T.length > TR_MAX ? 'disabled' : ''} onclick="trListApprove('${n}')">${tx('اعتماد قائمة التدريب', 'Approve the training list')}</button>` : ''}</div>${names(T)}</div>`;
+}
+async function trListApprove(n) {
+  const T = trainees(n); if (!T.length || T.length > TR_MAX) return;
+  if (!(await confirmBox(tx(`اعتماد قائمة التدريب للمهارة ${n}: ${T.length} متسابقين. بعد الاعتماد تعرض شاشة الخبير المعتمدين فقط.`, `Approve the training list for skill ${n}: ${T.length} competitors. The expert will then see only these.`)))) return;
+  await Store.put('flow', `trlist__${n}`, { status: 'approved', ids: T.map(c => c.id), at: todayISO(), by: ROLE.email || '' });
+  await auditLog(n, `اعتماد قائمة التدريب: ${T.map(c => c.nameAr).join('، ')}`); toast(tx('اعتُمدت قائمة التدريب', 'Training list approved')); render();
+}
+async function trListCancel(n) {
+  if (!(await confirmBox(tx('إلغاء اعتماد قائمة التدريب؟ تعود شاشة الخبير لعرض كل المتسابقين.', 'Cancel the approval? The expert will see all competitors again.')))) return;
+  await Store.put('flow', `trlist__${n}`, { status: 'open', ids: [], at: todayISO(), by: ROLE.email || '' });
+  await auditLog(n, 'إلغاء اعتماد قائمة التدريب'); render();
+}
 function flowComps(n) {
   const f = state.flowF || 'all'; let list = compsAt(n);
   if (f === 'active') list = list.filter(activeC); else if (f === 'out') list = list.filter(c => !activeC(c)); else if (f !== 'all') list = list.filter(c => c.stage === f && activeC(c));
   list.sort((a, b) => STG.indexOf(b.stage) - STG.indexOf(a.stage));
-  return `<div class="toolbar"><select class="sel-status" style="padding:7px 10px" onchange="state.flowF=this.value;render()">${[['all', 'الكل', 'All'], ['active', 'المستمرون', 'Active'], ['out', 'المستبعدون', 'Excluded'], ...STG.map(k => [k, stgName(k), stgName(k)])].map(o => `<option value="${o[0]}" ${f === o[0] ? 'selected' : ''}>${esc(tx(o[1], o[2]))}</option>`).join('')}</select><span class="stat-l">${list.length} ${tx('متسابق', 'competitors')}</span></div>
+  return trListCard(n) + `<div class="toolbar"><select class="sel-status" style="padding:7px 10px" onchange="state.flowF=this.value;render()">${[['all', 'الكل', 'All'], ['active', 'المستمرون', 'Active'], ['out', 'المستبعدون', 'Excluded'], ...STG.map(k => [k, stgName(k), stgName(k)])].map(o => `<option value="${o[0]}" ${f === o[0] ? 'selected' : ''}>${esc(tx(o[1], o[2]))}</option>`).join('')}</select><span class="stat-l">${list.length} ${tx('متسابق', 'competitors')}</span></div>
   <div class="tbl-wrap"><table class="bq-tbl"><thead><tr><th>${tx('المتسابق', 'Competitor')}</th><th>${tx('التواصل', 'Contact')}</th><th>${tx('المراحل', 'Stages')}</th><th>${tx('آخر نتيجة', 'Latest result')}</th><th></th></tr></thead><tbody>
   ${list.map(c => { const last = STG.slice().reverse().map(k => c.res && c.res[k] ? [k, c.res[k]] : null).find(Boolean); const exr = Store.get('flow', `exreq__${c.id}`); const actr = Store.get('flow', `act__${c.id}`);
     return `<tr><td><b>${esc(c.nameAr || '—')}</b><div class="stat-l">${esc(c.institution || '')}${c.region ? ' · ' + esc(lbl(REGIONS, c.region)) : ''}</div>${c.activated ? `<span class="badge b-green">${tx('حساب مفعّل', 'Account active')}</span>` : ''}${(c.notes || []).length ? `<div class="stat-l" title="${esc((c.notes || []).map(x => x.t).join('\n'))}">📝 ${(c.notes || []).length} ${tx('ملاحظة', 'notes')}</div>` : ''}</td>
@@ -3043,17 +3085,48 @@ function pXHome() {
 }
 
 /* ---------- 2. المتسابقون ---------- */
+/* Final score: practical 80%, knowledge 20%. Workshop attendance is a gate only and is not part of the score. */
+const XW_PR = 0.8, XW_KT = 0.2, TR_MAX = 5;
+function trListDoc(n) { const d = flowGet(`trlist__${n}`, null); return d && d.status === 'approved' && Array.isArray(d.ids) ? d : null; }
+function xAtt(n, c) { let tot = 0, got = 0; WS_ST.forEach(st => { const d = wsDoc(n, st), S = d.sessions || []; if (!S.length) return; const a = d.att && d.att[c.id]; if (!a && !(c.res && c.res[st]) && c.stage !== st) return; tot += S.length; got += S.filter(x => a && a[x.id]).length; }); return tot ? Math.round(got / tot * 100) : null; }
+function xScore(n, c) {
+  const v = st => { const D = cutDoc(n, st); const x = D.scores && D.scores[c.id]; return x != null && x !== '' ? +x : null; };
+  const kt = v('knowledge'), pr = v('practical'), sub = prSub(n, c.id);
+  const mins = sub && sub.startedAt && sub.at ? (new Date(sub.at) - new Date(sub.startedAt)) / 6e4 : Infinity;
+  return { att: xAtt(n, c), kt, pr, mins, total: kt != null && pr != null ? Math.round((XW_PR * pr + XW_KT * kt) * 10) / 10 : null };
+}
+/* rank: total, then practical, then faster practical hand-in, then knowledge; only active competitors with both scores */
+function xRanks(n, list) {
+  const R = {}; list.filter(c => activeC(c)).map(c => [c.id, xScore(n, c)]).filter(x => x[1].total != null)
+    .sort((a, b) => b[1].total - a[1].total || b[1].pr - a[1].pr || a[1].mins - b[1].mins || b[1].kt - a[1].kt).forEach((x, k) => { R[x[0]] = k + 1; });
+  return R;
+}
+function xcSort(k) { const c = state.xcS || {}; state.xcS = { k, d: c.k === k ? -c.d : (k === 'name' || k === 'org' ? 1 : -1) }; render(); }
 function pXComps() {
-  const H = xHead(tx('المتسابقون', 'Competitors'), tx('متسابقو مهارتك ومراحلهم. اضغط على أي متسابق لعرض ملفه.', 'Your competitors. Click one to open their file.')); if (!H) return noSkill();
+  const H = xHead(tx('المتسابقون', 'Competitors'), ''); if (!H) return noSkill();
   const n = H.n; if (state.xc) { const c = Store.get('competitors', state.xc); if (c && c.skill === n) return H.html + xProfile(c); state.xc = null; }
-  const f = state.xcF || 'active', q = (state.xcQ || '').trim(); let L2 = compsAt(n);
-  if (f === 'active') L2 = L2.filter(activeC); else if (f === 'out') L2 = L2.filter(c => !activeC(c)); else if (f !== 'all') L2 = L2.filter(c => activeC(c) && c.stage === f);
+  const TL = trListDoc(n), f = state.xcF || 'all', q = (state.xcQ || '').trim(); let L2 = compsAt(n);
+  if (TL) L2 = L2.filter(c => TL.ids.includes(c.id));
+  else if (f === 'active') L2 = L2.filter(activeC); else if (f === 'out') L2 = L2.filter(c => !activeC(c)); else if (f !== 'all') L2 = L2.filter(c => activeC(c) && c.stage === f);
   if (q) L2 = L2.filter(c => ((c.nameAr || '') + (c.phone || '') + (c.email || '') + (c.institution || '')).includes(q));
-  L2.sort((a, b) => STG.indexOf(b.stage) - STG.indexOf(a.stage));
+  const R = xRanks(n, compsAt(n)), SC = {}; L2.forEach(c => { SC[c.id] = xScore(n, c); });
+  const yr = new Date().getFullYear(), age = c => +c.birthYear ? yr - (+c.birthYear) : null;
+  const so = state.xcS || { k: 'total', d: -1 };
+  const val = c => so.k === 'name' ? (c.nameAr || '') : so.k === 'org' ? (c.institution || '') : so.k === 'age' ? age(c) : so.k === 'stage' ? STG.indexOf(c.stage) : SC[c.id][so.k];
+  const cmp = (a, b) => { const x = val(a), y = val(b); if (x == null && y == null) return 0; if (x == null) return 1; if (y == null) return -1; return (typeof x === 'string' ? x.localeCompare(y, 'ar') : x - y) * so.d; };
+  L2.sort((a, b) => (activeC(a) ? 0 : 1) - (activeC(b) ? 0 : 1) || cmp(a, b) || STG.indexOf(b.stage) - STG.indexOf(a.stage));
+  const th = (k, ar, en) => `<th style="cursor:pointer;white-space:nowrap" onclick="xcSort('${k}')">${tx(ar, en)}${so.k === k ? (so.d < 0 ? ' ▾' : ' ▴') : ''}</th>`;
+  const num = (v, suf) => v == null ? '<span class="stat-l">—</span>' : `<b>${v}${suf || ''}</b>`;
   return H.html + `<div class="toolbar"><input class="sel-status" style="min-width:220px" placeholder="${tx('بحث بالاسم أو الجوال أو الجهة', 'Search')}" value="${esc(state.xcQ || '')}" onchange="state.xcQ=this.value;render()">
-    <select class="sel-status" onchange="state.xcF=this.value;render()">${[['active', 'المستمرون', 'Active'], ['all', 'الكل', 'All'], ['out', 'المستبعدون', 'Excluded'], ...STG.map(k => [k, stgName(k), stgName(k)])].map(o => `<option value="${o[0]}" ${f === o[0] ? 'selected' : ''}>${esc(tx(o[1], o[2]))}</option>`).join('')}</select><span class="stat-l">${L2.length} ${tx('متسابق', 'competitors')}</span></div>
-  <div class="tbl-wrap"><table class="bq-tbl"><thead><tr><th>${tx('المتسابق', 'Competitor')}</th><th>${tx('الجهة', 'Institution')}</th><th>${tx('المرحلة', 'Stage')}</th><th>${tx('الحالة', 'Status')}</th></tr></thead><tbody>
-  ${L2.map(c => `<tr class="click" style="cursor:pointer" onclick="state.xc='${c.id}';render()"><td><b>${esc(c.nameAr || '—')}</b><div class="stat-l" dir="ltr" style="text-align:end">${esc(c.phone || '')}</div></td><td>${esc(c.institution || '')}</td><td>${esc(stgName(c.stage))}</td><td>${activeC(c) ? (c.activated ? `<span class="badge b-green">${tx('حساب مفعّل', 'Account active')}</span>` : `<span class="badge">${tx('مستمر', 'Active')}</span>`) : `<span class="badge b-red">${tx('مستبعد', 'Excluded')}</span>`}</td></tr>`).join('') || `<tr><td colspan="4" class="empty">${tx('لا يوجد متسابقون.', 'No competitors.')}</td></tr>`}</tbody></table></div>`;
+    ${TL ? `<span class="badge b-green">${tx('قائمة التدريب المعتمدة', 'Approved training list')}</span>` : `<select class="sel-status" onchange="state.xcF=this.value;render()">${[['all', 'الكل', 'All'], ['active', 'المستمرون', 'Active'], ['out', 'المستبعدون', 'Excluded'], ...STG.map(k => [k, stgName(k), stgName(k)])].map(o => `<option value="${o[0]}" ${f === o[0] ? 'selected' : ''}>${esc(tx(o[1], o[2]))}</option>`).join('')}</select>`}<span class="stat-l">${L2.length} ${tx('متسابق', 'competitors')}</span></div>
+  <div class="tbl-wrap"><table class="bq-tbl"><thead><tr>${th('name', 'المتسابق', 'Competitor')}<th>${tx('التواصل', 'Contact')}</th>${th('org', 'الجهة', 'Institution')}${th('age', 'العمر', 'Age')}${th('stage', 'المرحلة', 'Stage')}${th('att', 'الحضور', 'Attendance')}${th('kt', 'المعرفي', 'Knowledge')}${th('pr', 'العملي', 'Practical')}${th('total', 'المجموع', 'Total')}<th>${tx('الترتيب', 'Rank')}</th></tr></thead><tbody>
+  ${L2.map(c => { const out = !activeC(c), x = SC[c.id], a = age(c), bg = out ? ' style="background:#fdf1f0"' : '';
+    return `<tr class="click" style="cursor:pointer" onclick="state.xc='${c.id}';render()"><td><b>${esc(c.nameAr || '—')}</b>${out ? `<div class="xc-out" style="color:var(--red);font-size:13px">${tx('استُبعد', 'Excluded')}${c.exStage ? ' (' + esc(stgName(c.exStage)) + ')' : ''}${c.exReason ? ': ' + esc(c.exReason) : ''}</div>` : c.activated ? ` <span class="badge b-green">${tx('حساب مفعّل', 'Account active')}</span>` : ''}</td>
+      <td dir="ltr" style="text-align:end;font-size:13.5px${out ? ';background:#fdf1f0' : ''}">${esc(c.phone || '')}<br>${esc(c.email || '')}</td><td${bg}>${esc(c.institution || '')}</td>
+      <td${bg} class="num">${a == null ? '—' : `<b style="color:${japanOk(c) ? '#1e7a4a' : 'var(--red)'}">${a}</b>`}</td>
+      <td${bg}>${out ? `<span style="color:var(--red)">${tx('مستبعد', 'Excluded')}</span>` : esc(stgName(c.stage))}</td>
+      <td${bg} class="num">${x.att == null ? '<span class="stat-l">—</span>' : `<b style="color:${x.att >= ATT_MIN ? '#1e7a4a' : 'var(--red)'}">${x.att}%</b>`}</td><td${bg} class="num">${num(x.kt)}</td><td${bg} class="num">${num(x.pr)}</td>
+      <td${bg} class="num">${x.total == null ? '<span class="stat-l">—</span>' : `<b style="font-size:16px">${x.total}</b>`}</td><td${bg} class="num">${R[c.id] ? `<span class="badge ${R[c.id] <= TR_MAX ? 'b-green' : ''}">${R[c.id]}</span>` : '<span class="stat-l">—</span>'}</td></tr>`; }).join('') || `<tr><td colspan="10" class="stat-l">${tx('لا يوجد متسابقون.', 'No competitors.')}</td></tr>`}</tbody></table></div>`;
 }
 function xProfile(c) {
   const n = c.skill; const exr = Store.get('flow', `exreq__${c.id}`);
@@ -3107,7 +3180,7 @@ function xsWS(n) {
       ${!d.closed ? `<div style="display:flex;gap:6px;flex-wrap:wrap">${w.status !== 'published' ? `<button class="btn sm" onclick="wkPublish('${n}','${st}',${i})">${tx('اعتماد ونشر', 'Approve and publish')}</button><button class="btn sec sm" onclick="wkEdit('${n}','${st}',${i})">${tx('تعديل', 'Edit')}</button>` : `<button class="btn sec sm" onclick="wkUnpub('${n}','${st}',${i})">${tx('إلغاء النشر', 'Unpublish')}</button>`}<button class="btn sec sm" onclick="wkDel('${n}','${st}',${i})">×</button></div>` : ''}</div></div>`).join('') || `<div class="card">${emptyBox(tx('لا توجد ورش في هذه المرحلة', 'No workshops at this stage'), tx('أنشئ ورشة بملف محتواها وتاريخها، ثم اعتمدها للنشر.', 'Create a workshop, then publish it.'))}</div>`}
   ${(d.sessions || []).length ? `<div class="card" style="margin-top:16px"><h3>${tx('الحضور', 'Attendance')} <span class="stat-l">(${tx('الحد الأدنى', 'minimum')} ${ATT_MIN}%)</span></h3>
     ${d.closed ? `<div class="conn b-green">${tx('أُنهيت هذه المرحلة وطُبّقت نتيجة الحضور.', 'This stage is closed and attendance applied.')}</div>` : ''}
-    ${L2.length ? `<div class="tbl-wrap"><table class="bq-tbl"><thead><tr><th>${tx('المتسابق', 'Competitor')}</th>${d.sessions.map(x => `<th style="font-size:12px">${esc(x.date ? x.date.slice(5) : '')}<br>${!d.closed ? `<button class="btn sec sm" style="padding:2px 8px;margin-top:4px" onclick="wsToggleId('${n}','${st}','${x.id}')">${x.open ? tx('إغلاق الرابط', 'Close link') : tx('فتح الرابط', 'Open link')}</button>` : ''}${x.open ? `<br><a style="font-size:11px" href="javascript:void 0" onclick="navigator.clipboard&&navigator.clipboard.writeText(location.href.split('#')[0]+'#checkin-${n}__${st}__${x.id}');toast('${tx('نُسخ رابط الحضور', 'Link copied')}')">${tx('نسخ الرابط', 'Copy link')}</a>` : ''}</th>`).join('')}<th>${tx('الحضور', 'Attendance')}</th><th>${tx('استثناء', 'Exception')}</th></tr></thead><tbody>
+    ${L2.length ? `<div class="tbl-wrap"><table class="bq-tbl"><thead><tr><th>${tx('المتسابق', 'Competitor')}</th>${d.sessions.map(x => `<th style="font-size:12px">${esc(x.date ? x.date.slice(5) : '')}${x.t2 ? `<br><span style="font-weight:400">${esc(x.t1 || '')}–${esc(x.t2)}</span>` : ''}${!d.closed ? `<br><button class="btn sec sm" style="padding:2px 8px;margin-top:4px" onclick="wsLink('${n}','${st}','${x.id}')">${tx('رابط الحضور', 'Check-in link')}</button>` : ''}</th>`).join('')}<th>${tx('الحضور', 'Attendance')}</th><th>${tx('استثناء', 'Exception')}</th></tr></thead><tbody>
       ${L2.map(c => { const a = (d.att && d.att[c.id]) || {}; const pc = attPct(d, c.id); const e = exDoc(c.id, st); return `<tr><td><b>${esc(c.nameAr)}</b></td>${d.sessions.map(x => `<td><input type="checkbox" style="width:20px;height:20px" ${a[x.id] ? 'checked' : ''} ${d.closed ? 'disabled' : ''} onchange="wsMark('${n}','${st}','${c.id}','${x.id}',this.checked)"></td>`).join('')}<td class="num"><b style="color:${pc >= ATT_MIN ? 'var(--green)' : 'var(--red)'}">${pc}%</b></td><td>${e ? `<span class="badge ${e.status === 'approved' ? 'b-green' : e.status === 'rejected' ? 'b-red' : 'b-amber'}">${e.status === 'approved' ? tx('معتمد', 'Approved') : e.status === 'rejected' ? tx('مرفوض', 'Rejected') : tx('بانتظار الإدارة', 'Pending')}</span>` : pc < ATT_MIN && !d.closed ? `<button class="btn sec sm" onclick="exAsk('${c.id}','${st}')">${tx('طلب استثناء', 'Request')}</button>` : '—'}</td></tr>`; }).join('')}</tbody></table></div>
     ${!d.closed ? `<div style="margin-top:12px"><button class="btn" onclick="wsClose('${n}','${st}')">${tx('إنهاء المرحلة وتطبيق نتيجة الحضور', 'Close the stage and apply attendance')}</button></div>` : ''}` : `<p class="stat-l">${tx('لا يوجد متسابقون في هذه المرحلة.', 'No competitors at this stage.')}</p>`}</div>` : ''}`;
 }
@@ -3118,24 +3191,28 @@ function wkEdit(n, st, i) {
     ${fld(tx('ملف المحتوى (PDF أو PowerPoint)', 'Content file (PDF or PowerPoint)'), `<input id="wk-f" type="file" accept=".pdf,.ppt,.pptx">${w.file ? `<div class="stat-l">${tx('الملف الحالي:', 'Current:')} ${esc(w.file.name)}</div>` : ''}`, { full: 1 })}
     ${fld(tx('من تاريخ', 'From'), `<input id="wk-a" type="date" value="${esc(w.from)}">`, { req: 1 })}
     ${fld(tx('إلى تاريخ', 'To'), `<input id="wk-b" type="date" value="${esc(w.to)}">`)}
-    ${fld(tx('الوقت', 'Time'), `<input id="wk-t" placeholder="${tx('مثال: 9:00 – 1:00 ظهراً', 'e.g. 9:00 – 13:00')}" value="${esc(w.time)}">`)}
+    ${fld(tx('وقت البداية', 'Start time'), `<input id="wk-t1" type="time" value="${esc(w.t1 || '')}">`, { req: 1 })}
+    ${fld(tx('وقت النهاية', 'End time'), `<input id="wk-t2" type="time" value="${esc(w.t2 || '')}">`, { req: 1 })}
     ${fld(tx('الهدف من الورشة', 'Purpose'), `<textarea id="wk-g">${esc(w.goal)}</textarea>`, { full: 1 })}</div>`,
     `<button class="btn sec" onclick="closeModal()">${tx('إلغاء', 'Cancel')}</button><button class="btn" onclick="wkSaveGo('${n}','${st}',${i != null ? i : 'null'})">${tx('حفظ', 'Save')}</button>`);
 }
 async function wkSaveGo(n, st, i) {
   const name = document.getElementById('wk-n').value.trim(), from = document.getElementById('wk-a').value, to = document.getElementById('wk-b').value || from;
   if (!name || !from) { toast(tx('الاسم وتاريخ البداية مطلوبان', 'Name and start date are required')); return; } if (to < from) { toast(tx('تاريخ النهاية قبل البداية', 'End is before start')); return; }
+  const t1 = document.getElementById('wk-t1').value, t2 = document.getElementById('wk-t2').value;
+  if (!/^\d{2}:\d{2}$/.test(t1) || !/^\d{2}:\d{2}$/.test(t2) || t2 <= t1) { toast(tx('حدّد وقت البداية والنهاية، والنهاية بعد البداية', 'Set the start and end time; the end must be after the start')); return; }
   const fe = document.getElementById('wk-f'); const f = fe.files && fe.files[0]; let file = null;
   if (f) { if (!/\.(pdf|pptx?)$/i.test(f.name)) { toast(tx('الملف يجب أن يكون PDF أو PowerPoint', 'PDF or PowerPoint only')); return; } if (f.size > 50 * 1024 * 1024) { toast(tx('الحد 50 ميجابايت', 'Max 50 MB')); return; } try { file = await upAsset(f); } catch (e) { toast(tx('تعذّر رفع الملف', 'Upload failed')); return; } }
   const W = wkDoc(n, st); const base = i != null ? W.list[i] : { id: rid(), status: 'draft' };
-  const w = Object.assign({}, base, { name, from, to, time: document.getElementById('wk-t').value.trim(), goal: document.getElementById('wk-g').value.trim() }); if (file) w.file = file;
+  const w = Object.assign({}, base, { name, from, to, t1, t2, time: t1 + ' – ' + t2, goal: document.getElementById('wk-g').value.trim() }); if (file) w.file = file;
   if (i != null) W.list[i] = w; else W.list = (W.list || []).concat([w]); closeModal(); await wkSave(n, st, W); render();
 }
 async function wkPublish(n, st, i) {
   const W = wkDoc(n, st); const w = W.list[i]; if (!w.file) { if (!(await confirmBox(tx('لا يوجد ملف محتوى لهذه الورشة. نشرها بدون ملف؟', 'No content file. Publish anyway?')))) return; }
+  if (!w.t1 || !w.t2) { toast(tx('حدّد وقت البداية والنهاية للورشة أولاً', 'Set the workshop start and end time first')); return; }
   w.status = 'published'; w.pubAt = todayISO(); await wkSave(n, st, W);
   const d = wsDoc(n, st); const ex = new Set((d.sessions || []).map(x => x.id));
-  daysBetween(w.from, w.to).forEach(dt => { const id = `${w.id}_${dt}`; if (!ex.has(id)) d.sessions = (d.sessions || []).concat([{ id, date: dt, label: w.name, open: false, wid: w.id }]); });
+  daysBetween(w.from, w.to).forEach(dt => { const id = `${w.id}_${dt}`; if (!ex.has(id)) d.sessions = (d.sessions || []).concat([{ id, date: dt, label: w.name, open: false, wid: w.id, t1: w.t1, t2: w.t2 }]); });
   d.sessions.sort((a, b) => (a.date || '').localeCompare(b.date || '')); await wsSave(n, st, d); await auditLog(n, `نشر ورشة: ${w.name}`); render();
 }
 async function wkUnpub(n, st, i) { const W = wkDoc(n, st); W.list[i].status = 'draft'; await wkSave(n, st, W); const d = wsDoc(n, st); d.sessions = (d.sessions || []).filter(x => x.wid !== W.list[i].id); await wsSave(n, st, d); render(); }
@@ -4338,7 +4415,7 @@ async function nomPubSubmit(ev) {
   state.regDone.noms = noms.length; state.expNoms = []; render();
 }
 /* إلغاء زر التسجيل من حساب الخبير المعتمد، وإخفاء العلامة عنه، وإضافة سطر الأهلية */
-pXComps = function () { const h = _pXComps2(); return h.replace(/<tr class="click" style="cursor:pointer" onclick="state\.xc='([^']+)';render\(\)"><td><b>([^<]*)<\/b>/g, (m, id) => m + eligLine(Store.get('competitors', id))); };
+pXComps = function () { return _pXComps2(); };   /* the age colour in the table now carries the Japan 2028 eligibility */
 xProfile = function (c) { let h = _xProfileN(c); const el = eligLine(c); if (el) h = h.replace(/(<div class="grid g2")/, `<div class="card" style="margin-bottom:12px">${el}</div>$1`); if (c.source !== 'expert' || !isAdminView()) return h; return h.replace(/(<div class="grid g2")/, `<div class="card" style="margin-bottom:12px;border-color:#f7a21b"><b>${tx('سُجّل عبر طلب خبير', 'Registered through an expert application')}</b> — ${esc(c.nomBy || '')} ${c.nomExpRef ? '(' + esc(c.nomExpRef) + ')' : ''} · ${fmtDate(c.nomAt || '')}</div>$1`); };
 const nomBadgeA = c => c.source === 'expert' ? ` <span class="badge b-gold">${tx('عبر طلب خبير', 'Via expert application')}</span>` : '';
 addNomBadges = function (h) { return h.replace(/<tr class="click" style="cursor:pointer" onclick="state\.(xc|acSel)='([^']+)';render\(\)"><td><b>([^<]*)<\/b>/g, (m, k, id) => { const c = Store.get('competitors', id); if (!c) return m; return m + (isAdminView() ? nomBadgeA(c) : '') + eligLine(c); }); };

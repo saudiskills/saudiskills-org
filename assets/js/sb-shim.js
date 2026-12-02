@@ -164,6 +164,7 @@
     let j = null; try { j = await r.json(); } catch (e) {}
     return { ok: r.ok, status: r.status, body: j || {} };
   };
+  window.SS_RPC = async function (name, args) { if (!sb) return { error: { message: 'offline' } }; return sb.rpc(name, args); };
   window.SS_TRACK = async function (email, last4) {
     if (!sb) return null;
     const { data, error } = await sb.rpc('track_lookup', { p_email: email, p_last4: last4 });
