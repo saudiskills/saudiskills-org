@@ -80,7 +80,7 @@ begin
     pub := pub + 1;
     if nm = '' then issues := issues || 'noname:'::text; end if;
     if coalesce(w->>'from', '') !~ '^\d{4}-\d{2}-\d{2}$' or coalesce(w->>'t1', '') !~ '^\d{2}:\d{2}$' or coalesce(w->>'t2', '') !~ '^\d{2}:\d{2}$' then issues := issues || ('notime:' || nm); continue; end if;
-    if coalesce(w->>'link', '') !~ '^https://[^\s<>"'']{4,400}$' then issues := issues || ('nolink:' || nm); continue; end if;
+    if length(coalesce(w->>'link', '')) not between 12 and 400 or (w->>'link') !~ '^https://[^\s<>"'']+$' then issues := issues || ('nolink:' || nm); continue; end if;
     days := days || coalesce((select jsonb_agg(jsonb_build_object('date', to_char(g, 'YYYY-MM-DD'), 't1', w->>'t1', 't2', w->>'t2', 'name', nm, 'link', w->>'link', 'wid', w->>'id'))
               from generate_series((w->>'from')::date, coalesce(nullif(w->>'to', ''), w->>'from')::date, interval '1 day') g), '[]'::jsonb);
   end loop;
