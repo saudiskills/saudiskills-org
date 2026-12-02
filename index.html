@@ -750,7 +750,7 @@ function pagePortal(sub) {
   const counts = { experts: Store.list('experts').length, competitors: Store.list('competitors').length, tasks: Store.list('tasks').filter(t => t.status !== 'done').length, plans: Store.list('plans').length, req: Store.list('boq').filter(b => b.status === 'open' || b.status === 'submitted').length || null };
   let body = '';
   if (sub === 'experts') body = pExperts(); else if (sub === 'competitors') body = pCompetitors(); else if (sub === 'tasks') body = pTasks();
-  else if (sub === 'performance') body = pPerformance(); else if (sub === 'equipment') body = pEquipment(); else if (sub === 'plans') body = pPlans(); else if (sub === 'req') body = pReq(); else if (sub === 'flow') body = (typeof pFlow === 'function' ? pFlow() : ''); else if (sub === 'xhome') body = (typeof pXHome === 'function' ? pXHome() : ''); else if (sub === 'xcomps') body = (typeof pXComps === 'function' ? pXComps() : ''); else if (sub === 'xstages') body = (typeof pXStages === 'function' ? pXStages() : ''); else if (sub === 'xtrain') body = (typeof pXTrain === 'function' ? pXTrain() : ''); else if (sub === 'xprofile') body = (typeof pXProfile === 'function' ? pXProfile() : ''); else if (sub === 'xprep') body = (typeof pXPrep === 'function' ? pXPrep() : ''); else if (sub === 'xtasksadm') body = (typeof pXTasksAdm === 'function' ? pXTasksAdm() : ''); else if (sub === 'xfinal') body = (typeof pXFinal === 'function' ? pXFinal() : ''); else if (sub === 'trdash') body = (typeof pTrDash === 'function' ? pTrDash() : ''); else if (sub === 'team') body = (typeof pTeam === 'function' ? pTeam() : ''); else if (['training','national','parts','files','settings','xfiles'].includes(sub)) body = (typeof ADM_PAGES === 'object' && ADM_PAGES[sub] ? ADM_PAGES[sub]() : ''); else if (sub === 'train') body = (typeof pTrain === 'function' ? pTrain() : ''); else if (sub === 'progress') body = (typeof pProgress === 'function' ? pProgress() : ''); else if (sub === 'announce') body = (typeof pAnnounce === 'function' ? pAnnounce() : ''); else if (sub === 'regctl') body = (typeof pRegCtl === 'function' ? pRegCtl() : ''); else body = pOverview();
+  else if (sub === 'performance') body = pPerformance(); else if (sub === 'equipment') body = pEquipment(); else if (sub === 'plans') body = pPlans(); else if (sub === 'req') body = pReq(); else if (sub === 'flow') body = (typeof pFlow === 'function' ? pFlow() : ''); else if (sub === 'xhome') body = (typeof pXHome === 'function' ? pXHome() : ''); else if (sub === 'xcomps') body = (typeof pXComps === 'function' ? pXComps() : ''); else if (sub === 'xstages') body = (typeof pXStages === 'function' ? pXStages() : ''); else if (sub === 'xtrain') body = (typeof pXTrain === 'function' ? pXTrain() : ''); else if (sub === 'xprofile') body = (typeof pXProfile === 'function' ? pXProfile() : ''); else if (sub === 'xprep') body = (typeof pXPrep === 'function' ? pXPrep() : ''); else if (sub === 'xtasksadm') body = (typeof pXTasksAdm === 'function' ? pXTasksAdm() : ''); else if (sub === 'xfinal') body = (typeof pXFinal === 'function' ? pXFinal() : ''); else if (sub === 'trdash') body = (typeof pTrDash === 'function' ? pTrDash() : ''); else if (sub === 'team') body = (typeof pTeam === 'function' ? pTeam() : ''); else if (['training','national','parts','files','settings','xfiles','xboq'].includes(sub)) body = (typeof ADM_PAGES === 'object' && ADM_PAGES[sub] ? ADM_PAGES[sub]() : ''); else if (sub === 'train') body = (typeof pTrain === 'function' ? pTrain() : ''); else if (sub === 'progress') body = (typeof pProgress === 'function' ? pProgress() : ''); else if (sub === 'announce') body = (typeof pAnnounce === 'function' ? pAnnounce() : ''); else if (sub === 'regctl') body = (typeof pRegCtl === 'function' ? pRegCtl() : ''); else body = pOverview();
   const conn = Store.mode === 'db' ? (Store.err ? `<div class="conn b-amber">${tx('تعذّر الوصول إلى قاعدة البيانات حاليًا، وقد تكون البيانات المعروضة غير محدّثة.','The database cannot be reached right now; data shown may be out of date.')}</div>` : (!Store.canWrite ? `<div class="conn b-blue">${tx('صلاحيتك للاطلاع فقط.','You have view-only access.')}</div>` : ''))
     : Store.mode === 'local' ? `<div class="conn b-amber">${tx('وضع العرض المحلي: تُحفظ البيانات في هذا المتصفح فقط.','Local mode: data is saved in this browser only.')}</div>` : `<div class="conn b-blue">${tx('جارٍ تحميل البيانات…','Loading data…')}</div>`;
   return `<div class="wrap portal">
@@ -1722,7 +1722,7 @@ async function bqUnapprove() { if (await confirmBox(tx('إلغاء الاعتم�
 function bqEditor(key) {
   const c = bqCtx(key); if (!c) return '';
   if (!state.bd || state.bd.key !== key) { const doc = bqGet(c.pid, c.cid, c.n, n0(c.sk.c), n0(c.sk.e)); state.bd = { key, doc: JSON.parse(JSON.stringify(doc)), dirty: false }; }
-  const d = bqD(); const s = skill(c.n); const ed = bqCanEdit(d) && Store.canWrite; const T = bqTotals(d); const st = d.status || 'seed'; const PR = !!ROLE.admin; const NC = (ed ? 10 : 9) - (PR ? 0 : 3);
+  const d = bqD(); const s = skill(c.n); const ed = bqCanEdit(d) && Store.canWrite; const T = bqTotals(d); const st = d.status || 'seed'; const PR = !!ROLE.admin && !state.asExpert; const NC = (ed ? 10 : 9) - (PR ? 0 : 3);
   const last = (d.hist || []).slice().reverse().find(h => h.note);
   let actions = '';
   if (ROLE.admin) {
@@ -3678,6 +3678,17 @@ xTasks = function (n) {
 /* ===== الجزء (أ): بياناتي، مهام الخبراء، الاستعداد للمسابقة الوطنية، تنبيه الجواز — 27 نوفمبر 2026 ===== */
 X_PAGES.splice(0, X_PAGES.length, 'xhome', 'xprofile', 'xcomps', 'xstages', 'xtrain', 'xprep');
 const ADMIN_ONLY = ['xtasksadm'];
+/* «التجهيزات» عند الخبير: جدول الكميات المفتوح له فقط، بلا شاشات الاستعداد */
+const xbqMine = n => Store.list('boq').filter(d => d.n === n && (d.asgKind || 'x') !== 'w' && ['open', 'submitted', 'approved'].includes(d.status || ''));
+function pXBoq() {
+  const sk = viewerSkills(); const n = state.flowSkill && sk.includes(state.flowSkill) ? state.flowSkill : sk[0]; const L = n ? xbqMine(n) : [];
+  if (!L.length) return `<div class="card"><p class="stat-l">${tx('لا توجد قائمة تجهيزات مسندة لك.', 'No equipment list is assigned to you.')}</p></div>`;
+  const key = state.xbq && L.some(d => d.id === state.xbq) ? state.xbq : L[0].id;
+  const city = d => { const c = bqCtx(d.id); return c ? (c.city.name || '') : ''; };
+  const tabs = L.length > 1 ? `<div class="xs-tabs">${L.map(d => `<button class="${d.id === key ? 'on' : ''}" onclick="state.xbq='${d.id}';state.bd=null;render()">${esc(city(d) || d.id)}</button>`).join('')}</div>` : '';
+  const h = bqEditor(key).replace(/<a href="javascript:void 0" onclick="bqClose\(\)"[^>]*>[\s\S]*?<\/a>/, '').replace(/<div class="note">[\s\S]*?<\/div>\s*<\/div>\s*$/, '</div>').replace(/<[^>]*>[^<]*يفتح مدير النظام التعبئة للخبير[^<]*<\/[a-z]+>/, '');
+  return `<div class="ph"><div><h2>${tx('التجهيزات', 'Equipment')}</h2></div></div>` + tabs + h;
+}
 function prepDoc(n) { return flowGet(`prep__${n}`, { open: false, from: '', status: 'draft', proj: null, projNote: '', scheme: [] }); }
 async function prepSave(n, d) { const b = JSON.parse(JSON.stringify(d)); delete b.id; await Store.put('flow', `prep__${n}`, b); }
 const prepVisible = n => { const d = prepDoc(n); return d.open && (!d.from || todayISO() >= d.from); };
@@ -3687,7 +3698,7 @@ pagePortal = function (sub) {
   if (!expView) { if (X_PAGES.includes(sub)) sub = 'overview'; return strip(_pagePortal1(sub), k => !X_PAGES.includes(k)); }
   const sk = viewerSkills(); const n = state.flowSkill && sk.includes(state.flowSkill) ? state.flowSkill : sk[0];
   if (!sk.length) return `<div class="wrap" style="padding:40px 0">${emptyBox(tx('بوابة الإدارة لفريق الأمانة والخبراء المكلفين', 'For the Secretariat and assigned experts'), tx('إن كنت خبيراً معتمداً فادخل بالبريد المسجل لدى الأمانة.', 'Approved experts sign in with the email registered with the Secretariat.'))}</div>`;
-  const vis = k => X_PAGES.includes(k) && (k !== 'xprep' || prepVisible(n));
+  const vis = k => X_PAGES.includes(k) && (k !== 'xprep' || prepVisible(n)) && (k !== 'xboq' || xbqMine(n).length > 0);
   const allowed = X_PAGES.filter(vis).concat(prepVisible(n) ? ['req', 'equipment'] : []);
   if (!allowed.includes(sub)) sub = 'xhome';
   return strip(_pagePortal1(sub), vis);
@@ -4181,8 +4192,8 @@ const odView2 = () => !!(ROLE.odOnly || (ROLE.admin && state.asOD));
 pagePortal = function (sub) { if (sub === 'team') sub = 'parts'; if (odView2() && X_PAGES.includes(sub)) sub = 'overview'; return _pagePortal4(sub); };
 /* القائمة الجديدة */
 PORTAL.splice(0, PORTAL.length, ['overview', 'الرئيسية', 'Home'], ['experts', 'الخبراء', 'Experts'], ['competitors', 'المتسابقون', 'Competitors'], ['training', 'التدريب والتقييم', 'Training & evaluation'], ['national', 'المسابقة الوطنية', 'National competition'], ['parts', 'المشاركات', 'Participations'], ['files', 'الملفات المهمة', 'Important files'], ['settings', 'الإعدادات', 'Settings'],
-  ['xhome', 'الرئيسية', 'Home'], ['xprofile', 'بياناتي', 'My details'], ['xcomps', 'المتسابقون', 'Competitors'], ['xstages', 'التصفيات', 'Selection stages'], ['xtrain', 'التدريب', 'Training'], ['xfinal', 'التقييم النهائي', 'Final evaluation'], ['xprep', 'الاستعداد للمسابقة الوطنية', 'National competition preparation'], ['xfiles', 'الملفات', 'Files']);
-X_PAGES.splice(0, X_PAGES.length, 'xhome', 'xprofile', 'xcomps', 'xstages', 'xtrain', 'xfinal', 'xprep', 'xfiles');
+  ['xhome', 'الرئيسية', 'Home'], ['xprofile', 'بياناتي', 'My details'], ['xcomps', 'المتسابقون', 'Competitors'], ['xstages', 'التصفيات', 'Selection stages'], ['xtrain', 'التدريب', 'Training'], ['xfinal', 'التقييم النهائي', 'Final evaluation'], ['xprep', 'الاستعداد للمسابقة الوطنية', 'National competition preparation'], ['xboq', 'التجهيزات', 'Equipment'], ['xfiles', 'الملفات', 'Files']);
+X_PAGES.splice(0, X_PAGES.length, 'xhome', 'xprofile', 'xcomps', 'xstages', 'xtrain', 'xfinal', 'xprep', 'xboq', 'xfiles');
 function admTabs(key, tabs) { state.admTab = state.admTab || {}; const cur = state.admTab[key] && tabs.find(t => t[0] === state.admTab[key]) ? state.admTab[key] : tabs[0][0]; return { cur, html: `<div class="xs-tabs">${tabs.map(t => `<button class="${cur === t[0] ? 'on' : ''}" onclick="state.admTab=state.admTab||{};state.admTab['${key}']='${t[0]}';render()">${tx(t[1], t[2])}${t[3] ? ` <span class="badge b-amber">${t[3]}</span>` : ''}</button>`).join('')}</div>` }; }
 const admHead = (t, p) => `<div class="ph"><div><h2>${t}</h2><p>${p}</p></div></div>`;
 const allSk = () => SKILLS.slice().sort((a, b) => a.n.localeCompare(b.n));
@@ -4764,7 +4775,7 @@ function admSettings() {
     : flowLog(allSk().map(s => s.n).concat(['—']));
   return admHead(tx('الإعدادات', 'Settings'), tx('التسجيل ومواعيد العداد، وإعدادات التدريب، والأدوار، والقوالب، وسجل القرارات.', 'Registration, training settings, roles, templates and log.')) + T.html + body;
 }
-var ADM_PAGES = { training: admTraining, national: admNational, parts: admParts, files: admFiles, settings: admSettings, xfiles: pXFiles };
+var ADM_PAGES = { training: admTraining, national: admNational, parts: admParts, files: admFiles, settings: admSettings, xfiles: pXFiles, xboq: pXBoq };
 /* إخفاء زر البيانات التجريبية من الصفحات الأصلية */
 const _pPlansO = pPlans; pPlans = function () { return _pPlansO().replace(/<button[^>]*(seedDemo|clearDemo)\(\)[^>]*>[\s\S]*?<\/button>/g, ''); };
 /* ===== مهارات كل مسابقة من ملفاتها الرسمية (آسيا دلهي 2027، الخليج الكويت 2027)، وفئات الناشئين — 27 نوفمبر 2026 ===== */
