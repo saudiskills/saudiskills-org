@@ -130,7 +130,7 @@ begin
     if x->>'kind' = 'kt' then
       perform public.sys_put(x->>'aid', jsonb_build_object('cid', x->>'cid', 'n', x->>'n', 'startedAt', now_iso, 'choices', '{}'::jsonb, 'done', false, 'via', 'link'));
     else
-      perform public.sys_put(x->>'aid', coalesce(x->'a', '{}'::jsonb) || jsonb_build_object('cid', x->>'cid', 'n', x->>'n', 'startedAt', now_iso, 'via', 'link'));
+      perform public.sys_put(x->>'aid', (case when jsonb_typeof(x->'a') = 'object' then x->'a' else '{}'::jsonb end) || jsonb_build_object('cid', x->>'cid', 'n', x->>'n', 'startedAt', now_iso, 'via', 'link'));
     end if;
     x := public.exam_ctx(p_token);
   end if;
