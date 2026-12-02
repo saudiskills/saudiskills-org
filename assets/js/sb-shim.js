@@ -165,6 +165,8 @@
     return { ok: r.ok, status: r.status, body: j || {} };
   };
   window.SS_RPC = async function (name, args) { if (!sb) return { error: { message: 'offline' } }; return sb.rpc(name, args); };
+  /* a visitor with a started practical-test link uploads the solution; the storage rule checks the link */
+  window.SS_EXAM_UP = async function (path, file) { if (!sb) return false; const r = await sb.storage.from('files').upload(path, file, { contentType: 'application/octet-stream', upsert: false }); return !r.error; };
   window.SS_TRACK = async function (email, last4) {
     if (!sb) return null;
     const { data, error } = await sb.rpc('track_lookup', { p_email: email, p_last4: last4 });

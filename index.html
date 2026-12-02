@@ -2624,9 +2624,101 @@ async function ciGo(key, f) {
   q.res = v; render();
 }
 
+/* Tests through a personal link (no account). The database keeps the time and the answers; this page only shows what it returns. */
+function exRpc(fn, args) { return (async () => { try { const r = await window.SS_RPC(fn, args); if (r && !r.error && r.data) return r.data; } catch (e) {} return null; })(); }
+function exSet(v) { const q = state.ex; if (!q) return; if (v) { q.v = v; if (v.state === 'running') { q.end = Date.now() + (+v.left || 0) * 1000; if (v.kind === 'kt' && !q.chInit) { q.ch = Object.assign({}, v.choices || {}); q.chInit = true; } } } q.busy = false; render(); exTick(); }
+function exTick() {
+  clearInterval(window.__exT); const q = state.ex; if (!q || !q.v || q.v.state !== 'running') return;
+  const paint = () => { const el = document.getElementById('ex-timer'); const q2 = state.ex; if (!q2 || !q2.v || q2.v.state !== 'running') { clearInterval(window.__exT); return; }
+    const left = Math.floor((q2.end - Date.now()) / 1000);
+    if (q2.v.kind === 'kt' && left <= 0) { clearInterval(window.__exT); if (!q2.auto) { q2.auto = true; exSubmit(true); } return; }
+    if (el) { const a = Math.abs(left); el.textContent = (left < 0 ? tx('متأخر ', 'Late ') : '') + Math.floor(a / 60) + ':' + String(a % 60).padStart(2, '0'); el.className = 'badge ' + (left < 0 ? 'b-red' : left < 300 ? 'b-amber' : 'b-green'); } };
+  paint(); window.__exT = setInterval(paint, 1000);
+}
+function pageExam(tok) {
+  if (!/^[0-9a-f]{48}$/.test(String(tok || ''))) tok = '';
+  const q = state.ex && state.ex.tok === tok ? state.ex : (state.ex = { tok, v: null, ch: {} });
+  const box = (inner, w) => `<section class="blk"><div class="wrap" style="max-width:${w || 620}px"><div class="card">${inner}</div></div></section>`;
+  if (!tok) q.v = { state: 'na' };
+  if (!q.v) { if (!q.load) { q.load = true; exRpc('exam_info', { p_token: tok }).then(v => { q.load = false; exSet(v || { state: 'na' }); }); } return box(`<p style="text-align:center;margin:0">${tx('جارٍ التحقق…', 'Checking…')}</p>`); }
+  const v = q.v; if (v.state === 'na') return box(`<b style="display:block;text-align:center">${tx('رابط الاختبار غير صالح', 'This test link is not valid')}</b>`);
+  const kt = v.kind === 'kt', title = kt ? tx('الاختبار المعرفي', 'Knowledge test') : tx('الاختبار العملي', 'Practical test');
+  const head = `<h2 class="t" style="margin:0 0 4px">${title}</h2><p class="stat-l" style="margin:0 0 14px">${esc(v.name || '')}${v.skill ? ' · ' + esc(v.skill) + ' ' + esc(v.skillName || '') : ''}</p>`;
+  const row = (a, b) => `<div class="xl"><span>${a}</span><b dir="ltr">${esc(String(b))}</b></div>`;
+  const facts = row(tx('يفتح', 'Opens'), v.from) + row(tx('يغلق', 'Closes'), v.to) + `<div class="xl"><span>${tx('المدة', 'Duration')}</span><b>${esc(String(v.minutes))} ${tx('دقيقة', 'minutes')}</b></div>` + (kt ? `<div class="xl"><span>${tx('عدد الأسئلة', 'Questions')}</span><b>${esc(String(v.count))}</b></div>` : '');
+  if (v.state === 'done') return box(head + `<div class="elig b-green" style="font-size:17px">✓ ${tx('تم تسليم الاختبار', 'The test has been handed in')}</div>`);
+  if (v.state === 'after') return box(head + `<div class="elig b-red">${tx('انتهى وقت الاختبار دون تسليم، وتُسجَّل الدرجة صفراً.', 'The test window ended without a hand-in; the score is zero.')}</div>`);
+  if (v.state === 'before') return box(head + facts + `<div style="margin-top:14px"><button class="btn sec" onclick="state.ex=null;render()">${tx('تحديث', 'Refresh')}</button></div>`);
+  if (v.state === 'ready') return box(head + facts + `<ul style="margin:14px 0;padding-inline-start:20px;line-height:2">${kt
+      ? `<li>${tx('يبدأ الوقت عند الضغط على «ابدأ الاختبار» ولا يتوقف، حتى لو أغلقت الصفحة.', 'The time starts when you press Start and does not stop, even if you close the page.')}</li><li>${tx('عند انتهاء المدة يُسلَّم الاختبار تلقائياً بما أجبت عنه.', 'When the time ends the test is handed in automatically with your answers so far.')}</li><li>${tx('إجاباتك تُحفظ مع كل اختيار.', 'Your answers are saved with every choice.')}</li>`
+      : `<li>${tx('يبدأ الوقت عند الضغط على «ابدأ وحمّل ملف الاختبار» ولا يتوقف.', 'The time starts when you press Start and download, and does not stop.')}</li><li>${tx('ارفع الحل ملفاً مضغوطاً (zip أو rar أو 7z) من هذه الصفحة نفسها.', 'Upload your solution as a compressed file (zip, rar or 7z) from this same page.')}</li><li>${tx(`التأخير عن المدة يُخصم من الدرجة: ${v.penPts || 0} درجات لكل ${v.penMin || 10} دقائق، بحد أقصى ${v.penMax || 0}.`, `Lateness is deducted: ${v.penPts || 0} points per ${v.penMin || 10} minutes, up to ${v.penMax || 0}.`)}</li><li>${tx('لا يُقبل أي تسليم بعد موعد الإغلاق.', 'Nothing is accepted after the closing time.')}</li>`}</ul>
+    <button class="btn" id="ex-go" style="width:100%" onclick="exStart()">${kt ? tx('ابدأ الاختبار', 'Start the test') : tx('ابدأ وحمّل ملف الاختبار', 'Start and download the test file')}</button>`);
+  /* running */
+  const timer = `<span class="badge b-green" id="ex-timer" style="font-size:16px;padding:6px 14px" dir="ltr"></span>`;
+  if (kt) return `<section class="blk"><div class="wrap" style="max-width:820px"><div class="wk-h" style="position:sticky;top:0;background:var(--bg);padding:10px 0;z-index:5"><h2 class="t" style="margin:0">${title}</h2>${timer}</div>
+    ${(v.questions || []).map((x, i) => `<div class="kq"><b>${i + 1}. ${esc(x.q)}</b>${OPT4.filter(k => x[k]).map(k => `<label><input type="radio" name="q${i}" ${q.ch[x.id] === k ? 'checked' : ''} onchange="exPick('${esc(x.id)}','${k}')"> ${OPT4AR[k]}) ${esc(x[k])}</label>`).join('')}</div>`).join('')}
+    <div style="margin:18px 0"><button class="btn" id="ex-sub" onclick="exSubmit()">${tx('تسليم الاختبار', 'Hand in the test')}</button></div></div></section>`;
+  return box(`<div class="wk-h"><h2 class="t" style="margin:0">${title}</h2>${timer}</div><p class="stat-l" style="margin:4px 0 14px">${esc(v.name || '')}</p>
+    <div class="task"><span>1. ${tx('ملف الاختبار', 'Test file')}: <b>${esc(v.fileName || '')}</b></span><button class="btn sec sm" onclick="exDownload()">${tx('تحميل', 'Download')}</button></div>
+    <div class="task"><span>2. ${tx('ارفع الحل (ملف مضغوط)', 'Upload the solution (compressed file)')}</span><input type="file" id="ex-f" accept=".zip,.rar,.7z"></div>
+    <button class="btn" id="ex-up" style="width:100%;margin-top:14px" onclick="exUpload()">${tx('رفع الحل وتسليم الاختبار', 'Upload and hand in')}</button>`);
+}
+async function exStart() {
+  const q = state.ex; if (!q || q.busy) return; const kt = q.v.kind === 'kt';
+  if (!(await confirmBox(kt ? tx(`يبدأ وقتك الآن: ${q.v.minutes} دقيقة. هل تبدأ؟`, `Your ${q.v.minutes} minutes start now. Start?`) : tx(`يبدأ وقتك الآن: ${q.v.minutes} دقيقة لرفع الحل. هل تبدأ؟`, `Your ${q.v.minutes} minutes start now. Start?`)))) return;
+  q.busy = true; const v = await exRpc('exam_start', { p_token: q.tok }); exSet(v); if (v && v.state === 'running' && !kt) exDownload();
+}
+function exPick(qid, k) { const q = state.ex; if (!q || !q.v || q.v.state !== 'running') return; q.ch[qid] = k; clearTimeout(q.sv); q.sv = setTimeout(() => { exRpc('exam_save', { p_token: q.tok, p_choices: q.ch, p_done: false }).then(v => { if (v && v.state !== 'running') exSet(v); }); }, 600); }
+async function exSubmit(auto) {
+  const q = state.ex; if (!q || !q.v || q.v.state !== 'running') return;
+  if (!auto) { const un = (q.v.questions || []).length - Object.keys(q.ch).length; if (!(await confirmBox(un > 0 ? tx(`لم تُجب عن ${un} من الأسئلة. تسليم الاختبار؟`, `${un} unanswered. Hand in?`) : tx('تسليم الاختبار؟ لا يمكن التعديل بعده.', 'Hand in? No changes after this.')))) return; }
+  clearTimeout(q.sv); const b = document.getElementById('ex-sub'); if (b) b.disabled = true;
+  let v = null; for (let i = 0; i < 3 && !v; i++) { v = await exRpc('exam_save', { p_token: q.tok, p_choices: q.ch, p_done: true }); if (!v) await new Promise(r => setTimeout(r, 1500)); }
+  if (!v) { if (b) b.disabled = false; q.auto = false; toast(tx('تعذّر التسليم. تحقق من الاتصال وحاول مرة أخرى.', 'Could not hand in. Check your connection and retry.')); return; }
+  exSet(v);
+}
+async function exDownload() { const q = state.ex; if (!q || !q.v || !q.v.file) return; let u = null; try { u = await window.SS_SIGNED(q.v.file); } catch (e) {} if (u) window.open(u, '_blank', 'noopener'); else toast(tx('تعذّر تحميل الملف. حاول مرة أخرى.', 'Could not download the file. Please retry.')); }
+async function exUpload() {
+  const q = state.ex; if (!q || !q.v || q.v.state !== 'running' || q.busy) return; const f = (document.getElementById('ex-f').files || [])[0];
+  if (!f) { toast(tx('اختر ملف الحل', 'Choose the solution file')); return; } const m = /\.(zip|rar|7z)$/i.exec(f.name || ''); if (!m) { toast(tx('ملف مضغوط فقط: zip أو rar أو 7z', 'Compressed file only: zip, rar or 7z')); return; }
+  if (f.size > 50 * 1024 * 1024) { toast(tx('الحد 50 ميجابايت', 'Max 50 MB')); return; }
+  if (!(await confirmBox(tx('رفع الحل وتسليم الاختبار؟ لا يمكن التعديل بعده.', 'Upload and hand in? No changes after this.')))) return;
+  const b = document.getElementById('ex-up'); if (b) { b.disabled = true; b.textContent = tx('جارٍ الرفع…', 'Uploading…'); } q.busy = true;
+  const name = 'sol-' + Date.now() + '.' + m[1].toLowerCase(); let ok = false; try { ok = await window.SS_EXAM_UP('exam/' + q.v.h + '/' + name, f); } catch (e) {}
+  if (!ok) { q.busy = false; if (b) { b.disabled = false; b.textContent = tx('رفع الحل وتسليم الاختبار', 'Upload and hand in'); } toast(tx('تعذّر رفع الملف. حاول مرة أخرى.', 'Upload failed. Please retry.')); return; }
+  const v = await exRpc('exam_handin', { p_token: q.tok, p_file: name, p_label: f.name }); exSet(v || q.v);
+}
+/* expert: send every competitor at the stage a link of his own */
+const EXI = {};
+function exInvLoad(n, kind, force) { const k = n + '|' + kind, c = EXI[k]; if (c && c.load) return; if (c && !force && Date.now() - c.at < 20000) return; EXI[k] = Object.assign(c || {}, { load: true });
+  exRpc('exam_send_info', { p_n: n, p_kind: kind }).then(v => { EXI[k] = { v: v && v.ok ? v : null, at: Date.now(), load: false }; render(); }); }
+const exIssue = x => ({ unpublished: tx('الاختبار غير منشور', 'The test is not published'), window: tx('نافذة الاختبار غير محددة', 'The test window is not set'), past: tx('نافذة الاختبار انتهت', 'The test window has passed'), minutes: tx('مدة الاختبار غير محددة', 'The duration is not set'), questions: tx('لا توجد أسئلة', 'There are no questions'), file: tx('لم يُرفع ملف الاختبار', 'The test file is missing') }[x] || x);
+function exInvBar(n, kind) {
+  exInvLoad(n, kind); const c = EXI[n + '|' + kind], v = c && c.v;
+  return `<div class="card" style="margin-top:16px"><div class="wk-h"><div><b>${tx('روابط الاختبار للمتسابقين', 'Test links for competitors')}</b>
+    <div class="stat-l">${!v ? '' : v.sentAt ? `${tx('أُرسلت', 'Sent')} ${fmtDate(v.sentAt)} · ${v.sentCnt} ${tx('مستلماً', 'recipients')}` : tx('لم تُرسل بعد', 'Not sent yet')}</div></div>
+    <button class="btn" onclick="exInvOpen('${n}','${kind}')">${v && v.sentAt ? tx('إعادة إرسال الروابط', 'Send the links again') : tx('إرسال الروابط', 'Send the links')}</button></div></div>`;
+}
+async function exInvOpen(n, kind) {
+  const v = await exRpc('exam_send_info', { p_n: n, p_kind: kind }); if (!v || !v.ok) { toast(tx('تعذّر التحقق. حاول مرة أخرى.', 'Could not check. Please retry.')); return; }
+  const stg = kind === 'kt' ? 'knowledge' : 'practical'; const iss = (v.issues || []).map(exIssue);
+  if (!v.count) iss.push(tx('لا يوجد متسابقون مستمرون في هذه المرحلة', 'No active competitors at this stage'));
+  if (v.count && v.left < v.count) iss.push(tx(`رصيد البريد اليوم ${v.left} رسالة، والمطلوب ${v.count}`, `E-mail allowance today is ${v.left}; ${v.count} needed`));
+  if (iss.length) { modal(tx('لا يمكن الإرسال', 'Cannot send'), iss.map(x => `<div class="xl"><span style="color:var(--red)">${esc(x)}</span></div>`).join(''), `<button class="btn" onclick="closeModal()">${tx('إغلاق', 'Close')}</button>`); return; }
+  modal(tx('إرسال روابط الاختبار', 'Send the test links'), `<div class="conn b-green" style="margin-bottom:12px"><b>${tx(`سترسل إلى ${v.count} متسابقاً في مرحلة «${stgName(stg)}»`, `This goes to ${v.count} competitors at "${stgName(stg)}"`)}</b></div>
+    <div class="xl"><span>${tx('يفتح', 'Opens')}</span><b>${dtFmt(v.from)}</b></div><div class="xl"><span>${tx('يغلق', 'Closes')}</span><b>${dtFmt(v.to)}</b></div><div class="xl"><span>${tx('المدة', 'Duration')}</span><b>${esc(String(v.minutes))} ${tx('دقيقة', 'minutes')}</b></div>${kind === 'kt' ? `<div class="xl"><span>${tx('عدد الأسئلة', 'Questions')}</span><b>${v.questions}</b></div>` : ''}${v.sentAt ? `<div class="conn b-red" style="margin-top:12px">${tx('الروابط السابقة تتوقف عن العمل عند إعادة الإرسال.', 'Earlier links stop working when you send again.')}</div>` : ''}`,
+    `<button class="btn sec" onclick="closeModal()">${tx('إلغاء', 'Cancel')}</button><button class="btn" id="exi-go" onclick="exInvGo('${n}','${kind}')">${tx(`إرسال إلى ${v.count}`, `Send to ${v.count}`)}</button>`);
+}
+async function exInvGo(n, kind) {
+  const b = document.getElementById('exi-go'); if (b) b.disabled = true; const v = await exRpc('exam_send', { p_n: n, p_kind: kind }); closeModal();
+  if (v && v.ok) { await auditLog(n, `إرسال روابط ${kind === 'kt' ? 'الاختبار المعرفي' : 'الاختبار العملي'} إلى ${v.sent} متسابقاً`); toast(tx(`أُرسلت الروابط إلى ${v.sent} متسابقاً`, `Links sent to ${v.sent} competitors`)); }
+  else toast(v && v.reason === 'cap' ? tx('رصيد البريد اليوم لا يكفي', 'Not enough e-mail allowance today') : v && v.reason === 'incomplete' ? tx('بيانات الاختبار غير مكتملة', 'The test details are incomplete') : tx('تعذّر الإرسال', 'Could not send'));
+  exInvLoad(n, kind, true);
+}
+
 /* ---------- الربط بالصفحات القائمة ---------- */
 const _pageHome1 = pageHome;
-pageHome = function () { const r = route(); if (r === 'track') return pageTrack(); if (r.startsWith('checkin-')) return pageCheckin(r.slice(8)); return _pageHome1(); };
+pageHome = function () { const r = route(); if (r === 'track') return pageTrack(); if (r.startsWith('checkin-')) return pageCheckin(r.slice(8)); if (r.startsWith('exam-')) return pageExam(r.slice(5)); return _pageHome1(); };
 const _header1 = header;
 header = function (r) { let h = _header1(r); const on = r === 'track' ? ' class="on"' : ''; h = h.replace(/(<a [^>]*href="#register"[^>]*>[\s\S]*?<\/a>)/, `$1<a href="#track"${on}>${tx('متابعة الطلب', 'Track application')}</a>`); return h; };
 const _pagePortal1 = pagePortal;
@@ -3195,7 +3287,7 @@ function pXStages() {
   const cnt = k => act.filter(c => c.stage === k).length;
   const tabs = [['elig', 'الأهلية', 'Eligibility', cnt('eligibility')], ['ws', 'ورش العمل', 'Workshops', cnt('intro') + cnt('special')], ['kt', 'الاختبار المعرفي', 'Knowledge test', cnt('knowledge')], ['pr', 'الاختبار العملي', 'Practical test', cnt('practical')], ['nom', 'الترشيح', 'Nomination', cnt('qualified')]];
   return H.html + `<div class="xs-tabs">${tabs.map((t, i) => `<button class="${tab === t[0] ? 'on' : ''}" onclick="state.xsTab='${t[0]}';render()"><span class="k">${i + 1}</span>${tx(t[1], t[2])}${t[3] ? ` <span class="badge b-amber">${t[3]}</span>` : ''}</button>`).join('')}</div>
-  ${tab === 'ws' ? xsWS(n) : tab === 'kt' ? xsKT(n) : tab === 'pr' ? xsPR(n) : tab === 'nom' ? xsNom(n) : xsElig(n)}`;
+  ${tab === 'ws' ? xsWS(n) : tab === 'kt' ? xsKT(n) + exInvBar(n, 'kt') : tab === 'pr' ? xsPR(n) + exInvBar(n, 'pr') : tab === 'nom' ? xsNom(n) : xsElig(n)}`;
 }
 /* أ. الأهلية */
 function xsElig(n) {
