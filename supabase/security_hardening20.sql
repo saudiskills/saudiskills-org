@@ -149,6 +149,8 @@ begin
   get diagnostics up = row_count;
   update public.profiles p set skills = array_remove(coalesce(p.skills, '{}'), p_n)
     where p.role = 'expert' and p_n = any(coalesce(p.skills, '{}'))
+      -- only an account whose own record in this skill is no longer approved; an account with no record is left alone
+      and exists (select 1 from public.docs d where d.col = 'experts' and d.data->>'skill' = p_n and lower(d.data->>'email') = lower(p.email))
       and not exists (select 1 from public.docs d where d.col = 'experts' and d.data->>'skill' = p_n and d.data->>'status' = 'approved' and lower(d.data->>'email') = lower(p.email));
   get diagnostics dn = row_count;
   update public.profiles p set role = 'assoc', skills = '{}'
