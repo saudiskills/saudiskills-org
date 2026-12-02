@@ -12,7 +12,7 @@ begin
     (w2, 'zz-w2@example.com', 'متابع', 'viewer', true, false, 'المتابعة', '{kpi}', true);
   perform set_config('request.jwt.claims', '', true);
   insert into public.docs(col, id, data) values
-    ('plans', 'zzp', '{"name":"خطة تجريبية","cities":[{"id":"c1","name":"الأحساء","skills":[{"n":"' || xs || '"}]}]}'),
+    ('plans', 'zzp', ('{"name":"خطة تجريبية","cities":[{"id":"c1","name":"الأحساء","skills":[{"n":"' || xs || '"}]}]}')::jsonb),
     ('boq', 'zzp__c1__' || xs, jsonb_build_object('plan', 'zzp', 'city', 'c1', 'n', xs, 'status', 'open', 'asgKind', 'w', 'asgId', w::text, 'assignee', 'مدير ورشة', 'xFilled', true,
        'cons', '{"amount":5000}'::jsonb, 'items', '[{"k":"i1","ch":"eq","ar":"حاسب","en":"PC","spec":"i7","unit":"قطعة","q":10,"so":"buy","price":4500,"note":""},{"k":"i2","ch":"eq","ar":"فأرة","unit":"قطعة","q":11,"so":"buy","price":50}]'::jsonb)),
     ('boq', 'zzp__c2__' || xs, jsonb_build_object('plan', 'zzp', 'city', 'c2', 'n', xs, 'status', 'open', 'asgKind', 'w', 'asgId', w::text, 'items', '[{"k":"i9","ar":"طاولة","q":4,"so":"buy","price":900}]'::jsonb)),
