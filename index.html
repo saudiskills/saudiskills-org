@@ -2970,7 +2970,7 @@ function xHead(title, sub) {
   const sk = viewerSkills(); if (!sk.length) return null;
   if (!state.flowSkill || !sk.includes(state.flowSkill)) state.flowSkill = sk[0];
   const n = state.flowSkill;
-  return { n, html: `<div class="ph"><div><h2>${title}</h2><p>${sub}</p></div>${sk.length > 1 ? `<select class="sel-status" style="padding:8px 10px" onchange="state.flowSkill=this.value;render()">${sk.map(k => `<option value="${k}" ${k === n ? 'selected' : ''}>${k} — ${esc(skName(skill(k)))}</option>`).join('')}</select>` : `<span class="badge b-green">${n} ${esc(skName(skill(n)))}</span>`}</div>` };
+  return { n, html: `<div class="ph"><div><h2>${title}</h2></div>${sk.length > 1 ? `<select class="sel-status" style="padding:8px 10px" onchange="state.flowSkill=this.value;render()">${sk.map(k => `<option value="${k}" ${k === n ? 'selected' : ''}>${k} — ${esc(skName(skill(k)))}</option>`).join('')}</select>` : `<span class="badge b-green">${n} ${esc(skName(skill(n)))}</span>`}</div>` };
 }
 
 /* ---------- بيانات الورش والاختبارات ---------- */
@@ -3002,21 +3002,44 @@ function xTasks(n) {
   const tr = trDoc(n); if (trainees(n).length && !trItems(tr).length) T.push([tx('ابنِ البرنامج التدريبي وأرسله للاعتماد', 'Build the training programme'), 'train']);
   return T;
 }
+function xHomeDates(n) {
+  const t = todayISO(), up = [], d10 = v => (v || '').slice(0, 10);
+  const rng = (a, b) => fmtDate(a) + (b && b !== a ? ' – ' + fmtDate(b) : '');
+  const r = flowGet('reg', { from: '', to: '' }); const rf = d10(r.from), rt = d10(r.to);
+  if ((rf || rt) && (rt || rf) >= t) up.push([rf || rt, tx('التسجيل في المسابقة', 'Registration'), rng(rf || rt, rt)]);
+  (spSetG().weeks || []).forEach(w => { if (w.to >= t) up.push([w.from, tx(`التدريب الذاتي – الأسبوع ${w.k}`, `Self-training – week ${w.k}`), rng(w.from, w.to)]); });
+  evList().forEach(e => { if ((e.end || e.start) >= t) up.push([e.start, tx(e.ar, e.en), e.month ? new Date(e.start + 'T12:00:00').toLocaleDateString(L() === 'ar' ? 'ar-SA-u-ca-gregory-nu-latn' : 'en-GB', { month: 'long', year: 'numeric' }) : rng(e.start, e.end)]); });
+  WS_ST.forEach(st => (wkDoc(n, st).list || []).filter(w => w.status === 'published' && (w.to || w.from) >= t).forEach(w => up.push([w.from, tx('ورشة: ', 'Workshop: ') + w.name, `${rng(w.from, w.to)}${w.time ? ' · ' + w.time : ''}`])));
+  const kt = ktDoc(n); if (kt.status === 'published' && kt.from && d10(kt.from) >= t) up.push([d10(kt.from), tx('الاختبار المعرفي', 'Knowledge test'), dtFmt(kt.from)]);
+  const pr = prDoc(n); if (pr.status === 'published' && pr.from && d10(pr.from) >= t) up.push([d10(pr.from), tx('الاختبار العملي', 'Practical test'), dtFmt(pr.from)]);
+  up.sort((a, b) => (a[0] || '').localeCompare(b[0] || ''));
+  const pd = xpDoc(n), ml = monthsLeft(pd.ppExp);
+  if (ml != null && ml < 6) up.unshift([pd.ppExp, ml < 0 ? tx('الجواز منتهي الصلاحية', 'Passport expired') : tx('انتهاء الجواز', 'Passport expiry'), fmtDate(pd.ppExp), 1]);
+  return up;
+}
+function xHomeActions(n) {
+  const open = { profile: "location.hash='#portal-xprofile'", train: "state.xtTab='plan';location.hash='#portal-xtrain'", trscore: "state.xtTab='score';location.hash='#portal-xtrain'", prep: "location.hash='#portal-xprep'", equip: "location.hash='#portal-equipment'" };
+  const go = k => open[k] || `state.xsTab='${k}';location.hash='#portal-xstages'`;
+  const A = [], autos = {};
+  xtForSkill(n).forEach(t => { const st = xtState(n, t); if (st[0] === 'done') return; if (t.auto) autos[t.auto] = 1;
+    A.push({ txt: t.title, due: t.due || '', late: st[0] === 'late', soon: st[0] === 'soon', btn: t.auto ? `<button class="btn sm" onclick="${go(t.auto)}">${tx('افتح', 'Open')}</button>` : `<button class="btn sec sm" onclick="xtMark('${n}','${t.id}')">${tx('تم', 'Done')}</button>` }); });
+  const pct = xpPct(xpDoc(n)); if (pct < 100 && !autos.profile) A.push({ txt: tx(`أكمل بياناتك (${pct}%)`, `Complete your details (${pct}%)`), due: '', btn: `<button class="btn sm" onclick="${go('profile')}">${tx('افتح', 'Open')}</button>` });
+  xTasks(n).forEach(t => { if (autos[t[1]]) return; A.push({ txt: t[0], due: '', btn: `<button class="btn sm" onclick="${go(t[1])}">${tx('افتح', 'Open')}</button>` }); });
+  const nat = Store.get('natlist', n); if ((nat && nat.status === 'open') || Store.list('boq').some(b => b.n === n && b.status === 'open')) A.push({ txt: tx('عبّئ متطلبات المهارة من التجهيزات والكميات', 'Fill in the skill\'s equipment and quantities'), due: '', btn: `<button class="btn sm" onclick="${go('equip')}">${tx('افتح', 'Open')}</button>` });
+  const rank = a => a.late ? 0 : a.due ? 1 : 2;
+  return A.map((a, i) => [a, i]).sort((x, y) => rank(x[0]) - rank(y[0]) || (x[0].due || '').localeCompare(y[0].due || '') || x[1] - y[1]).map(x => x[0]);
+}
 function pXHome() {
-  const H = xHead(tx('الرئيسية', 'Home'), tx('ما يحتاج إجراءً منك الآن، ومواعيد مهارتك القادمة.', 'What needs your action now, and upcoming dates.')); if (!H) return noSkill();
-  const n = H.n, all = compsAt(n), act = all.filter(activeC); const T = xTasks(n);
-  const go = k => k === 'train' ? `state.xtTab='plan';location.hash='#portal-xtrain'` : `state.xsTab='${k}';location.hash='#portal-xstages'`;
-  const up = []; WS_ST.forEach(st => (wkDoc(n, st).list || []).filter(w => w.status === 'published' && (w.to || w.from) >= todayISO()).forEach(w => up.push([w.from, tx('ورشة: ', 'Workshop: ') + w.name, `${fmtDate(w.from)}${w.to && w.to !== w.from ? ' – ' + fmtDate(w.to) : ''}${w.time ? ' · ' + w.time : ''}`])));
-  const kt = ktDoc(n); if (kt.status === 'published' && kt.from && kt.from.slice(0, 10) >= todayISO()) up.push([kt.from.slice(0, 10), tx('الاختبار المعرفي', 'Knowledge test'), dtFmt(kt.from)]);
-  const pr = prDoc(n); if (pr.status === 'published' && pr.from && pr.from.slice(0, 10) >= todayISO()) up.push([pr.from.slice(0, 10), tx('الاختبار العملي', 'Practical test'), dtFmt(pr.from)]);
-  up.sort((a, b) => a[0].localeCompare(b[0]));
-  const nat = Store.get('natlist', n); const deleg = (nat && nat.status === 'open') || Store.list('boq').some(b => b.n === n && b.status === 'open');
-  return H.html + `<div class="xk"><div class="card"><div class="stat">${all.length}</div><div class="stat-l">${tx('مسجلون', 'Registered')}</div></div><div class="card"><div class="stat">${act.length}</div><div class="stat-l">${tx('مستمرون', 'Active')}</div></div><div class="card"><div class="stat">${all.filter(c => !activeC(c)).length}</div><div class="stat-l">${tx('مستبعدون', 'Excluded')}</div></div><div class="card"><div class="stat">${act.filter(c => c.stage === 'qualified').length}</div><div class="stat-l">${tx('متأهلون', 'Qualified')}</div></div></div>
-  <div class="grid g2" style="margin-top:16px;align-items:start">
-    <div class="card"><h3>${tx('المطلوب منك الآن', 'Your actions now')}</h3>${T.length ? T.map(t => `<div class="task"><span style="display:flex;align-items:center"><span class="dot"></span>${esc(t[0])}</span><button class="btn sm" onclick="${go(t[1])}">${tx('افتح', 'Open')}</button></div>`).join('') : `<p class="stat-l">${tx('لا توجد مهام معلّقة.', 'No pending actions.')}</p>`}</div>
-    <div><div class="card"><h3>${tx('المواعيد القادمة', 'Upcoming dates')}</h3>${up.length ? up.map(u => `<div class="task"><span>${esc(u[1])}</span><span class="stat-l">${esc(u[2])}</span></div>`).join('') : `<p class="stat-l">${tx('لا مواعيد قادمة.', 'No upcoming dates.')}</p>`}</div>
-    ${deleg ? `<div class="card" style="margin-top:16px;border-inline-start:5px solid #ea5b1f"><h3>${tx('مهمة مسندة من الإدارة', 'Assigned by the administration')}</h3><p>${tx('تعبئة متطلبات المهارة من التجهيزات والكميات.', 'Fill in the skill\'s equipment and quantities.')}</p><a class="btn" href="#portal-equipment">${tx('افتح المتطلبات', 'Open requirements')}</a></div>` : ''}</div>
-  </div>`;
+  const sk0 = viewerSkills(); if (!sk0.length) return noSkill();
+  if (!state.flowSkill || !sk0.includes(state.flowSkill)) state.flowSkill = sk0[0];
+  const pd = xpDoc(state.flowSkill), nm = (L() === 'ar' ? (pd.nameAr || pd.nameEn) : (pd.nameEn || pd.nameAr)) || '';
+  const H = xHead(nm ? tx(`أهلاً الخبير ${esc(nm)}`, `Welcome, ${esc(nm)}`) : tx('أهلاً بك', 'Welcome'), ''); if (!H) return noSkill();
+  const n = H.n, all = compsAt(n), act = all.filter(activeC); const A = xHomeActions(n), up = xHomeDates(n);
+  return H.html + `<div class="grid g2" style="align-items:start">
+    <div class="card"><h3>${tx('المطلوب منك', 'Your actions')}</h3>${A.length ? A.map(a => `<div class="task"><span style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><span class="dot"${a.late ? ' style="background:var(--red)"' : ''}></span><span>${esc(a.txt)}</span>${a.due ? `<span class="badge ${a.late ? 'b-red' : a.soon ? 'b-amber' : ''}">${a.late ? tx('متأخرة · ', 'Overdue · ') : ''}${fmtDate(a.due)}</span>` : ''}</span>${a.btn}</div>`).join('') : `<p class="stat-l">${tx('لا توجد مهام معلّقة.', 'No pending actions.')}</p>`}</div>
+    <div class="card"><h3>${tx('المواعيد القادمة', 'Upcoming dates')}</h3>${up.length ? up.map(u => `<div class="task"><span${u[3] ? ' style="color:var(--red);font-weight:700"' : ''}>${esc(u[1])}</span><span class="stat-l"${u[3] ? ' style="color:var(--red)"' : ''}>${esc(u[2])}</span></div>`).join('') : `<p class="stat-l">${tx('لا مواعيد قادمة.', 'No upcoming dates.')}</p>`}</div>
+  </div>
+  <div class="card" style="margin-top:16px;padding:12px 18px"><div class="toolbar" style="gap:22px;margin:0">${[[tx('مسجلون', 'Registered'), all.length], [tx('مستمرون', 'Active'), act.length], [tx('مستبعدون', 'Excluded'), all.filter(c => !activeC(c)).length], [tx('متأهلون', 'Qualified'), act.filter(c => c.stage === 'qualified').length]].map(x => `<span class="stat-l">${x[0]} <b style="color:var(--ink);font-size:15px">${x[1]}</b></span>`).join('')}</div></div>`;
 }
 
 /* ---------- 2. المتسابقون ---------- */
@@ -3433,28 +3456,17 @@ function pXProfile() {
   const H = xHead(tx('بياناتي', 'My details'), tx('أكمل بياناتك. الحقول المعلّمة بـ * إلزامية.', 'Complete your details. Fields marked * are required.')); if (!H) return noSkill();
   const n = H.n, d = xpDoc(n), pct = xpPct(d), tpl = Store.get('flow', 'tpl_cv'); const ml = monthsLeft(d.ppExp);
   const parts = (d.parts && d.parts.length ? d.parts : [{ comp: '', year: '', role: '' }]);
-  return H.html + `<div class="card" style="margin-bottom:16px"><div class="wk-h"><b>${tx('اكتمال البيانات الإلزامية', 'Required details complete')}</b><b style="color:${pct === 100 ? 'var(--green)' : '#ea5b1f'}">${pct}%</b></div><div class="sbar" style="margin-top:8px"><i style="width:${pct}%"></i></div></div>
+  const miss = k => d[k] ? '' : ' style="border-color:#ea5b1f;background:#fff8f3"';
+  return H.html + `<div class="card" style="margin-bottom:16px"><div class="wk-h"><span class="stat-l">${tx('البريد الإلكتروني', 'Email')}: <b dir="ltr" style="color:var(--ink)">${esc(d.email || ROLE.email || '')}</b></span><b style="color:${pct === 100 ? 'var(--green)' : '#ea5b1f'}">${tx('اكتمال البيانات الإلزامية', 'Required details')} ${pct}%</b></div><div class="sbar" style="margin-top:8px"><i style="width:${pct}%"></i></div></div>
   <form onsubmit="event.preventDefault();xpSave('${n}',this);return false">
-  <div class="card"><h3>${tx('البيانات الأساسية', 'Basic details')}</h3><div class="form">
-    ${fld(tx('الاسم بالعربي', 'Name (Arabic)'), `<input name="nameAr" value="${esc(d.nameAr || '')}">`, { req: 1 })}
-    ${fld(tx('الاسم بالإنجليزي', 'Name (English)'), `<input name="nameEn" dir="ltr" value="${esc(d.nameEn || '')}">`, { req: 1 })}
-    ${fld(tx('رقم الجوال', 'Mobile'), `<input name="phone" dir="ltr" inputmode="numeric" placeholder="05xxxxxxxx" value="${esc(d.phone || '')}">`, { req: 1 })}
-    ${fld(tx('البريد الإلكتروني', 'Email'), `<input dir="ltr" value="${esc(d.email || ROLE.email || '')}" disabled>`)}
-    ${fld(tx('الجهة', 'Organisation'), `<input name="org" value="${esc(d.org || '')}">`, { req: 1 })}
-    ${fld(tx('المسمى الوظيفي', 'Job title'), `<input name="job" value="${esc(d.job || '')}">`)}
-    ${fld(tx('المدينة', 'City'), `<input name="city" value="${esc(d.city || '')}">`)}
-    ${fld(tx('مقاس الزي', 'Uniform size'), `<select name="size"><option value=""></option>${['S', 'M', 'L', 'XL', 'XXL', 'XXXL'].map(z => `<option ${d.size === z ? 'selected' : ''}>${z}</option>`).join('')}</select>`)}
-  </div></div>
-  <div class="card" style="margin-top:16px"><h3>${tx('السيرة الذاتية', 'CV')} <span style="color:var(--red)">*</span></h3>
-    <div class="task"><span>${tx('حمّل قالب السيرة الذاتية وعبّئه، ثم ارفعه', 'Download the CV template, fill it in, then upload it')}</span>${tpl && tpl.file ? fileLink(tpl.file, tx('تحميل القالب', 'Download template')) : `<span class="stat-l">${tx('القالب غير متاح بعد', 'Template not available yet')}</span>`}</div>
-    <div class="task"><span>${d.cv ? `📄 ${fileLink(d.cv)} <span class="stat-l">· ${fmtDate(d.cv.at)}</span>` : tx('لم تُرفع السيرة الذاتية', 'No CV uploaded')}</span><input type="file" name="cvF" accept=".doc,.docx,.pdf"></div></div>
-  <div class="card" style="margin-top:16px"><h3>${tx('بيانات مدير الجهة', 'Organisation manager')}</h3><div class="form">
-    ${fld(tx('اسم المدير', 'Manager name'), `<input name="mgrName" value="${esc(d.mgrName || '')}">`)}
-    ${fld(tx('جوال المدير', 'Manager mobile'), `<input name="mgrPhone" dir="ltr" value="${esc(d.mgrPhone || '')}">`)}
-    ${fld(tx('إيميل المدير', 'Manager email'), `<input name="mgrEmail" type="email" dir="ltr" value="${esc(d.mgrEmail || '')}">`)}
-  </div></div>
-  <div class="card" style="margin-top:16px"><h3>${tx('المشاركات السابقة في مسابقات WorldSkills', 'Previous WorldSkills participation')}</h3>
-    <div id="xp-parts">${parts.map((p, i) => xpPartRow(p, i)).join('')}</div><button type="button" class="btn sec sm" style="margin-top:8px" onclick="xpAddPart()">+ ${tx('مشاركة', 'Participation')}</button></div>
+  <div class="card"><h3>${tx('البيانات الإلزامية', 'Required details')}</h3><div class="form">
+    ${fld(tx('الاسم بالعربي', 'Name (Arabic)'), `<input name="nameAr" value="${esc(d.nameAr || '')}"${miss('nameAr')}>`, { req: 1 })}
+    ${fld(tx('الاسم بالإنجليزي', 'Name (English)'), `<input name="nameEn" dir="ltr" value="${esc(d.nameEn || '')}"${miss('nameEn')}>`, { req: 1 })}
+    ${fld(tx('رقم الجوال', 'Mobile'), `<input name="phone" dir="ltr" inputmode="numeric" placeholder="05xxxxxxxx" value="${esc(d.phone || '')}"${miss('phone')}>`, { req: 1 })}
+    ${fld(tx('الجهة', 'Organisation'), `<input name="org" value="${esc(d.org || '')}"${miss('org')}>`, { req: 1 })}
+  </div>
+    <div class="task" style="margin-top:12px"><span><b>${tx('السيرة الذاتية', 'CV')}</b> <span style="color:var(--red)">*</span></span>${tpl && tpl.file ? fileLink(tpl.file, tx('تحميل القالب', 'Download template')) : ''}</div>
+    <div class="task"${d.cv ? '' : ' style="background:#fff8f3;border-radius:8px"'}><span>${d.cv ? `📄 ${fileLink(d.cv)} <span class="stat-l">· ${fmtDate(d.cv.at)}</span>` : tx('لم تُرفع السيرة الذاتية', 'No CV uploaded')}</span><input type="file" name="cvF" accept=".doc,.docx,.pdf"></div></div>
   <div class="card" style="margin-top:16px"><h3>${tx('بيانات الجواز', 'Passport')}</h3>
     ${ml != null && ml < 6 ? `<div class="conn b-red" style="margin-bottom:10px">${ml < 0 ? tx('الجواز منتهي الصلاحية.', 'The passport has expired.') : tx('باقي على انتهاء الجواز أقل من 6 أشهر.', 'Less than 6 months left on the passport.')}</div>` : ''}
     <div class="form">
@@ -3465,7 +3477,17 @@ function pXProfile() {
     ${fld(tx('تاريخ الانتهاء', 'Expiry date'), `<input name="ppExp" type="date" value="${esc(d.ppExp || '')}">`)}
     ${fld(tx('صورة الجواز', 'Passport image'), `<input type="file" name="ppF" accept=".pdf,.jpg,.jpeg,.png">${d.ppImg ? `<div class="stat-l">${fileLink(d.ppImg)}</div>` : ''}`)}
   </div></div>
-  <div style="margin:16px 0"><button class="btn" type="submit">${tx('حفظ البيانات', 'Save')}</button></div></form>`;
+  <div class="card" style="margin-top:16px"><h3>${tx('بيانات إضافية', 'Additional details')}</h3><div class="form">
+    ${fld(tx('المسمى الوظيفي', 'Job title'), `<input name="job" value="${esc(d.job || '')}">`)}
+    ${fld(tx('المدينة', 'City'), `<input name="city" value="${esc(d.city || '')}">`)}
+    ${fld(tx('مقاس الزي', 'Uniform size'), `<select name="size"><option value=""></option>${['S', 'M', 'L', 'XL', 'XXL', 'XXXL'].map(z => `<option ${d.size === z ? 'selected' : ''}>${z}</option>`).join('')}</select>`)}
+    ${fld(tx('اسم مدير الجهة', 'Manager name'), `<input name="mgrName" value="${esc(d.mgrName || '')}">`)}
+    ${fld(tx('جوال مدير الجهة', 'Manager mobile'), `<input name="mgrPhone" dir="ltr" value="${esc(d.mgrPhone || '')}">`)}
+    ${fld(tx('إيميل مدير الجهة', 'Manager email'), `<input name="mgrEmail" type="email" dir="ltr" value="${esc(d.mgrEmail || '')}">`)}
+  </div>
+    <h3 style="margin-top:16px">${tx('المشاركات السابقة في مسابقات WorldSkills', 'Previous WorldSkills participation')}</h3>
+    <div id="xp-parts">${parts.map((p, i) => xpPartRow(p, i)).join('')}</div><button type="button" class="btn sec sm" style="margin-top:8px" onclick="xpAddPart()">+ ${tx('مشاركة', 'Participation')}</button></div>
+  <div style="position:sticky;bottom:0;z-index:5;background:var(--bg);padding:12px 0;margin-top:8px;border-top:1px solid var(--line)"><button class="btn" type="submit">${tx('حفظ البيانات', 'Save')}</button></div></form>`;
 }
 function xpPartRow(p, i) { return `<div class="toolbar xp-part" style="margin-top:6px"><input class="sel-status" style="flex:2;min-width:180px" placeholder="${tx('المسابقة (مثل: شنغهاي)', 'Competition')}" value="${esc(p.comp || '')}"><input class="sel-status" style="width:90px" placeholder="${tx('السنة', 'Year')}" value="${esc(p.year || '')}"><select class="sel-status" style="flex:1;min-width:130px">${[['', ''], ['expert', 'خبير'], ['chief', 'كبير خبراء'], ['competitor', 'متسابق'], ['other', 'أخرى']].map(o => `<option value="${o[0]}" ${p.role === o[0] ? 'selected' : ''}>${o[1]}</option>`).join('')}</select></div>`; }
 function xpAddPart() { const w = document.getElementById('xp-parts'); w.insertAdjacentHTML('beforeend', xpPartRow({}, w.children.length)); }
@@ -3517,15 +3539,7 @@ async function tplCvUp() { const f = document.getElementById('tplcv-f').files[0]
 async function prepSet(n, k, v) { const d = prepDoc(n); d[k] = v; await prepSave(n, d); await auditLog(n, `الاستعداد للمسابقة الوطنية: ${k} = ${v}`); render(); }
 async function prepDecide(n, ok) { const d = prepDoc(n); d.status = ok ? 'approved' : 'draft'; if (ok) d.approvedAt = todayISO(); await prepSave(n, d); await auditLog(n, ok ? 'اعتماد متطلبات الاستعداد' : 'إعادة متطلبات الاستعداد للخبير'); render(); }
 
-/* ---------- الرئيسية: جدول المهام والمواعيد ---------- */
-const _pXHome2 = pXHome;
-pXHome = function () {
-  let h = _pXHome2(); const sk = viewerSkills(); if (!sk.length) return h; const n = state.flowSkill || sk[0];
-  const T = xtForSkill(n); const pct = xpPct(xpDoc(n));
-  const tbl = `<div class="card" style="margin-top:16px"><div class="wk-h"><h3 style="margin:0">${tx('المهام والمواعيد', 'Tasks and dates')}</h3>${pct < 100 ? `<a class="btn sec sm" href="#portal-xprofile">${tx(`أكمل بياناتي (${pct}%)`, `Complete my details (${pct}%)`)}</a>` : ''}</div>
-    ${T.length ? `<div class="tbl-wrap" style="margin-top:10px"><table class="bq-tbl"><thead><tr><th>${tx('المهمة', 'Task')}</th><th>${tx('التاريخ المستحق', 'Due')}</th><th>${tx('الحالة', 'Status')}</th><th></th></tr></thead><tbody>${T.map(t => { const st = xtState(n, t); return `<tr><td><b>${esc(t.title)}</b></td><td class="num">${fmtDate(t.due)}</td><td><span class="badge ${st[2]}">${st[1]}</span></td><td>${st[0] !== 'done' && !t.auto ? `<button class="btn sec sm" onclick="xtMark('${n}','${t.id}')">${tx('تم', 'Done')}</button>` : ''}</td></tr>`; }).join('')}</tbody></table></div>` : `<p class="stat-l">${tx('لا توجد مهام من الإدارة حالياً.', 'No tasks from the administration.')}</p>`}</div>`;
-  const k = h.indexOf('<div class="grid g2"'); return k > 0 ? h.slice(0, k) + tbl + h.slice(k) : h + tbl;
-};
+/* the administration's dated tasks now sit inside «المطلوب منك» on the expert home (xHomeActions) */
 const _xTasks2 = xTasks;
 xTasks = function (n) { const T = _xTasks2(n); if (prepVisible(n) && prepDoc(n).status === 'draft') T.push([tx('أكمل متطلبات الاستعداد للمسابقة الوطنية وأرسلها', 'Complete and send the preparation requirements'), 'prep']); return T; };
 const _pXHome3 = pXHome;
