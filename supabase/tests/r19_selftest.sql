@@ -12,11 +12,11 @@ begin
     ('flow', 'kt__zz9', '{"status":"published","from":"2027-01-01T09:00","to":"2027-01-01T21:00","minutes":60,"questions":[{"id":"q1","q":"نص السؤال السري","a":"1","b":"2","c":"3","d":"4"}]}'),
     ('flow', 'xprof__zz9', '{"nameAr":"خبير","phone":"0509999999","email":"x@example.com","ppNo":"P123456","ppExp":"2030-01-01","cv":{"name":"cv.pdf","url":"#sbfile:shared/a/cv.pdf"}}'),
     ('flow', 'prs__zz9__zzc1', '{"startedAt":"2027-01-01T09:00:00Z","at":"2027-01-01T10:00:00Z","file":{"url":"#sbfile:exam/h/sol.zip"}}'),
-    ('flow', 'files', '{"list":[{"name":"سري"}]}'), ('flow', 'ktk__zz9', '{"ans":{"q1":"a"}}');
+    ('flow', 'ktk__zz9', '{"ans":{"q1":"a"}}'), ('flow', 'zzsecret__zz9', '{"note":"سري"}');
 
   perform set_config('request.jwt.claims', json_build_object('sub', vu, 'role', 'authenticated')::text, true); set local role authenticated;
   j := public.viewer_data(); t := j::text;
-  r := r || ' V1=' || coalesce(j->>'ok', '∅') || '/' || (t like '%secret@example.com%')::text || (t like '%0500000001%')::text || (t like '%نص السؤال السري%')::text || (t like '%P123456%')::text || (t like '%0509999999%')::text || (t like '%sol.zip%')::text || (t like '%cv.pdf%')::text || (t like '%"ans"%')::text || (t like '%سري%')::text;
+  r := r || ' V1=' || coalesce(j->>'ok', '∅') || '/' || (t like '%secret@example.com%')::text || (t like '%0500000001%')::text || (t like '%نص السؤال السري%')::text || (t like '%P123456%')::text || (t like '%0509999999%')::text || (t like '%sol.zip%')::text || (t like '%cv.pdf%')::text || (t like '%"ans"%')::text || (t like '%سري%')::text || '/' || (select count(*) from jsonb_array_elements(j->'flow') e where e->>'id' in ('files', 'roles', 'ktk__zz9', 'zzsecret__zz9'));
   r := r || ' V2=' || coalesce((select (e->'data'->>'nameAr') || '/' || (e->'data'->>'birthYear') || '/' || (e->'data' ? 'phone')::text from jsonb_array_elements(j->'competitors') e where e->>'id' = 'zzc1'), '∅');
   r := r || ' V3=' || coalesce((select (e->'data'->>'phone') || '/' || (e->'data'->>'cv') || '/' || (e->'data'->>'ppExp') from jsonb_array_elements(j->'flow') e where e->>'id' = 'xprof__zz9'), '∅');
   select count(*) into n from public.docs; r := r || ' D=' || n;
