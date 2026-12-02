@@ -4224,9 +4224,10 @@ const _pExpertsO = pExperts;
 function curExpert(n) { const p = flowGet(`xprof__${n}`, null); const e = Store.list('experts').find(x => x.skill === n && x.status === 'approved'); return { e, p, name: (p && p.nameAr) || (e && (e.nameAr || dn(e))) || '', phone: (p && p.phone) || (e && e.phone) || '', email: (p && p.email) || (e && e.email) || '' }; }
 pExperts = function () {
   const nreq = Store.list('experts').filter(e => e.status === 'pending' || e.status === 'new').length;
-  const T = admTabs('experts', [['kpi', 'تقييم المهارات', 'Skill assessment'], ['ok', 'المعتمدون', 'Approved'], ['req', 'طلبات جديدة', 'New requests', nreq], ['tasks', 'المهام', 'Tasks'], ['perf', 'متابعة الأداء', 'Performance']]);
+  const T = admTabs('experts', [['kpi', 'تقييم المهارات', 'Skill assessment'], ['xa', 'الخبراء الإضافيون', 'Additional experts'], ['ok', 'المعتمدون', 'Approved'], ['req', 'طلبات جديدة', 'New requests', nreq], ['tasks', 'المهام', 'Tasks'], ['perf', 'متابعة الأداء', 'Performance']]);
   let body = '';
   if (T.cur === 'kpi') body = skKpiPage();
+  else if (T.cur === 'xa') body = xaPage();
   else if (T.cur === 'ok') body = `<div class="tbl-wrap"><table class="bq-tbl"><thead><tr><th>${tx('المهارة', 'Skill')}</th><th>${tx('الخبير المعتمد', 'Approved expert')}</th><th>${tx('التواصل', 'Contact')}</th><th>${tx('بياناتي', 'Profile')}</th><th>${tx('السيرة', 'CV')}</th><th></th></tr></thead><tbody>${allSk().map(s => { const X = curExpert(s.n), pd = xpDoc(s.n), pc = xpPct(pd); return `<tr><td><b>${s.n}</b> ${skCell(s)}</td><td>${X.name ? esc(X.name) : `<span class="stat-l">${tx('لا يوجد', 'None')}</span>`}</td><td dir="ltr" style="font-size:13px;text-align:end">${esc(X.phone)}<br>${esc(X.email)}</td><td class="num" style="color:${pc === 100 ? 'var(--green)' : '#c77700'}">${pc}%</td><td>${pd.cv ? fileLink(pd.cv, tx('عرض', 'View')) : '—'}</td><td><button class="btn sec sm" onclick="expChange('${s.n}')">${X.name ? tx('تغيير', 'Change') : tx('تكليف', 'Assign')}</button></td></tr>`; }).join('')}</tbody></table></div>`;
   else if (T.cur === 'req') body = stripPh(_pExpertsO());
   else if (T.cur === 'tasks') body = admTasksPart();
@@ -4367,6 +4368,125 @@ function skKpiPage() {
     ${rows.map(([s, k]) => `<tr class="click" style="cursor:pointer${state.kpiSel === s.n ? ';background:#f7f5fd' : ''}" onclick="state.kpiSel='${s.n}';state.kpiComp=null;render()"><td><b>${s.n}</b> ${skCell(s)}</td><td>${k.X.name ? esc(k.X.name) : `<span style="color:var(--red)">${tx('لا يوجد', 'None')}</span>`}</td>
       <td style="white-space:nowrap">${kDot(k.st)} <b style="color:${kCol[k.st]}">${kWord(k.st)}</b></td>${k.E.map(x => `<td class="num" style="white-space:nowrap">${kDot(x.c, x.d)} <span class="stat-l" dir="ltr">${x.v}</span></td>`).join('')}
       <td class="num"><span dir="ltr">${k.act} <span class="stat-l">/ ${k.reg}</span></span></td><td class="num">${k.best == null ? '<span class="stat-l">—</span>' : `<b>${k.best}</b>`}</td><td class="num">${k.tl == null ? '<span class="stat-l">—</span>' : `<span class="badge b-green">${k.tl}</span>`}</td></tr>`).join('')}</tbody></table></div>`;
+}
+
+/* ===== الخبراء الإضافيون (جولة 20): خبير مقبول غير المعتمد، يتابع متسابقيه فقط ===== */
+const XA_OUT = ['approved', 'rejected', 'withdrawn'];
+const xaList = () => Store.list('experts').filter(e => e.skill && !XA_OUT.includes(e.status || '')).sort((a, b) => String(a.skill).localeCompare(String(b.skill)) || String(a.nameAr || '').localeCompare(String(b.nameAr || '')));
+const xaOwns = (e, c) => c.skill === e.skill && (('xid' in c) ? c.xid === e.id : !!(e.ref && c.nomExpRef === e.ref));
+const xaComps = e => Store.list('competitors').filter(c => xaOwns(e, c));
+const xaAvg = a => a.length ? Math.round(a.reduce((x, y) => x + y, 0) / a.length * 10) / 10 : null;
+/* the indicators of an additional expert come from his competitors and from his own attendance; `ids` are his expert records */
+function xaStat(n, L, ids) {
+  const K = kpiSet(), t = todayISO(), act = L.filter(activeC), TL = trListDoc(n);
+  const att = act.map(c => xAtt(n, c)).filter(v => v != null), sc = act.map(c => xScore(n, c).total).filter(v => v != null), aA = xaAvg(att), sA = xaAvg(sc);
+  let past = 0, own = 0; WS_ST.forEach(st => { const d = wsDoc(n, st); (d.sessions || []).filter(x => x.date && x.date < t).forEach(x => { past++; if ((ids || []).some(id => d.xatt && d.xatt[id] && d.xatt[id][x.id])) own++; }); });
+  const tl = TL ? L.filter(c => TL.ids.includes(c.id)).length : null;
+  const E = [
+    { t: tx('المستمرون من متسابقيه', 'Still active'), c: kRate(act.length, L.length), v: L.length ? `${act.length} / ${L.length}` : '—', d: tx('المستمرون من المتسابقين المرتبطين به', 'Active among his competitors') },
+    { t: tx('حضور متسابقيه', 'Their attendance'), c: aA == null ? 'x' : aA >= 90 ? 'g' : aA >= 70 ? 'a' : 'r', v: aA == null ? '—' : Math.round(aA) + '%', d: tx(`متوسط حضور ${att.length} متسابقاً`, `Average of ${att.length}`) },
+    { t: tx('متوسط مجموعهم', 'Their average score'), c: sA == null ? 'x' : sA >= K.scoreOk ? 'g' : sA >= K.scoreWarn ? 'a' : 'r', v: sA == null ? '—' : sA, d: tx(`متوسط المجموع النهائي لـ${sc.length} متسابقاً`, `Average total of ${sc.length}`) },
+    { t: tx('في قائمة التدريب', 'On the training list'), c: tl == null ? 'x' : tl ? 'g' : 'r', v: tl == null ? '—' : `${tl} / ${TL.ids.length}`, d: tx('متسابقوه في قائمة التدريب المعتمدة', 'His competitors on the approved list') },
+    { t: tx('حضوره للورش', 'His attendance'), c: kRate(own, past), v: past ? `${own} / ${past}` : '—', d: tx('أيام الورش الماضية التي سجّل فيها حضوره', 'Past workshop days he checked in') }];
+  const m = E.filter(x => x.c !== 'x'), pts = m.reduce((a, x) => a + (x.c === 'g' ? 2 : x.c === 'a' ? 1 : 0), 0);
+  return { E, L, act, st: !L.length || !m.length ? 'x' : pts / m.length >= 1.6 ? 'g' : pts / m.length >= 1 ? 'a' : 'r' };
+}
+function xaPath(n, L) {
+  const pass = st => L.filter(c => c.res && c.res[st] && c.res[st].r === 'pass').length, TL = trListDoc(n);
+  const S = [['reg', tx('التسجيل', 'Registration'), L.length], ['eligibility', tx('الأهلية', 'Eligibility'), pass('eligibility')], ['intro', tx('الورش التعريفية', 'Intro workshops'), pass('intro')], ['knowledge', tx('الاختبار المعرفي', 'Knowledge test'), pass('knowledge')],
+    ['special', tx('الورش التخصصية', 'Specialised workshops'), pass('special')], ['practical', tx('الاختبار العملي', 'Practical test'), pass('practical')], ['list', tx('قائمة التدريب', 'Training list'), TL ? L.filter(c => TL.ids.includes(c.id)).length : null]];
+  const act = L.filter(activeC); let cur = S.findIndex(x => STG.includes(x[0]) && act.some(c => c.stage === x[0])); if (cur < 0) cur = TL || act.some(c => c.stage === 'qualified') ? 6 : L.length ? 0 : -1;
+  return `<div class="xc-path">${S.map((x, i) => `<div class="xc-st ${cur < 0 ? '' : i < cur ? 'ok' : i === cur ? 'cur' : ''}"><div class="xc-dot" style="width:40px;height:40px;font-weight:700;font-size:15px">${x[2] == null ? '—' : x[2]}</div><b>${esc(x[1])}</b></div>`).join('')}</div>`;
+}
+function xaCard(n, c, R, key) {
+  const yr = new Date().getFullYear(), x = xScore(n, c), t = xTrainStat(n, c), age = +c.birthYear ? yr - (+c.birthYear) : null, jp = age != null && japanOk(c), out = !activeC(c);
+  return `<div class="card" style="cursor:pointer;text-align:center;padding:14px${out ? ';border-color:#f3b6b0' : ''}" onclick="state.${key}='${c.id}';render()"><b>${esc(c.nameAr || '—')}</b>
+    <div class="stat-l">${age == null ? '' : `${age} ${tx('سنة', 'y')} · <span style="color:${jp ? '#1e7a4a' : 'var(--red)'}">${jp ? tx('مؤهل لليابان', 'Japan eligible') : tx('غير مؤهل لليابان', 'Not Japan eligible')}</span>`}</div>
+    <div class="stat-l" style="margin:8px 0;color:${out ? 'var(--red)' : 'inherit'}">${out ? tx('مستبعد', 'Excluded') : esc(stgName(c.stage))}</div>
+    <div class="xl"><span>${tx('الحضور', 'Attendance')}</span><b>${x.att == null ? '—' : x.att + '%'}</b></div><div class="xl"><span>${tx('المجموع', 'Score')}</span><b>${x.total == null ? '—' : x.total}</b></div>
+    <div class="xl"><span>${tx('الترتيب', 'Rank')}</span><b>${R[c.id] || '—'}</b></div><div class="xl" style="border:0"><span>${tx('إنجاز المهام', 'Tasks done')}</span><b>${t.pct == null ? '—' : t.pct + '%'}</b></div></div>`;
+}
+const xaInd = E => `<div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px">${E.map(x => `<div title="${esc(x.d)}" style="border:1px solid var(--line);border-radius:12px;padding:12px;text-align:center"><div style="font-size:22px;font-weight:700" dir="ltr">${kDot(x.c)} ${x.v}</div><div class="stat-l">${x.t}</div></div>`).join('')}</div>`;
+const xaCards = (n, L, key) => { const R = xRanks(n, compsAt(n)); L = L.slice().sort((a, b) => (activeC(b) - activeC(a)) || (R[a.id] || 99) - (R[b.id] || 99)); return L.length ? `<div class="grid" style="grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:12px">${L.map(c => xaCard(n, c, R, key)).join('')}</div>` : `<p class="stat-l">${tx('لا متسابقين مرتبطين به.', 'No linked competitors.')}</p>`; };
+const xaBack = (h, key, label) => h.replace(`onclick="state.xc=null;render()"`, `onclick="state.${key}=null;render()"`).replace(tx('العودة للقائمة', 'Back to list'), label);
+
+/* --- شاشة المتابعة: «الخبراء الإضافيون» --- */
+function xaPage() {
+  const L = xaList(); const sel = state.xaSel && L.find(e => e.id === state.xaSel);
+  if (sel) return xaView(sel);
+  if (!L.length) return `<div class="card"><p class="stat-l">${tx('لا يوجد خبراء إضافيون.', 'No additional experts.')}</p></div>`;
+  return `<div class="tbl-wrap"><table class="bq-tbl"><thead><tr><th>${tx('المهارة', 'Skill')}</th><th>${tx('الخبير', 'Expert')}</th><th>${tx('الجهة', 'Organisation')}</th><th>${tx('الحالة', 'Status')}</th>${['المستمرون', 'حضورهم', 'متوسط المجموع', 'قائمة التدريب', 'حضوره'].map((x, i) => `<th style="font-size:12.5px">${tx(x, ['Active', 'Attendance', 'Average', 'Training list', 'His attendance'][i])}</th>`).join('')}</tr></thead><tbody>
+    ${L.map(e => { const k = xaStat(e.skill, xaComps(e), [e.id]); return `<tr class="click" style="cursor:pointer" onclick="state.xaSel='${e.id}';state.xaComp=null;render()"><td><b>${e.skill}</b> ${skCell(skill(e.skill))}</td><td><b>${esc(e.nameAr || dn(e))}</b></td><td>${esc(e.institution || e.org || '—')}</td>
+      <td style="white-space:nowrap">${kDot(k.st)} <b style="color:${kCol[k.st]}">${kWord(k.st)}</b></td>${k.E.map(x => `<td class="num" style="white-space:nowrap">${kDot(x.c, x.d)} <span class="stat-l" dir="ltr">${x.v}</span></td>`).join('')}</tr>`; }).join('')}</tbody></table></div>`;
+}
+function xaView(e) {
+  const n = e.skill, s = skill(n), L = xaComps(e), k = xaStat(n, L, [e.id]), adm = isAdminView(), X = curExpert(n);
+  if (state.xaComp) { const c = Store.get('competitors', state.xaComp); if (c && xaOwns(e, c)) return xaBack(xProfile(c, true), 'xaComp', esc(e.nameAr || '')); state.xaComp = null; }
+  return `<button class="btn sec" onclick="state.xaSel=null;render()" style="margin-bottom:12px">→ ${tx('الخبراء الإضافيون', 'Additional experts')}</button>
+  <div class="card" style="border-inline-start:5px solid ${kCol[k.st]}"><div class="wk-h" style="align-items:flex-start"><div>
+      <h2 style="margin:0;font-size:24px">${esc(e.nameAr || dn(e))} <span class="badge" style="background:${kCol[k.st]}22;color:${kCol[k.st]};vertical-align:middle">${kWord(k.st)}</span> ${badge(EXP_STATUS, e.status)}</h2>
+      <div class="xc-info"><div><span>${tx('المهارة', 'Skill')}</span><b>${n} ${esc(skName(s))}</b></div><div><span>${tx('الجوال', 'Mobile')}</span><b dir="ltr">${esc(e.phone || '—')}</b></div><div><span>${tx('البريد', 'Email')}</span><b dir="ltr">${esc(e.email || '—')}</b></div><div><span>${tx('الجهة', 'Organisation')}</span><b>${esc(e.institution || e.org || '—')}</b></div><div><span>${tx('الخبير المعتمد', 'Approved expert')}</span><b>${esc(X.name || '—')}</b></div></div></div>
+    ${adm ? `<div style="display:flex;flex-direction:column;gap:8px;min-width:190px"><button class="btn" onclick="xaLink('${e.id}')">${tx('ربط المتسابقين', 'Link competitors')}</button><button class="btn sec" onclick="xaAccount('${e.id}')">${tx('إنشاء حساب الدخول', 'Create sign-in account')}</button><button class="btn sec" onclick="xaPromote('${e.id}')">${tx('تعيينه خبيراً معتمداً', 'Make approved expert')}</button></div>` : ''}</div></div>
+  <div class="card" style="margin-top:16px"><h3>${tx('مؤشرات الخبير', 'Expert indicators')}</h3>${xaInd(k.E)}</div>
+  <div class="card" style="margin-top:16px"><h3>${tx('مسار متسابقيه', 'Path of his competitors')}</h3>${xaPath(n, L)}</div>
+  <div class="card" style="margin-top:16px"><h3>${tx('متسابقوه', 'His competitors')} <span class="badge">${L.length}</span></h3>${xaCards(n, L, 'xaComp')}</div>`;
+}
+function xaLink(id) {
+  const e = Store.get('experts', id); if (!e) return; const others = xaList().filter(x => x.id !== id && x.skill === e.skill);
+  const L = compsAt(e.skill).slice().sort((a, b) => String(a.nameAr || '').localeCompare(String(b.nameAr || '')));
+  modal(tx('ربط المتسابقين', 'Link competitors') + ' — ' + esc(e.nameAr || ''), L.length ? `<div style="max-height:55vh;overflow:auto">${L.map(c => { const o = others.find(x => xaOwns(x, c)); return `<label class="chk" style="display:flex;gap:10px;align-items:center;padding:8px 4px;border-bottom:1px solid var(--line)"><input type="checkbox" class="xa-ck" value="${c.id}" ${xaOwns(e, c) ? 'checked' : ''} style="width:18px;height:18px"><span style="flex:1"><b>${esc(c.nameAr || '—')}</b> <span class="stat-l">${activeC(c) ? esc(stgName(c.stage)) : tx('مستبعد', 'Excluded')}</span></span>${o ? `<span class="badge b-gold">${esc(o.nameAr || '')}</span>` : ''}</label>`; }).join('')}</div>` : `<p class="stat-l">${tx('لا متسابقين في هذه المهارة.', 'No competitors in this skill.')}</p>`,
+    `<button class="btn sec" onclick="closeModal()">${tx('إلغاء', 'Cancel')}</button>${L.length ? `<button class="btn" id="xa-go" onclick="xaLinkGo('${id}')">${tx('حفظ', 'Save')}</button>` : ''}`);
+}
+async function xaLinkGo(id) {
+  const e = Store.get('experts', id); if (!e) return; const b = document.getElementById('xa-go'); if (b) b.disabled = true; let k = 0;
+  for (const ck of [...document.querySelectorAll('.xa-ck')]) { const c = Store.get('competitors', ck.value); if (!c) continue; const was = xaOwns(e, c); if (was === ck.checked) continue;
+    const r = Object.assign({}, c, { xid: ck.checked ? id : '' }); delete r.id; await Store.put('competitors', c.id, r); k++; }
+  closeModal(); if (k) await auditLog(e.skill, `ربط متسابقين بالخبير الإضافي ${e.nameAr || ''}: ${k} تعديل`); toast(tx('تم الحفظ', 'Saved')); render();
+}
+async function xaAccount(id) {
+  const e = Store.get('experts', id); if (!e) return; if (!e.email) { toast(tx('لا يوجد بريد إلكتروني في سجل الخبير', 'The expert record has no email')); return; }
+  if (typeof window.ssCreateAssoc !== 'function') return; const ok = await window.ssCreateAssoc(id);
+  if (ok && !['reserve', 'former'].includes(e.status)) { const r = Object.assign({}, e, { status: 'reserve' }); delete r.id; await Store.put('experts', id, r); await auditLog(e.skill, `قبول خبير إضافي: ${e.nameAr || ''}`); }
+}
+function xaPromote(id) {
+  const e = Store.get('experts', id); if (!e) return; const X = curExpert(e.skill);
+  modal(tx('تعيين خبير معتمد', 'Make approved expert'), `<div class="xc-info" style="margin:0"><div><span>${tx('المهارة', 'Skill')}</span><b>${e.skill} ${esc(skName(skill(e.skill)))}</b></div><div><span>${tx('الخبير المعتمد الجديد', 'New approved expert')}</span><b>${esc(e.nameAr || '')}</b></div><div><span>${tx('ينتقل إلى الإضافيين', 'Moves to additional')}</span><b>${esc(X.name || '—')}</b></div></div>`,
+    `<button class="btn sec" onclick="closeModal()">${tx('إلغاء', 'Cancel')}</button><button class="btn" id="xa-pg" onclick="xaPromoteGo('${id}')">${tx('تأكيد التعيين', 'Confirm')}</button>`);
+}
+async function xaPromoteGo(id) {
+  const e = Store.get('experts', id); if (!e || !isAdminView()) return; const n = e.skill; const b = document.getElementById('xa-pg'); if (b) b.disabled = true;
+  const prev = Store.list('experts').filter(x => x.skill === n && x.status === 'approved' && x.id !== id);
+  for (const x of prev) { const r = Object.assign({}, x, { status: 'former', formerAt: todayISO() }); delete r.id; await Store.put('experts', x.id, r); }
+  const r = Object.assign({}, e, { status: 'approved', approvedAt: todayISO() }); delete r.id; await Store.put('experts', id, r);
+  await Store.put('flow', `xprof__${n}`, { nameAr: e.nameAr || '', nameEn: e.nameEn || '', phone: e.phone || '', org: e.institution || e.org || '', email: e.email || '', parts: [] });
+  try { if (window.SS_RPC) await window.SS_RPC('assoc_sync', { p_n: n }); } catch (err) {}
+  closeModal(); await auditLog(n, `تعيين خبير معتمد: ${e.nameAr || ''}${prev.length ? ' (بدلاً من ' + prev.map(x => x.nameAr || '').join('، ') + ')' : ''}`); state.xaSel = null; toast(tx('تم التعيين', 'Done')); render();
+}
+
+/* --- شاشات الخبير الإضافي نفسه: الرئيسية، متسابقيّ، بياناتي --- */
+function assocPage() {
+  const me = (typeof window.SS_ASSOC === 'function' && window.SS_ASSOC()) || []; const tab = ['home', 'comps', 'me'].includes(state.xaTab) ? state.xaTab : 'home';
+  const m0 = me[0] || {}, ids = me.map(x => x.id), skills = [...new Set(me.map(x => x.skill).filter(Boolean))];
+  const mine = n => Store.list('competitors').filter(c => c.mine && c.skill === n);
+  if (state.xaComp) { const c = Store.get('competitors', state.xaComp); if (c && c.mine) return xaBack(xProfile(c, true), 'xaComp', tx('متسابقيّ', 'My competitors')); state.xaComp = null; }
+  const tabs = `<div class="xs-tabs">${[['home', 'الرئيسية', 'Home'], ['comps', 'متسابقيّ', 'My competitors'], ['me', 'بياناتي', 'My details']].map(t => `<button class="${tab === t[0] ? 'on' : ''}" onclick="state.xaTab='${t[0]}';render()">${tx(t[1], t[2])}</button>`).join('')}</div>`;
+  const head = `<div class="ph"><div><h2>${tx('أهلاً', 'Welcome')} ${esc(m0.nameAr || '')}</h2></div></div>` + tabs;
+  if (!me.length) return head + `<div class="card"><p class="stat-l">${tx('لا يوجد سجل خبير مرتبط ببريدك.', 'No expert record is linked to your e-mail.')}</p></div>`;
+  if (tab === 'me') return head + `<div class="card"><div class="form">${fld(tx('الاسم بالعربية', 'Name (Arabic)'), `<input id="xa-n" value="${esc(m0.nameAr || '')}">`, { req: 1 })}${fld(tx('الاسم بالإنجليزية', 'Name (English)'), `<input id="xa-ne" dir="ltr" value="${esc(m0.nameEn || '')}">`)}${fld(tx('رقم الجوال', 'Mobile'), `<input id="xa-p" dir="ltr" placeholder="05XXXXXXXX" value="${esc(m0.phone || '')}">`, { req: 1 })}${fld(tx('الجهة', 'Organisation'), `<input id="xa-o" value="${esc(m0.institution || '')}">`)}${fld(tx('البريد الإلكتروني', 'Email'), `<input dir="ltr" disabled value="${esc(m0.email || '')}">`, { full: 1 })}</div>
+    <button class="btn" id="xa-sv" style="margin-top:12px" onclick="assocSave()">${tx('حفظ', 'Save')}</button></div>`;
+  const t = todayISO();
+  if (tab === 'comps') return head + skills.map(n => { const L = mine(n); return `<div class="card" style="margin-top:16px"><h3>${n} ${esc(skName(skill(n)))}</h3>${xaPath(n, L)}</div><div class="card" style="margin-top:16px"><h3>${tx('متسابقيّ', 'My competitors')} <span class="badge">${L.length}</span></h3>${xaCards(n, L, 'xaComp')}</div>`; }).join('');
+  const dates = []; skills.forEach(n => WS_ST.forEach(st => (wsDoc(n, st).sessions || []).filter(x => x.date && x.date >= t).forEach(x => dates.push({ d: x.date, t: (x.title || stgName(st)), h: [x.t1, x.t2].filter(Boolean).join(' – '), n }))));
+  dates.sort((a, b) => a.d.localeCompare(b.d));
+  return head + skills.map(n => `<div class="card" style="margin-top:16px"><h3>${n} ${esc(skName(skill(n)))}</h3>${xaInd(xaStat(n, mine(n), ids).E)}</div>`).join('') +
+    `<div class="card" style="margin-top:16px"><h3>${tx('المواعيد القادمة', 'Upcoming dates')}</h3>${dates.length ? `<div class="tbl-wrap"><table class="bq-tbl"><tbody>${dates.slice(0, 12).map(x => `<tr><td class="num" style="white-space:nowrap">${fmtDate(x.d)}</td><td><b>${esc(x.t)}</b></td><td dir="ltr" class="num">${esc(x.h)}</td></tr>`).join('')}</tbody></table></div>` : `<p class="stat-l">${tx('لا مواعيد قادمة.', 'Nothing scheduled.')}</p>`}</div>`;
+}
+async function assocSave() {
+  const v = id => (document.getElementById(id).value || '').trim(); const p = { nameAr: v('xa-n'), nameEn: v('xa-ne'), phone: v('xa-p'), institution: v('xa-o') };
+  if (!p.nameAr) { toast(tx('أدخل الاسم', 'Enter the name')); return; } if (!PHONE_RE.test(p.phone)) { toast(tx('رقم الجوال: 10 أرقام يبدأ بـ 05.', 'Mobile: 10 digits starting with 05.')); return; }
+  const b = document.getElementById('xa-sv'); if (b) b.disabled = true; const r = await window.SS_RPC('assoc_save', { p });
+  if (r.error || r.data !== 'ok') { toast(tx('تعذّر الحفظ', 'Could not save')); if (b) b.disabled = false; return; }
+  (window.SS_ASSOC() || []).forEach(x => Object.assign(x, p)); toast(tx('تم الحفظ', 'Saved')); render();
 }
 
 /* ---------- 3. المتسابقون ---------- */

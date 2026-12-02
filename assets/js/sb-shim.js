@@ -63,8 +63,8 @@
                   if (data.length < step) break; from += step;
                 }
                 // executive management: no row access at all; one function returns a reduced, read-only copy
-                if (AUTH.ok() && AUTH.profile.role === 'viewer' && (col === 'competitors' || col === 'experts' || col === 'flow')) {
-                  try { VIEW.p = VIEW.p || sb.rpc('viewer_data'); const v = await VIEW.p; if (!v.error && v.data && v.data.ok) (v.data[col] || []).forEach(x => { if (x && ID_OK.test(x.id)) map.set(x.id, { id: x.id, data: x.data }); }); } catch (e) {}
+                if (AUTH.ok() && (AUTH.profile.role === 'viewer' || AUTH.profile.role === 'assoc') && (col === 'competitors' || col === 'experts' || col === 'flow')) {
+                  try { VIEW.p = VIEW.p || sb.rpc(AUTH.profile.role === 'assoc' ? 'assoc_data' : 'viewer_data'); const v = await VIEW.p; if (!v.error && v.data && v.data.ok && Array.isArray(v.data.me)) VIEW.me = v.data.me.map(x => Object.assign({ id: x.id }, x.data)); if (!v.error && v.data && v.data.ok) (v.data[col] || []).forEach(x => { if (x && ID_OK.test(x.id)) map.set(x.id, { id: x.id, data: x.data }); }); } catch (e) {}
                 }
                 // the files list and the final evaluation are hidden from experts / competitors; the database returns their own share
                 if (col === 'flow' && AUTH.ok() && (AUTH.profile.role === 'expert' || AUTH.profile.role === 'competitor')) {
@@ -168,6 +168,7 @@
     let j = null; try { j = await r.json(); } catch (e) {}
     return { ok: r.ok, status: r.status, body: j || {} };
   };
+  window.SS_ASSOC = () => VIEW.me || [];
   window.SS_RPC = async function (name, args) { if (!sb) return { error: { message: 'offline' } }; return sb.rpc(name, args); };
   /* a visitor with a started practical-test link uploads the solution; the storage rule checks the link */
   window.SS_EXAM_UP = async function (path, file) { if (!sb) return false; const r = await sb.storage.from('files').upload(path, file, { contentType: 'application/octet-stream', upsert: false }); return !r.error; };
