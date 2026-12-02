@@ -30,7 +30,7 @@
   AUTH.reloadProfile = loadProfile;
 
   /* ---------- db: collection(c).onSnapshot / doc(id).set / doc(id).delete ---------- */
-  const KTK = {};
+  const KTK = {}, VIEW = {};
   const ID_OK = /^[^'"<>&\\`\s]{1,200}$/;   // a document id never carries quotes, markup or spaces
   // visitors' registration files live in their own bucket; older ones stay where they were
   const signed = async path => {
@@ -61,6 +61,10 @@
                   if (error) throw error;
                   data.forEach(r => { if (ID_OK.test(r.id)) map.set(r.id, r); });
                   if (data.length < step) break; from += step;
+                }
+                // executive management: no row access at all; one function returns a reduced, read-only copy
+                if (AUTH.ok() && AUTH.profile.role === 'viewer' && (col === 'competitors' || col === 'experts' || col === 'flow')) {
+                  try { VIEW.p = VIEW.p || sb.rpc('viewer_data'); const v = await VIEW.p; if (!v.error && v.data && v.data.ok) (v.data[col] || []).forEach(x => { if (x && ID_OK.test(x.id)) map.set(x.id, { id: x.id, data: x.data }); }); } catch (e) {}
                 }
                 // the files list and the final evaluation are hidden from experts / competitors; the database returns their own share
                 if (col === 'flow' && AUTH.ok() && (AUTH.profile.role === 'expert' || AUTH.profile.role === 'competitor')) {

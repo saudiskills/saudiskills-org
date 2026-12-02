@@ -5,7 +5,8 @@
   const A = window.SS_AUTH, sb = window.SB;
   const P = () => A.profile;
   const role = () => (A.ok() ? P().role : null);
-  const ROLE_L = { admin: ['مدير النظام', 'Administrator'], od: ['الممثل الرسمي', 'Official Delegate'], expert: ['خبير', 'Expert'], competitor: ['متسابق', 'Competitor'] };
+  const ROLE_L = { admin: ['مدير النظام', 'Administrator'], od: ['الممثل الرسمي', 'Official Delegate'], expert: ['خبير', 'Expert'], competitor: ['متسابق', 'Competitor'], viewer: ['الإدارة التنفيذية', 'Executive management'] };
+  window.SS_ROLE = () => (A.ok() ? P().role : null);
   const rl = r => (ROLE_L[r] ? tx(ROLE_L[r][0], ROLE_L[r][1]) : r);
   const TEMP_H = 72;
   const tempExpired = () => P() && P().must_change && (Date.now() - new Date(P().temp_set_at).getTime()) / 36e5 > TEMP_H;
@@ -202,6 +203,9 @@
     if (!P().active) return shell(disabledScreen());
     if (P().must_change || recovery) return shell(changeScreen());
     const ro = P().role;
+    /* executive management: one read-only page (skill assessment, the skill view and the competitor card) */
+    if (ro === 'viewer') { if (r !== 'portal-view') { location.hash = '#portal-view'; return; }
+      return shell(`<section class="blk"><div class="wrap"><div class="ph"><div><h2>${tx('تقييم المهارات', 'Skill assessment')}</h2></div></div>${typeof skKpiPage === 'function' ? skKpiPage() : ''}</div></section>`); }
     if (r === 'login') { location.hash = ro === 'competitor' ? '#me-home' : '#portal'; return; }
     if (ro === 'competitor' && r.startsWith('portal')) { location.hash = '#me-home'; return; }
     if (ro !== 'competitor' && (r === 'me' || r.startsWith('me-')) && !(ROLE.admin && state.asComp)) { location.hash = '#portal'; return; }
@@ -266,11 +270,11 @@
     const cnt = r => U.filter(u => u.role === r).length;
     const allOn = F.length && F.every(u => S.sel[u.id]);
     return admHead(tx('الصلاحيات', 'Permissions'), tx('إدارة حسابات المستخدمين وأدوارهم. مدير النظام هو الممثل الفني. كل حساب جديد أو كلمة مرور يعيّنها المدير تُطلب من صاحبها تغييرها عند أول دخول.', 'Manage user accounts and roles. The administrator is the Technical Delegate. Any new account or password set by the administrator must be changed at first sign-in.')) +
-    `<div class="stats" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin-bottom:14px">${['admin', 'od', 'expert', 'competitor'].map(r => `<div class="card" style="padding:12px 14px"><div class="stat-l">${rl(r)}</div><b style="font-size:22px">${cnt(r)}</b></div>`).join('')}</div>
+    `<div class="stats" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin-bottom:14px">${['admin', 'od', 'expert', 'competitor', 'viewer'].map(r => `<div class="card" style="padding:12px 14px"><div class="stat-l">${rl(r)}</div><b style="font-size:22px">${cnt(r)}</b></div>`).join('')}</div>
     <div class="card"><div class="wk-h" style="flex-wrap:wrap;gap:8px"><h3 style="margin:0">${tx('المستخدمون', 'Users')} (${F.length}${F.length !== U.length ? ' / ' + U.length : ''})</h3>
       <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
         <input class="sel-status" style="min-width:200px" placeholder="${tx('بحث بالاسم أو البريد أو المهارة', 'Search name, email or skill')}" value="${esc(S.q)}" oninput="state.ssU.q=this.value;clearTimeout(window.__ssq);window.__ssq=setTimeout(()=>{render();const e=document.getElementById('ss-q');if(e){e.focus();e.setSelectionRange(e.value.length,e.value.length)}},250)" id="ss-q">
-        <select class="sel-status" onchange="state.ssU.fr=this.value;render()"><option value="">${tx('كل الأدوار', 'All roles')}</option>${['admin', 'od', 'expert', 'competitor'].map(r => `<option value="${r}" ${S.fr === r ? 'selected' : ''}>${rl(r)}</option>`).join('')}</select>
+        <select class="sel-status" onchange="state.ssU.fr=this.value;render()"><option value="">${tx('كل الأدوار', 'All roles')}</option>${['admin', 'od', 'expert', 'competitor', 'viewer'].map(r => `<option value="${r}" ${S.fr === r ? 'selected' : ''}>${rl(r)}</option>`).join('')}</select>
         <select class="sel-status" onchange="state.ssU.fs=this.value;render()"><option value="">${tx('كل الحالات', 'All statuses')}</option>${Object.keys(ST_L).map(k => `<option value="${k}" ${S.fs === k ? 'selected' : ''}>${tx(ST_L[k][0], ST_L[k][1])}</option>`).join('')}</select>
         <button class="btn sec sm" onclick="ssReload()">${tx('تحديث', 'Refresh')}</button>
         <button class="btn sec sm" onclick="ssBackup()">${tx('تنزيل نسخة احتياطية', 'Download backup')}</button>
@@ -289,7 +293,7 @@
       ${F.map(u => { const me = A.session && u.id === A.session.user.id; return `<tr${S.sel[u.id] ? ' style="background:#f7f5fd"' : ''}>
         <td><input type="checkbox" ${S.sel[u.id] ? 'checked' : ''} onchange="state.ssU.sel['${u.id}']=this.checked;render()"></td>
         <td>${esc(u.name || '')}${me ? ` <span class="badge">${tx('أنت', 'You')}</span>` : ''}</td><td dir="ltr">${esc(u.email)}</td>
-        <td><select class="sel-status" ${me ? 'disabled' : ''} onchange="ssRow('${u.id}',this.value)">${['admin', 'od', 'expert', 'competitor'].map(r => `<option value="${r}" ${u.role === r ? 'selected' : ''}>${rl(r)}</option>`).join('')}</select></td>
+        <td><select class="sel-status" ${me ? 'disabled' : ''} onchange="ssRow('${u.id}',this.value)">${['admin', 'od', 'expert', 'competitor', 'viewer'].map(r => `<option value="${r}" ${u.role === r ? 'selected' : ''}>${rl(r)}</option>`).join('')}</select></td>
         <td>${u.role === 'expert' ? `<button class="btn sec sm" onclick="ssSkDlg('${u.id}')">${(u.skills || []).join('، ') || tx('حدّد', 'Set')}</button>` : u.role === 'competitor' ? esc((u.skills || [])[0] || (Store.get('competitors', u.cid) || {}).skill || '—') : `<span class="stat-l">${tx('كل المهارات', 'All skills')}</span>`}</td>
         <td>${stBadge(u)}</td><td class="num">${fmtDT(u.last_sign_in_at)}</td>
         <td style="white-space:nowrap">${me ? '' : `<button class="btn sec sm" onclick="state.ssU.sel={'${u.id}':true};ssPwDlg()">${tx('كلمة المرور', 'Password')}</button> <button class="btn sec sm" onclick="ssBulk('${u.active ? 'disable' : 'enable'}',['${u.id}'])">${u.active ? tx('تعطيل', 'Disable') : tx('تفعيل', 'Enable')}</button>`}</td></tr>`; }).join('')}
@@ -298,7 +302,7 @@
     <div class="card" style="margin-top:16px"><h3>${tx('إضافة مستخدم', 'Add a user')}</h3><div class="form">
       ${fld(tx('الاسم', 'Name'), '<input id="su-n">')}
       ${fld(tx('البريد الإلكتروني', 'Email'), '<input id="su-e" type="email" dir="ltr">')}
-      ${fld(tx('الدور', 'Role'), `<select id="su-r" onchange="state.ssRole=this.value;render()">${['expert', 'competitor', 'od', 'admin'].map(r => `<option value="${r}" ${(state.ssRole || 'expert') === r ? 'selected' : ''}>${rl(r)}</option>`).join('')}</select>`)}
+      ${fld(tx('الدور', 'Role'), `<select id="su-r" onchange="state.ssRole=this.value;render()">${['expert', 'competitor', 'od', 'viewer', 'admin'].map(r => `<option value="${r}" ${(state.ssRole || 'expert') === r ? 'selected' : ''}>${rl(r)}</option>`).join('')}</select>`)}
       ${(state.ssRole || 'expert') === 'competitor' ? fld(tx('سجل المتسابق', 'Competitor record'), `<select id="su-c"><option value="">—</option>${Store.list('competitors').slice().sort((a, b) => (a.skill || '').localeCompare(b.skill || '')).map(c => `<option value="${c.id}">${esc(c.skill || '')} · ${esc(c.nameAr || c.email || c.id)}</option>`).join('')}</select>`) : ''}
       ${(state.ssRole || 'expert') === 'expert' ? fld(tx('المهارة/المهارات', 'Skill(s)'), skOpts([], true), { full: 1 }) : ''}
     </div><div class="toolbar" style="margin-top:10px"><button class="btn" id="su-go" onclick="ssCreate()">${tx('إنشاء الحساب', 'Create account')}</button><span class="stat-l">${tx('تظهر لك كلمة مؤقتة عشوائية مرة واحدة لتبلّغها للمستخدم.', 'A random one-time password is shown to you once.')}</span></div></div>
