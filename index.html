@@ -3171,7 +3171,7 @@ function xHomeActions(n) {
     A.push({ txt: t.title, due: t.due || '', late: st[0] === 'late', soon: st[0] === 'soon', btn: t.auto ? `<button class="btn sm" onclick="${go(t.auto)}">${tx('افتح', 'Open')}</button>` : `<button class="btn sec sm" onclick="xtMark('${n}','${t.id}')">${tx('تم', 'Done')}</button>` }); });
   const pct = xpPct(xpDoc(n)); if (pct < 100 && !autos.profile) A.push({ txt: tx(`أكمل بياناتك (${pct}%)`, `Complete your details (${pct}%)`), due: '', btn: `<button class="btn sm" onclick="${go('profile')}">${tx('افتح', 'Open')}</button>` });
   xTasks(n).forEach(t => { if (autos[t[1]]) return; A.push({ txt: t[0], due: '', btn: `<button class="btn sm" onclick="${go(t[1])}">${tx('افتح', 'Open')}</button>` }); });
-  const nat = Store.get('natlist', n); if ((nat && nat.status === 'open') || Store.list('boq').some(b => b.n === n && b.status === 'open')) A.push({ txt: tx('عبّئ متطلبات المهارة من التجهيزات والكميات', 'Fill in the skill\'s equipment and quantities'), due: '', btn: `<button class="btn sm" onclick="${go('equip')}">${tx('افتح', 'Open')}</button>` });
+  const nat = Store.get('natlist', n); if ((nat && nat.status === 'open') || Store.list('boq').some(b => b.n === n && b.status === 'open' && (b.asgKind || 'x') !== 'w')) A.push({ txt: tx('عبّئ متطلبات المهارة من التجهيزات والكميات', 'Fill in the skill\'s equipment and quantities'), due: '', btn: `<button class="btn sm" onclick="${typeof xbqMine === 'function' && xbqMine(n).length ? "location.hash='#portal-xboq'" : go('equip')}">${tx('افتح', 'Open')}</button>` });
   const rank = a => a.late ? 0 : a.due ? 1 : 2;
   return A.map((a, i) => [a, i]).sort((x, y) => rank(x[0]) - rank(y[0]) || (x[0].due || '').localeCompare(y[0].due || '') || x[1] - y[1]).map(x => x[0]);
 }

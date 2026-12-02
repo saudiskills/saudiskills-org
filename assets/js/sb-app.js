@@ -777,8 +777,6 @@
   if (typeof ADM_PAGES === 'object' && ADM_PAGES) ADM_PAGES.national = admNational;
   const hostNote = n => { const x = hostOf(n); return x.host ? `<div class="conn b-blue" style="margin-bottom:12px">${tx('مقر استضافة المسابقة المحلية للمهارة', 'Local competition venue for skill')} ${esc(n)}: <b>${esc(x.host)}</b></div>` : ''; };
   const afterMain = (h, add) => { if (!add) return h; const i = h.indexOf('<main>'); return i >= 0 ? h.slice(0, i + 6) + add + h.slice(i + 6) : add + h; };
-  if (typeof pXHome === 'function') { const _xh = pXHome; pXHome = function () { let h = _xh.apply(this, arguments); try { h = afterMain(h, (viewerSkills() || []).map(hostNote).join('')); } catch (e) {} return h; }; }
-  if (typeof meHome === 'function') { const _mh = meHome; meHome = function (c) { let h = _mh.apply(this, arguments); try { h = afterMain(h, c && c.skill ? hostNote(c.skill) : ''); } catch (e) {} return h; }; }
 
   /* ---------- Large files (> 50 MB) go to Google Drive: administrator / delegate only, resumable upload, one folder per skill,
      shared by link. The site asks Google only for the files it creates itself (drive.file). Folder ids are kept in
