@@ -242,93 +242,144 @@
   state.ssU = { list: null, log: null, loading: false, sel: {}, q: '', fr: '', fs: '' };
   async function loadUsers() {
     state.ssU.loading = true;
-    const [u, l] = await Promise.all([sb.rpc('admin_list_users'), sb.from('role_log').select('*').order('at', { ascending: false }).limit(80)]);
+    const [u, l] = await Promise.all([sb.rpc('account_list'), role() === 'admin' ? sb.from('role_log').select('*').order('at', { ascending: false }).limit(80) : Promise.resolve({ data: [] })]);
     if (u.error) toast(tx('تعذّر تحميل المستخدمين', 'Could not load users') + ' (' + u.error.message + ')');
-    state.ssU.list = u.data || []; state.ssU.log = l.data || []; state.ssU.loading = false; scheduleRender();
+    state.ssU.list = Array.isArray(u.data) ? u.data : []; state.ssU.log = l.data || []; state.ssU.loading = false; scheduleRender();
   }
-  const reloadUsers = () => { state.ssU.list = null; state.ssU.sel = {}; render(); };
   const skOpts = (sel, multi, name) => `<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:6px 14px;max-height:240px;overflow:auto">${allSk().map(s => `<label style="display:flex!important;flex-direction:row!important;align-items:center;gap:8px;font-weight:400;font-size:13.5px;margin:0"><input style="width:16px;height:16px;flex:none" type="${multi ? 'checkbox' : 'radio'}" name="${name || 'ssk'}" value="${s.n}" ${sel.includes(s.n) ? 'checked' : ''}><span>${s.n} ${esc(skName(s))}</span></label>`).join('')}</div>`;
   const uStatus = u => !u.active ? 'off' : u.must_change ? ((Date.now() - new Date(u.temp_set_at).getTime()) / 36e5 > TEMP_H ? 'exp' : 'wait') : 'on';
   const ST_L = { on: ['نشط', 'Active', 'b-green'], wait: ['بانتظار تغيير كلمة المرور', 'Must change password', 'b-amber'], exp: ['انتهت الكلمة المؤقتة', 'Temporary password expired', 'b-red'], off: ['معطّل', 'Disabled', 'b-red'] };
   const stBadge = u => { const s = ST_L[uStatus(u)]; return `<span class="badge ${s[2]}">${tx(s[0], s[1])}</span>`; };
   const fmtDT = d => d ? esc(String(d).slice(0, 16).replace('T', ' ')) : '—';
   const WHY = { self: ['حسابك', 'your own account'], last_admin: ['آخر مدير نظام', 'last administrator'], no_skill: ['لا توجد مهارة', 'no skill'], no_record: ['لا يوجد طلب تسجيل بالبريد نفسه', 'no registration with this email'] };
-  function report(res, okMsg) {
-    const d = res && res.data; const err = res && (res.error ? res.error.message : d && d.error);
-    if (err) { toast(errMsg(err)); return false; }
-    const sk = (d && d.skipped) || [];
-    if (sk.length) modal(tx('نتيجة التنفيذ', 'Result'), `<p>${tx('نُفّذ على', 'Applied to')} ${d.done}. ${tx('لم يُنفّذ على:', 'Skipped:')}</p><ul>${sk.map(x => `<li dir="ltr" style="text-align:start">${esc(x.email)} — ${tx((WHY[x.why] || [x.why, x.why])[0], (WHY[x.why] || [x.why, x.why])[1])}</li>`).join('')}</ul>`, `<button class="btn" onclick="closeModal()">${tx('حسناً', 'OK')}</button>`);
-    else toast(okMsg || tx('تم', 'Done'));
-    return true;
-  }
   const filtered = () => {
     const S = state.ssU, q = (S.q || '').trim().toLowerCase();
-    return (S.list || []).filter(u => (!S.fr || u.role === S.fr) && (!S.fs || uStatus(u) === S.fs) &&
-      (!q || (u.email || '').toLowerCase().includes(q) || (u.name || '').toLowerCase().includes(q) || (u.skills || []).join(',').includes(q)));
+    return (S.list || []).filter(u => (!S.fr || u.role === S.fr) &&
+      (!q || (u.email || '').toLowerCase().includes(q) || (u.name || '').toLowerCase().includes(q) || (u.title || '').toLowerCase().includes(q) || (u.skills || []).join(',').includes(q)));
   };
-  const selIds = () => Object.keys(state.ssU.sel).filter(k => state.ssU.sel[k]);
 
   function usersPage() {
-    if (role() === 'od') return admHead(tx('الصلاحيات', 'Permissions'), '') + staffCard();
-    if (role() !== 'admin') return emptyBox(tx('لمدير النظام فقط', 'Administrator only'), '');
+    const od = role() === 'od';
+    if (!od && role() !== 'admin') return emptyBox(tx('لمدير النظام فقط', 'Administrator only'), '');
     if (!state.ssU.list && !state.ssU.loading) loadUsers();
-    const S = state.ssU, U = S.list || [], F = filtered(), sel = selIds();
+    const S = state.ssU, U = S.list || [], F = filtered();
     const byEmail = new Set(U.map(u => (u.email || '').toLowerCase()));
-    const sugE = Store.list('experts').filter(e => e.status === 'approved' && e.email && !byEmail.has(e.email.toLowerCase()));
-    const sugC = Store.list('competitors').filter(c => needsAcc(c) && !byEmail.has(c.email.toLowerCase()));
-    const cnt = r => U.filter(u => u.role === r).length;
-    const allOn = F.length && F.every(u => S.sel[u.id]);
-    return admHead(tx('الصلاحيات', 'Permissions'), tx('إدارة حسابات المستخدمين وأدوارهم. مدير النظام هو الممثل الفني. كل حساب جديد أو كلمة مرور يعيّنها المدير تُطلب من صاحبها تغييرها عند أول دخول.', 'Manage user accounts and roles. The administrator is the Technical Delegate. Any new account or password set by the administrator must be changed at first sign-in.')) +
-    staffCard() +
-    `<div class="stats" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin-bottom:14px">${['admin', 'od', 'expert', 'assoc', 'competitor', 'viewer'].map(r => `<div class="card" style="padding:12px 14px"><div class="stat-l">${rl(r)}</div><b style="font-size:22px">${cnt(r)}</b></div>`).join('')}</div>
-    <div class="card"><div class="wk-h" style="flex-wrap:wrap;gap:8px"><h3 style="margin:0">${tx('المستخدمون', 'Users')} (${F.length}${F.length !== U.length ? ' / ' + U.length : ''})</h3>
+    const sugE = od ? [] : Store.list('experts').filter(e => e.status === 'approved' && e.email && !byEmail.has(e.email.toLowerCase()));
+    const sugC = od ? [] : Store.list('competitors').filter(c => needsAcc(c) && !byEmail.has(c.email.toLowerCase()));
+    const myId = A.session && A.session.user.id;
+    const roleCell = u => u.role === 'viewer' ? esc(u.title || uRoleL('viewer')) : rl(u.role);
+    const skCell = u => u.role === 'expert' || u.role === 'assoc' || u.role === 'competitor' ? esc((u.skills || []).join('، ') || (u.role === 'competitor' ? ((Store.get('competitors', u.cid) || {}).skill || '') : '')) || '—' : '—';
+    return admHead(tx('الصلاحيات', 'Permissions'), '') +
+    `<div class="card"><div class="wk-h" style="flex-wrap:wrap;gap:8px">
       <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
-        <input class="sel-status" style="min-width:200px" placeholder="${tx('بحث بالاسم أو البريد أو المهارة', 'Search name, email or skill')}" value="${esc(S.q)}" oninput="state.ssU.q=this.value;clearTimeout(window.__ssq);window.__ssq=setTimeout(()=>{render();const e=document.getElementById('ss-q');if(e){e.focus();e.setSelectionRange(e.value.length,e.value.length)}},250)" id="ss-q">
-        <select class="sel-status" onchange="state.ssU.fr=this.value;render()"><option value="">${tx('كل الأدوار', 'All roles')}</option>${['admin', 'od', 'expert', 'assoc', 'competitor', 'viewer'].map(r => `<option value="${r}" ${S.fr === r ? 'selected' : ''}>${rl(r)}</option>`).join('')}</select>
-        <select class="sel-status" onchange="state.ssU.fs=this.value;render()"><option value="">${tx('كل الحالات', 'All statuses')}</option>${Object.keys(ST_L).map(k => `<option value="${k}" ${S.fs === k ? 'selected' : ''}>${tx(ST_L[k][0], ST_L[k][1])}</option>`).join('')}</select>
-        <button class="btn sec sm" onclick="ssReload()">${tx('تحديث', 'Refresh')}</button>
-        <button class="btn sec sm" onclick="ssBackup()">${tx('تنزيل نسخة احتياطية', 'Download backup')}</button>
-        <button class="btn sec sm" onclick="ssSnaps()">${tx('النسخ اليومية', 'Daily snapshots')}</button>
-      </div></div>
-    ${sel.length ? `<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;background:#f4f1fb;border:1px solid #ddd5f3;border-radius:12px;padding:10px 12px;margin:10px 0">
-      <b>${tx('المحدَّدون:', 'Selected:')} ${sel.length}</b>
-      <button class="btn sm" onclick="ssRoleDlg()">${tx('منح دور', 'Grant role')}</button>
-      <button class="btn sec sm" onclick="ssPwDlg()">${tx('تعيين كلمة المرور', 'Set password')}</button>
-      <button class="btn sec sm" onclick="ssBulk('enable')">${tx('تفعيل', 'Enable')}</button>
-      <button class="btn sec sm" onclick="ssBulk('disable')">${tx('تعطيل', 'Disable')}</button>
-      <button class="btn sec sm" onclick="state.ssU.sel={};render()">${tx('إلغاء التحديد', 'Clear selection')}</button></div>` : ''}
-    ${S.loading && !U.length ? `<p class="stat-l">${tx('جارٍ التحميل…', 'Loading…')}</p>` : `<div class="tbl-wrap"><table class="bq-tbl"><thead><tr>
-      <th style="width:34px"><input type="checkbox" ${allOn ? 'checked' : ''} onchange="ssSelAll(this.checked)" title="${tx('تحديد الكل', 'Select all')}"></th>
-      <th>${tx('الاسم', 'Name')}</th><th>${tx('البريد', 'Email')}</th><th>${tx('الدور', 'Role')}</th><th>${tx('المهارات', 'Skills')}</th><th>${tx('الحالة', 'Status')}</th><th>${tx('آخر دخول', 'Last sign-in')}</th><th></th></tr></thead><tbody>
-      ${F.map(u => { const me = A.session && u.id === A.session.user.id; return `<tr${S.sel[u.id] ? ' style="background:#f7f5fd"' : ''}>
-        <td><input type="checkbox" ${S.sel[u.id] ? 'checked' : ''} onchange="state.ssU.sel['${u.id}']=this.checked;render()"></td>
-        <td>${esc(u.name || '')}${me ? ` <span class="badge">${tx('أنت', 'You')}</span>` : ''}</td><td dir="ltr">${esc(u.email)}</td>
-        <td><select class="sel-status" ${me ? 'disabled' : ''} onchange="ssRow('${u.id}',this.value)">${['admin', 'od', 'expert', 'assoc', 'competitor', 'viewer'].map(r => `<option value="${r}" ${u.role === r ? 'selected' : ''}>${rl(r)}</option>`).join('')}</select></td>
-        <td>${u.role === 'expert' ? `<button class="btn sec sm" onclick="ssSkDlg('${u.id}')">${(u.skills || []).join('، ') || tx('حدّد', 'Set')}</button>` : u.role === 'competitor' ? esc((u.skills || [])[0] || (Store.get('competitors', u.cid) || {}).skill || '—') : `<span class="stat-l">${tx('كل المهارات', 'All skills')}</span>`}</td>
+        <input id="ss-q" class="sel-status" style="min-width:220px" placeholder="${tx('بحث بالاسم أو البريد أو المهارة', 'Search name, email or skill')}" value="${esc(S.q)}" oninput="state.ssU.q=this.value;clearTimeout(window.__ssq);window.__ssq=setTimeout(()=>{render();const e=document.getElementById('ss-q');if(e){e.focus();e.setSelectionRange(e.value.length,e.value.length)}},250)">
+        ${od ? '' : `<select class="sel-status" onchange="state.ssU.fr=this.value;render()"><option value="">${tx('كل الأدوار', 'All roles')} (${U.length})</option>${UROLES.map(r => `<option value="${r}" ${S.fr === r ? 'selected' : ''}>${uRoleL(r)} (${U.filter(u => u.role === r).length})</option>`).join('')}</select>`}
+      </div>
+      <button class="btn" onclick="ssUserDlg()">+ ${tx('إضافة مستخدم', 'Add user')}</button></div>
+    ${S.loading && !U.length ? `<p class="stat-l">${tx('جارٍ التحميل…', 'Loading…')}</p>` : `<div class="tbl-wrap" style="margin-top:12px"><table class="bq-tbl"><thead><tr>
+      <th>${tx('الاسم', 'Name')}</th><th>${tx('البريد', 'Email')}</th><th>${tx('الدور', 'Role')}</th><th>${tx('المهارة', 'Skill')}</th><th>${tx('الحالة', 'Status')}</th><th>${tx('آخر دخول', 'Last sign-in')}</th><th></th></tr></thead><tbody>
+      ${F.map(u => `<tr><td>${esc(u.name || '')}${u.id === myId ? ` <span class="badge">${tx('أنت', 'You')}</span>` : ''}</td><td dir="ltr">${esc(u.email)}</td><td>${roleCell(u)}</td><td>${skCell(u)}</td>
         <td>${stBadge(u)}</td><td class="num">${fmtDT(u.last_sign_in_at)}</td>
-        <td style="white-space:nowrap">${me ? '' : `<button class="btn sec sm" onclick="state.ssU.sel={'${u.id}':true};ssPwDlg()">${tx('كلمة المرور', 'Password')}</button> <button class="btn sec sm" onclick="ssBulk('${u.active ? 'disable' : 'enable'}',['${u.id}'])">${u.active ? tx('تعطيل', 'Disable') : tx('تفعيل', 'Enable')}</button>`}</td></tr>`; }).join('')}
+        <td><button class="btn sec sm" onclick="ssUserDlg('${u.id}')">${tx('تعديل', 'Edit')}</button></td></tr>`).join('') || `<tr><td colspan="7" class="stat-l">${tx('لا توجد نتائج', 'No results')}</td></tr>`}
       </tbody></table></div>`}</div>
-
-    <div class="card" style="margin-top:16px"><h3>${tx('إضافة مستخدم', 'Add a user')}</h3><div class="form">
-      ${fld(tx('الاسم', 'Name'), '<input id="su-n">')}
-      ${fld(tx('البريد الإلكتروني', 'Email'), '<input id="su-e" type="email" dir="ltr">')}
-      ${fld(tx('الدور', 'Role'), `<select id="su-r" onchange="state.ssRole=this.value;render()">${['expert', 'assoc', 'competitor', 'od', 'viewer', 'admin'].map(r => `<option value="${r}" ${(state.ssRole || 'expert') === r ? 'selected' : ''}>${rl(r)}</option>`).join('')}</select>`)}
-      ${(state.ssRole || 'expert') === 'competitor' ? fld(tx('سجل المتسابق', 'Competitor record'), `<select id="su-c"><option value="">—</option>${Store.list('competitors').slice().sort((a, b) => (a.skill || '').localeCompare(b.skill || '')).map(c => `<option value="${c.id}">${esc(c.skill || '')} · ${esc(c.nameAr || c.email || c.id)}</option>`).join('')}</select>`) : ''}
-      ${(state.ssRole || 'expert') === 'expert' ? fld(tx('المهارة/المهارات', 'Skill(s)'), skOpts([], true), { full: 1 }) : ''}
-    </div><div class="toolbar" style="margin-top:10px"><button class="btn" id="su-go" onclick="ssCreate()">${tx('إنشاء الحساب', 'Create account')}</button><span class="stat-l">${tx('تظهر لك كلمة مؤقتة عشوائية مرة واحدة لتبلّغها للمستخدم.', 'A random one-time password is shown to you once.')}</span></div></div>
-
-    ${sugE.length || sugC.length ? `<div class="card" style="margin-top:16px"><div class="wk-h"><h3 style="margin:0">${tx('حسابات مقترحة', 'Suggested accounts')} (${sugE.length + sugC.length})</h3><button class="btn sec" onclick="ssCreateAll()">${tx('إنشاء الكل', 'Create all')}</button></div>
-      <p class="stat-l">${tx('خبراء معتمدون ومتسابقون متأهلون ليس لهم حسابات بعد.', 'Approved experts and qualified competitors without accounts.')}</p>
-      <div class="tbl-wrap"><table class="bq-tbl"><tbody>${sugE.map(e => `<tr><td>${rl('expert')}</td><td>${esc(e.nameAr || '')}</td><td dir="ltr">${esc(e.email)}</td><td>${esc(e.skill || '')}</td><td><button class="btn sec sm" onclick="ssCreateFrom('e','${e.id}')">${tx('إنشاء', 'Create')}</button></td></tr>`).join('')}${sugC.map(c => `<tr><td>${rl('competitor')}</td><td>${esc(c.nameAr || '')}</td><td dir="ltr">${esc(c.email)}</td><td>${esc(c.skill || '')}</td><td><button class="btn sec sm" onclick="ssCreateFrom('c','${c.id}')">${tx('إنشاء', 'Create')}</button></td></tr>`).join('')}</tbody></table></div></div>` : ''}
-
-    <div class="card" style="margin-top:16px"><h3>${tx('سجل الصلاحيات', 'Access log')}</h3><div class="tbl-wrap"><table class="bq-tbl"><tbody>${(S.log || []).map(x => `<tr><td class="num">${fmtDT(x.at)}</td><td dir="ltr">${esc(x.by_email || '')}</td><td>${esc(LOG_L[x.action] ? tx(LOG_L[x.action][0], LOG_L[x.action][1]) : x.action || '')}${x.detail && x.detail.role ? ' · ' + rl(x.detail.role) : ''}</td><td dir="ltr">${esc(x.target_email || '')}</td></tr>`).join('') || `<tr><td>${tx('لا توجد عمليات بعد', 'No activity yet')}</td></tr>`}</tbody></table></div></div>`;
+    ${sugE.length || sugC.length ? `<div class="card" style="margin-top:16px"><div class="wk-h" style="flex-wrap:wrap;gap:8px"><h3 style="margin:0">${tx('حسابات جاهزة للإنشاء', 'Ready to create')} (${sugE.length + sugC.length})</h3>
+      <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap"><label style="display:inline-flex;gap:6px;align-items:center"><input type="checkbox" id="sg-send" ${state.ssSend === false ? '' : 'checked'} onchange="state.ssSend=this.checked"> ${tx('إرسال بيانات الدخول بالبريد', 'E-mail sign-in details')}</label>${sugE.length + sugC.length > 1 ? `<button class="btn sec sm" onclick="ssCreateAll()">${tx('إنشاء الكل', 'Create all')}</button>` : ''}</div></div>
+      <div class="tbl-wrap" style="margin-top:10px"><table class="bq-tbl"><tbody>${sugE.map(e => `<tr><td>${rl('expert')}</td><td>${esc(e.nameAr || '')}</td><td dir="ltr">${esc(e.email)}</td><td>${esc(e.skill || '')}</td><td><button class="btn sec sm" onclick="ssCreateFrom('e','${e.id}')">${tx('إنشاء', 'Create')}</button></td></tr>`).join('')}${sugC.map(c => `<tr><td>${rl('competitor')}</td><td>${esc(c.nameAr || '')}</td><td dir="ltr">${esc(c.email)}</td><td>${esc(c.skill || '')}</td><td><button class="btn sec sm" onclick="ssCreateFrom('c','${c.id}')">${tx('إنشاء', 'Create')}</button></td></tr>`).join('')}</tbody></table></div></div>` : ''}
+    ${od ? '' : `<p style="margin-top:12px"><a href="javascript:void 0" onclick="ssLogDlg()">${tx('سجل الصلاحيات', 'Access log')}</a></p>`}`;
   }
+  const UROLES = ['admin', 'od', 'expert', 'assoc', 'competitor', 'viewer'];
+  const uRoleL = r => r === 'viewer' ? tx('مستخدم إداري', 'Administrative user') : rl(r);
+  const ueVal = id => ((document.getElementById(id) || {}).value || '').trim();
+  function ueExtra(r, u) {
+    if (r === 'expert') return fld(tx('المهارة', 'Skill'), skOpts(u && u.role === 'expert' ? (u.skills || []) : [], true, 'uek'), { full: 1 });
+    if (r === 'competitor' && !u) return fld(tx('سجل المتسابق', 'Competitor record'), `<select id="ue-c"><option value="">—</option>${Store.list('competitors').slice().sort((a, b) => (a.skill || '').localeCompare(b.skill || '')).map(c => `<option value="${c.id}">${esc(c.skill || '')} · ${esc(c.nameAr || c.email || c.id)}</option>`).join('')}</select>`, { full: 1 });
+    if (r === 'viewer') {
+      const t = u && u.role === 'viewer' ? (u.title || '') : '', other = t && !TITLES.includes(t), sc = u && u.role === 'viewer' ? (u.scopes || []) : ['kpi', 'comps'];
+      return fld(tx('المسمى', 'Title'), `<select id="ue-t" onchange="document.getElementById('ue-to').style.display=this.value==='__o'?'':'none';if(this.value==='مدير الورشة')document.querySelectorAll('.ue-sc').forEach(c=>{c.checked=c.value==='equip'})"><option value="">—</option>${TITLES.map(x => `<option ${t === x ? 'selected' : ''}>${x}</option>`).join('')}<option value="__o" ${other ? 'selected' : ''}>${tx('مسمى آخر', 'Other')}</option></select><input id="ue-to" placeholder="${tx('المسمى', 'Title')}" value="${other ? esc(t) : ''}" style="margin-top:6px;${other ? '' : 'display:none'}">`)
+        + fld(tx('صلاحيات الاطلاع', 'May view'), `<div style="display:flex;gap:16px;flex-wrap:wrap;padding-top:6px">${SCOPES.map(x => `<label style="display:inline-flex;gap:6px;align-items:center;white-space:nowrap"><input type="checkbox" class="ue-sc" value="${x[0]}" ${sc.includes(x[0]) ? 'checked' : ''}> ${tx(x[1], x[2])}</label>`).join('')}</div>`, { full: 1 });
+    }
+    return '';
+  }
+  window.ssUeRole = function (r) { const u = (state.ssU.list || []).find(x => x.id === state.ssUeId); const b = document.getElementById('ue-x'); if (b) b.innerHTML = ueExtra(r, u && u.role === r ? u : null); };
+  window.ssUserDlg = function (id) {
+    const od = role() === 'od', u = id ? (state.ssU.list || []).find(x => x.id === id) : null; if (id && !u) return;
+    const me = u && A.session && u.id === A.session.user.id; state.ssUeId = id || null;
+    const r0 = u ? u.role : od ? 'viewer' : 'expert';
+    const links = u && !me ? `<div style="display:flex;gap:18px;flex-wrap:wrap;margin-top:14px;padding-top:12px;border-top:1px solid #eee">
+        <a href="javascript:void 0" onclick="ssUePw('${u.id}')">${tx('إعادة تعيين كلمة المرور', 'Reset password')}</a>
+        <a href="javascript:void 0" onclick="ssUeAct('${u.id}',${!u.active})">${u.active ? tx('تعطيل الحساب', 'Disable account') : tx('تفعيل الحساب', 'Enable account')}</a>
+        ${od ? '' : `<a href="javascript:void 0" style="color:#c0392b" onclick="ssUeDel('${u.id}')">${tx('حذف الحساب', 'Delete account')}</a>`}</div>` : '';
+    modal(u ? esc(u.name || u.email) : tx('إضافة مستخدم', 'Add user'), `<div class="form">
+      ${fld(tx('الاسم', 'Name'), `<input id="ue-n" value="${esc(u ? u.name || '' : '')}">`, { req: 1 })}
+      ${fld(tx('البريد الإلكتروني', 'Email'), `<input id="ue-e" type="email" dir="ltr" value="${esc(u ? u.email : '')}" ${u && (od || me) ? 'disabled' : ''}>`, { req: 1 })}
+      ${fld(tx('رقم الجوال', 'Mobile'), `<input id="ue-p" dir="ltr" inputmode="numeric" placeholder="05XXXXXXXX" value="${esc(u ? u.phone || '' : '')}">`)}
+      ${od ? '' : fld(tx('الدور', 'Role'), `<select id="ue-r" ${me ? 'disabled' : ''} onchange="ssUeRole(this.value)">${UROLES.map(r => `<option value="${r}" ${r0 === r ? 'selected' : ''}>${uRoleL(r)}</option>`).join('')}</select>`)}
+      <div id="ue-x" style="grid-column:1/-1;display:contents">${ueExtra(r0, u)}</div>
+      ${u ? '' : `<label style="grid-column:1/-1;display:inline-flex;gap:8px;align-items:center"><input type="checkbox" id="ue-send" checked> ${tx('إرسال بيانات الدخول بالبريد', 'E-mail sign-in details')}</label>`}
+    </div>${links}`,
+      `<button class="btn sec" onclick="closeModal()">${tx('إلغاء', 'Cancel')}</button><button class="btn" id="ue-go" onclick="ssUeSave(${u ? `'${u.id}'` : ''})">${u ? tx('حفظ', 'Save') : tx('إنشاء الحساب', 'Create account')}</button>`);
+  };
+  window.ssUeSave = async function (id) {
+    const od = role() === 'od', u = id ? (state.ssU.list || []).find(x => x.id === id) : null;
+    const r = od ? 'viewer' : (u && A.session && u.id === A.session.user.id ? u.role : ueVal('ue-r'));
+    const name = ueVal('ue-n'), email = ueVal('ue-e').toLowerCase(), phone = ueVal('ue-p');
+    if (!name) { toast(errMsg('name')); return; }
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) { toast(errMsg('email')); return; }
+    if ((phone || r === 'viewer') && !/^05\d{8}$/.test(phone)) { toast(errMsg('phone')); return; }
+    const p = { name, phone, role: r };
+    if (r === 'expert') { p.skills = [...document.querySelectorAll('input[name=uek]:checked')].map(x => x.value); if (!p.skills.length) { toast(errMsg('no_skill')); return; } }
+    if (r === 'viewer') { const t0 = ueVal('ue-t'); p.title = t0 === '__o' ? ueVal('ue-to') : t0; p.scopes = [...document.querySelectorAll('.ue-sc:checked')].map(x => x.value); if (!p.title) { toast(errMsg('title')); return; } if (!p.scopes.length) { toast(errMsg('scopes')); return; } }
+    const b = document.getElementById('ue-go');
+    if (!u) {
+      if (r === 'competitor') { p.cid = ueVal('ue-c'); if (!p.cid) { toast(tx('اختر سجل المتسابق.', 'Choose the competitor record.')); return; } }
+      p.email = email; p.send = !!(document.getElementById('ue-send') || {}).checked;
+      if (b) b.disabled = true; const res = await sb.rpc('account_create', { p }); const d = res.data || {}; const err = res.error ? res.error.message : d.error;
+      if (err) { toast(errMsg(err)); if (b) b.disabled = false; return; }
+      closeModal(); afterAcc(); showPw([{ email: d.email, password: d.password, mailed: d.mailed, name }], tx('أُنشئ الحساب', 'Account created')); return;
+    }
+    if (!od && email !== (u.email || '').toLowerCase()) {
+      if (!(await confirmBox(tx(`تغيير بريد الدخول إلى ${email}؟ يدخل صاحبه بالبريد الجديد من الآن.`, `Change the sign-in email to ${email}?`)))) return;
+      p.email = email;
+    }
+    if (b) b.disabled = true; const res = await sb.rpc('account_update', { p_id: id, p }); const d = res.data || {}; const err = res.error ? res.error.message : d.error;
+    if (err) { toast(errMsg(err)); if (b) b.disabled = false; return; }
+    closeModal(); afterAcc(); toast(tx('تم الحفظ', 'Saved'));
+  };
+  function afterAcc() { state.ssU.list = null; if (typeof loadStaff === 'function') loadStaff(); render(); }
+  window.ssUePw = function (id) {
+    const u = (state.ssU.list || []).find(x => x.id === id); if (!u) return;
+    modal(tx('إعادة تعيين كلمة المرور', 'Reset password') + ' — ' + esc(u.name || u.email), `<label style="display:inline-flex;gap:8px;align-items:center"><input type="checkbox" id="pw-send" checked> ${tx('إرسال الكلمة المؤقتة بالبريد', 'E-mail the temporary password')}</label>`,
+      `<button class="btn sec" onclick="closeModal()">${tx('إلغاء', 'Cancel')}</button><button class="btn" onclick="ssUePwGo('${id}')">${tx('تنفيذ', 'Apply')}</button>`);
+  };
+  window.ssUePwGo = async function (id) {
+    const u = (state.ssU.list || []).find(x => x.id === id); const send = !!(document.getElementById('pw-send') || {}).checked; closeModal();
+    const res = await sb.rpc('account_password', { p_id: id, p_send: send }); const d = res.data || {}; const err = res.error ? res.error.message : d.error;
+    if (err) { toast(errMsg(err)); return; } afterAcc(); showPw([{ email: d.email, password: d.password, mailed: d.mailed, name: u && u.name, reset: true }], tx('كلمة مرور مؤقتة جديدة', 'New temporary password'));
+  };
+  window.ssUeAct = async function (id, on) {
+    if (!on && !(await confirmBox(tx('تعطيل الحساب؟ لن يتمكن صاحبه من الدخول.', 'Disable this account?')))) return;
+    const res = await sb.rpc('account_update', { p_id: id, p: { active: on } }); const d = res.data || {}; const err = res.error ? res.error.message : d.error;
+    if (err) { toast(errMsg(err)); return; } closeModal(); afterAcc(); toast(on ? tx('فُعّل الحساب', 'Enabled') : tx('عُطّل الحساب', 'Disabled'));
+  };
+  window.ssUeDel = function (id) {
+    const u = (state.ssU.list || []).find(x => x.id === id); if (!u) return;
+    modal(tx('حذف الحساب', 'Delete account') + ' — ' + esc(u.name || u.email), `<p>${tx('يُحذف حساب الدخول نهائياً، وتبقى بيانات الخبير أو المتسابق. للتأكيد اكتب البريد:', 'The sign-in account is deleted permanently. Type the email to confirm:')} <b dir="ltr">${esc(u.email)}</b></p><input id="del-e" dir="ltr" autocomplete="off" style="width:100%">`,
+      `<button class="btn sec" onclick="closeModal()">${tx('إلغاء', 'Cancel')}</button><button class="btn" style="background:#c0392b;border-color:#c0392b" onclick="ssUeDelGo('${id}')">${tx('حذف نهائي', 'Delete permanently')}</button>`);
+  };
+  window.ssUeDelGo = async function (id) {
+    const v = ueVal('del-e'); const res = await sb.rpc('account_delete', { p_id: id, p_confirm: v }); const d = res.data || {}; const err = res.error ? res.error.message : d.error;
+    if (err) { toast(errMsg(err)); return; } closeModal(); afterAcc(); toast(tx('حُذف الحساب', 'Account deleted'));
+  };
+  window.ssLogDlg = function () {
+    const S = state.ssU;
+    modal(tx('سجل الصلاحيات', 'Access log'), `<div class="tbl-wrap" style="max-height:60vh;overflow:auto"><table class="bq-tbl"><tbody>${(S.log || []).map(x => `<tr><td class="num">${fmtDT(x.at)}</td><td dir="ltr">${esc(x.by_email || '')}</td><td>${esc(LOG_L[x.action] ? tx(LOG_L[x.action][0], LOG_L[x.action][1]) : x.action || '')}${x.detail && x.detail.role ? ' · ' + rl(x.detail.role) : ''}</td><td dir="ltr">${esc(x.target_email || '')}</td></tr>`).join('') || `<tr><td>${tx('لا توجد عمليات بعد', 'No activity yet')}</td></tr>`}</tbody></table></div>`,
+      `<button class="btn" onclick="closeModal()">${tx('إغلاق', 'Close')}</button>`);
+  };
   /* a competitor is offered an account once qualified (or already activated); creating it is the activation */
   const needsAcc = c => !!c.email && (c.activated || (c.stage === 'qualified' && (!c.status || c.status === 'active')));
-  const LOG_L = { create: ['إنشاء حساب', 'Account created'], role: ['تغيير الدور', 'Role changed'], skills: ['تغيير المهارات', 'Skills changed'], enable: ['تفعيل', 'Enabled'], disable: ['تعطيل', 'Disabled'], set_password: ['تعيين كلمة مرور مؤقتة', 'Temporary password set'], password_changed: ['غيّر كلمة المرور', 'Changed own password'], reset_password: ['إعادة الكلمة الأولية', 'Reset to initial'] };
-  const errMsg = e => ({ exists: tx('يوجد حساب بهذا البريد.', 'An account with this email exists.'), email: tx('البريد غير صحيح.', 'Invalid email.'), forbidden: tx('لا تملك الصلاحية.', 'Not allowed.'), weak: tx('كلمة المرور ضعيفة: 8 أحرف على الأقل وفيها حرف ورقم ورمز.', 'Weak password: at least 8 characters with a letter, a number and a symbol.'), no_skill: tx('حدّد مهارة الخبير.', 'Choose the expert skill.'), no_record: tx('لا يوجد طلب تسجيل بهذا البريد.', 'No registration with this email.'), server_not_configured: tx('الخادم غير مهيأ بعد.', 'Server not configured.') }[e] || tx('تعذّر تنفيذ العملية', 'The operation failed') + ' (' + e + ')');
+  const LOG_L = { create: ['إنشاء حساب', 'Account created'], role: ['تغيير الدور', 'Role changed'], skills: ['تغيير المهارات', 'Skills changed'], enable: ['تفعيل', 'Enabled'], disable: ['تعطيل', 'Disabled'], set_password: ['تعيين كلمة مرور مؤقتة', 'Temporary password set'], password_changed: ['غيّر كلمة المرور', 'Changed own password'], reset_password: ['إعادة الكلمة الأولية', 'Reset to initial'], update: ['تعديل بيانات', 'Details updated'], delete: ['حذف حساب', 'Account deleted'], email: ['تغيير البريد', 'Email changed'], staff: ['تعديل صلاحيات الاطلاع', 'Access updated'] };
+  const errMsg = e => ({ exists: tx('يوجد حساب بهذا البريد.', 'An account with this email exists.'), email: tx('البريد غير صحيح.', 'Invalid email.'), forbidden: tx('لا تملك الصلاحية.', 'Not allowed.'), weak: tx('كلمة المرور ضعيفة: 8 أحرف على الأقل وفيها حرف ورقم ورمز.', 'Weak password: at least 8 characters with a letter, a number and a symbol.'), no_skill: tx('حدّد مهارة الخبير.', 'Choose the expert skill.'), no_record: tx('لا يوجد طلب تسجيل بهذا البريد.', 'No registration with this email.'), server_not_configured: tx('الخادم غير مهيأ بعد.', 'Server not configured.'), self: tx('لا يمكن تنفيذ ذلك على حسابك.', 'Not on your own account.'), last_admin: tx('لا يمكن: آخر مدير نظام.', 'Not allowed: last administrator.'), confirm: tx('البريد المكتوب لا يطابق.', 'The typed email does not match.'), phone: tx('رقم الجوال: 10 أرقام يبدأ بـ 05.', 'Mobile: 10 digits starting with 05.'), name: tx('أدخل الاسم.', 'Enter the name.'), title: tx('اختر المسمى.', 'Choose the title.'), scopes: tx('اختر صلاحية اطلاع واحدة على الأقل.', 'Choose at least one access area.'), not_found: tx('الحساب غير موجود.', 'Account not found.') }[e] || tx('تعذّر تنفيذ العملية', 'The operation failed') + ' (' + e + ')');
 
-  window.ssReload = reloadUsers;
   window.ssBackup = async function () {
     toast(tx('جارٍ تجهيز النسخة…', 'Preparing backup…'));
     const r = await sb.rpc('admin_export'); if (r.error) { toast(errMsg(r.error.message)); return; }
@@ -348,71 +399,21 @@
     const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(r.data)], { type: 'application/json' }));
     a.download = 'saudiskills-snapshot-' + day + '.json'; document.body.appendChild(a); a.click(); a.remove();
   };
-  window.ssSelAll = function (on) { filtered().forEach(u => { state.ssU.sel[u.id] = on; }); render(); };
-  window.ssBulk = async function (action, ids, extra) {
-    ids = ids || selIds(); if (!ids.length) return;
-    if (action === 'disable' && !(await confirmBox(tx(`تعطيل ${ids.length} حساب؟ لن يتمكن أصحابها من الدخول.`, `Disable ${ids.length} account(s)?`)))) return;
-    const res = await sb.rpc('admin_bulk', Object.assign({ p_ids: ids, p_action: action, p_role: null, p_skills: null }, extra || {}));
-    if (report(res)) reloadUsers();
-  };
-  window.ssRow = function (id, r) { ssBulk('role', [id], { p_role: r }); };
-  window.ssRoleDlg = function () {
-    const n = selIds().length;
-    modal(tx('منح دور', 'Grant role') + ` (${n})`, `<div class="form">${fld(tx('الدور', 'Role'), `<select id="sr-r" onchange="document.getElementById('sr-sk').style.display=this.value==='expert'?'':'none';document.getElementById('sr-c').style.display=this.value==='competitor'?'':'none'">${['expert', 'od', 'competitor', 'admin'].map(r => `<option value="${r}">${rl(r)}</option>`).join('')}</select>`, { full: 1 })}</div>
-      <div id="sr-sk"><p class="stat-l">${tx('المهارة: اتركها فارغة لتُؤخذ تلقائياً من سجل الخبراء لكل بريد، أو حدّد مهارة تُمنح لكل المحدَّدين.', 'Skill: leave empty to take each expert\'s skill from the experts register, or choose skills for all selected.')}</p>${skOpts([], true, 'srk')}</div>
-      <p id="sr-c" class="stat-l" style="display:none">${tx('يُربط كل حساب تلقائياً بطلب التسجيل الذي يحمل البريد نفسه، ومن ليس له طلب لا يُمنح الدور.', 'Each account is linked to the registration with the same email; accounts without one are skipped.')}</p>`,
-      `<button class="btn sec" onclick="closeModal()">${tx('إلغاء', 'Cancel')}</button><button class="btn" onclick="ssRoleGo()">${tx('تنفيذ', 'Apply')}</button>`);
-  };
-  window.ssRoleGo = async function () {
-    const r = document.getElementById('sr-r').value; const sk = [...document.querySelectorAll('input[name=srk]:checked')].map(x => x.value);
-    if (r === 'admin' && !(await confirmBox(tx('منح صلاحية مدير النظام يعطي صاحبها كل الصلاحيات. متأكد؟', 'Grant full administrator rights?')))) return;
-    closeModal(); ssBulk('role', null, { p_role: r, p_skills: r === 'expert' && sk.length ? sk : null });
-  };
-  window.ssSkDlg = function (id) {
-    const u = (state.ssU.list || []).find(x => x.id === id); if (!u) return;
-    modal(tx('مهارات الخبير', 'Expert skills') + ' — ' + esc(u.email), skOpts(u.skills || [], true, 'sek'), `<button class="btn sec" onclick="closeModal()">${tx('إلغاء', 'Cancel')}</button><button class="btn" onclick="ssSkGo('${id}')">${tx('حفظ', 'Save')}</button>`);
-  };
-  window.ssSkGo = function (id) { const sk = [...document.querySelectorAll('input[name=sek]:checked')].map(x => x.value); if (!sk.length) { toast(tx('اختر مهارة واحدة على الأقل.', 'Choose at least one skill.')); return; } closeModal(); ssBulk('skills', [id], { p_skills: sk }); };
   function showPw(list, title) {
     if (!list || !list.length) return;
-    window.__pwTxt = list.map(x => x.email + '\t' + x.password).join('\n');
-    modal(title || tx('كلمات المرور المؤقتة', 'Temporary passwords'), `<p><b>${tx('تظهر هذه الكلمات مرة واحدة فقط.', 'These passwords are shown once only.')}</b> ${tx('انسخها وبلّغ كل مستخدم بكلمته. تنتهي صلاحيتها بعد 72 ساعة، ويُطلب تغييرها عند أول دخول.', 'Copy them and tell each user. They expire after 72 hours and must be changed at first sign-in.')}</p>
-      <div class="tbl-wrap"><table class="bq-tbl"><tbody>${list.map(x => `<tr><td dir="ltr">${esc(x.email)}</td><td dir="ltr" style="font-family:monospace;font-size:15px;user-select:all">${esc(x.password)}</td></tr>`).join('')}</tbody></table></div>`,
-      `<button class="btn sec" onclick="navigator.clipboard.writeText(window.__pwTxt).then(()=>toast('${tx('نُسخت', 'Copied')}'))">${tx('نسخ الكل', 'Copy all')}</button><button class="btn" onclick="window.__pwTxt='';closeModal()">${tx('تم', 'Done')}</button>`);
+    const msg = x => `السلام عليكم${x.name ? ' ' + x.name : ''}\n${x.reset ? 'عُيّنت لحسابك في موقع المهارات السعودية كلمة مرور مؤقتة جديدة.' : 'تم إنشاء حسابك في موقع المهارات السعودية.'}\nالرابط: https://saudiskills.org\nبريد الدخول: ${x.email}\nكلمة المرور المؤقتة: ${x.password}\nيُطلب تغييرها عند أول دخول، وهي صالحة 72 ساعة.`;
+    window.__pwTxt = list.map(x => x.email + '\t' + x.password).join('\n'); window.__waTxt = list.map(msg).join('\n\n');
+    modal(title || tx('كلمات المرور المؤقتة', 'Temporary passwords'), `<div class="tbl-wrap"><table class="bq-tbl"><tbody>${list.map(x => `<tr><td dir="ltr">${esc(x.email)}</td><td dir="ltr" style="font-family:monospace;font-size:15px;user-select:all">${esc(x.password)}</td>${x.mailed === undefined ? '' : `<td>${x.mailed ? `<span class="badge b-green">${tx('أُرسلت بالبريد', 'E-mailed')}</span>` : `<span class="badge">${tx('لم تُرسل بالبريد', 'Not e-mailed')}</span>`}</td>`}</tr>`).join('')}</tbody></table></div>`,
+      `<button class="btn sec" onclick="navigator.clipboard.writeText(window.__waTxt).then(()=>toast('${tx('نُسخت الرسالة', 'Message copied')}'))">${tx('نسخ للواتساب', 'Copy for WhatsApp')}</button><button class="btn sec" onclick="navigator.clipboard.writeText(window.__pwTxt).then(()=>toast('${tx('نُسخت', 'Copied')}'))">${tx('نسخ', 'Copy')}</button><button class="btn" onclick="window.__pwTxt='';window.__waTxt='';closeModal()">${tx('تم', 'Done')}</button>`);
   }
-  window.ssPwDlg = function () {
-    const n = selIds().length;
-    modal(tx('تعيين كلمة المرور', 'Set password') + ` (${n})`, `<p class="stat-l">${tx('في الحالتين يُطلب من المستخدم تغيير كلمة المرور عند الدخول، وتُغلق جلساته المفتوحة.', 'Either way the user must change the password at sign-in and open sessions are ended.')}</p>
-      <label style="display:flex;gap:8px;align-items:center;margin:8px 0"><input type="radio" name="pwm" value="rnd" checked onchange="document.getElementById('pw-t').style.display='none'"> ${tx('كلمة مؤقتة عشوائية لكل مستخدم (تظهر لك مرة واحدة)', 'A random one-time password per user (shown to you once)')}</label>
-      <label style="display:flex;gap:8px;align-items:center;margin:8px 0"><input type="radio" name="pwm" value="tmp" onchange="document.getElementById('pw-t').style.display=''"> ${tx('كلمة مؤقتة أكتبها', 'A temporary password I choose')}</label>
-      <div id="pw-t" style="display:none"><input id="pw-v" type="text" dir="ltr" autocomplete="off" placeholder="${tx('8 أحرف على الأقل، حرف ورقم ورمز', 'At least 8 chars, letter, number, symbol')}" style="width:100%"></div>
-      <p class="stat-l" style="margin-top:10px">${tx('إرسال رابط تعيين كلمة المرور إلى البريد يُفعّل بعد ربط النطاق وخدمة البريد.', 'Emailing a reset link will be enabled after the domain and mail service are connected.')}</p>`,
-      `<button class="btn sec" onclick="closeModal()">${tx('إلغاء', 'Cancel')}</button><button class="btn" onclick="ssPwGo()">${tx('تنفيذ', 'Apply')}</button>`);
-  };
-  window.ssPwGo = async function () {
-    const ids = selIds(); const m = (document.querySelector('input[name=pwm]:checked') || {}).value; let v = null;
-    if (m === 'tmp') { v = document.getElementById('pw-v').value; if (!(v.length >= 8 && /[A-Za-z]/.test(v) && /\d/.test(v) && /[^A-Za-z0-9]/.test(v))) { toast(errMsg('weak')); return; } }
-    closeModal(); const res = await sb.rpc('admin_set_password', { p_ids: ids, p_password: v });
-    const d = res.data || {}; const err = res.error ? res.error.message : d.error; if (err) { toast(errMsg(err)); return; }
-    reloadUsers();
-    if (d.passwords && d.passwords.length) showPw(d.passwords); else report(res, tx('عُيّنت الكلمة المؤقتة. بلّغها للمستخدم.', 'Temporary password set. Tell the user.'));
-  };
   async function createUser(a) {
-    const res = await sb.rpc('admin_create_user', { p_email: a.email, p_name: a.name || '', p_role: a.role, p_skills: a.skills || null, p_cid: a.cid || null });
+    const res = await sb.rpc('account_create', { p: { email: a.email, name: a.name || '', role: a.role, skills: a.skills || null, cid: a.cid || null, send: a.send !== false } });
     const d = res.data || {}; const err = res.error ? res.error.message : d.error;
-    return err ? { ok: false, error: err } : { ok: true, email: d.email, password: d.password };
+    return err ? { ok: false, error: err } : { ok: true, email: d.email, password: d.password, mailed: d.mailed, name: a.name || '' };
   }
-  window.ssCreate = async function () {
-    const r = document.getElementById('su-r').value, email = document.getElementById('su-e').value.trim(), name = document.getElementById('su-n').value.trim();
-    const skills = [...document.querySelectorAll('input[name=ssk]:checked')].map(x => x.value); const cid = r === 'competitor' ? (document.getElementById('su-c') || {}).value : null;
-    if (r === 'expert' && !skills.length) { toast(tx('اختر مهارة الخبير.', 'Choose the expert\'s skill.')); return; }
-    if (r === 'competitor' && !cid) { toast(tx('اختر سجل المتسابق.', 'Choose the competitor record.')); return; }
-    const res = await createUser({ email, name, role: r, skills, cid });
-    if (!res.ok) { toast(errMsg(res.error)); return; } reloadUsers(); showPw([res], tx('أُنشئ الحساب', 'Account created'));
-  };
   window.ssCreateFrom = async function (k, id, quiet) {
     const x = Store.get(k === 'e' ? 'experts' : 'competitors', id); if (!x) return null;
-    const res = await createUser({ email: x.email, name: x.nameAr || '', role: k === 'e' ? 'expert' : 'competitor', skills: [x.skill], cid: k === 'c' ? x.id : null });
+    const res = await createUser({ email: x.email, name: x.nameAr || '', role: k === 'e' ? 'expert' : 'competitor', skills: [x.skill], cid: k === 'c' ? x.id : null, send: state.ssSend !== false });
     if (res.ok && k === 'c' && !x.activated) {
       try {
         const rec = Object.assign({}, x, { activated: true, actAt: todayISO() }); delete rec.id; await Store.put('competitors', id, rec);
@@ -421,7 +422,7 @@
         await auditLog(x.skill, `تفعيل حساب ${x.nameAr}`);
       } catch (e) {}
     }
-    if (!quiet) { if (!res.ok) toast(errMsg(res.error)); else { reloadUsers(); showPw([res], tx('أُنشئ الحساب', 'Account created')); } }
+    if (!quiet) { if (!res.ok) toast(errMsg(res.error)); else { afterAcc(); showPw([res], tx('أُنشئ الحساب', 'Account created')); } }
     return res.ok ? res : null;
   };
   window.ssMyInfo = async function () {
@@ -438,38 +439,6 @@
   state.ssStaff = state.ssStaff || { list: null, loading: false };
   async function loadStaff() { state.ssStaff.loading = true; const r = await sb.rpc('staff_list'); state.ssStaff.loading = false; state.ssStaff.list = r.error || !Array.isArray(r.data) ? [] : r.data; render(); }
   const staffErr = e => ({ forbidden: tx('غير مصرّح', 'Not allowed'), name: tx('أدخل الاسم', 'Enter the name'), email: tx('البريد الإلكتروني غير صحيح', 'Invalid email'), phone: tx('رقم الجوال: 10 أرقام يبدأ بـ 05.', 'Mobile: 10 digits starting with 05.'), title: tx('اختر المسمى', 'Choose the title'), exists: tx('يوجد حساب بهذا البريد', 'An account with this email exists'), scopes: tx('اختر صلاحية واحدة على الأقل', 'Choose at least one') }[e] || e);
-  function staffCard() {
-    const S = state.ssStaff; if (!S.list && !S.loading) loadStaff(); const U = S.list || [];
-    return `<div class="card" style="margin-bottom:16px"><div class="wk-h" style="flex-wrap:wrap;gap:8px"><h3 style="margin:0">${tx('المستخدمون الإداريون', 'Administrative users')} (${U.length})</h3><button class="btn" onclick="ssStaffDlg()">+ ${tx('إضافة مستخدم', 'Add a user')}</button></div>
-      ${U.length ? `<div class="tbl-wrap" style="margin-top:12px"><table class="bq-tbl"><thead><tr><th>${tx('الاسم', 'Name')}</th><th>${tx('المسمى', 'Title')}</th><th>${tx('البريد', 'Email')}</th><th>${tx('الجوال', 'Mobile')}</th><th>${tx('صلاحيات الاطلاع', 'May view')}</th><th>${tx('الحالة', 'Status')}</th><th></th></tr></thead><tbody>
-        ${U.map(u => `<tr><td><b>${esc(u.name || '')}</b>${u.org ? `<div class="stat-l">${esc(u.org)}</div>` : ''}</td><td>${esc(u.title || '—')}</td><td dir="ltr">${esc(u.email)}</td><td dir="ltr">${esc(u.phone || '—')}</td>
-          <td>${SCOPES.filter(x => (u.scopes || []).includes(x[0])).map(x => `<span class="badge b-blue">${tx(x[1], x[2])}</span>`).join(' ')}</td>
-          <td>${!u.active ? `<span class="badge b-red">${tx('معطّل', 'Disabled')}</span>` : u.must_change ? `<span class="badge b-amber">${tx('لم يدخل بعد', 'Not signed in yet')}</span>` : `<span class="badge b-green">${tx('فعّال', 'Active')}</span>`}</td>
-          <td style="white-space:nowrap"><button class="btn sec sm" title="${tx('صلاحيات الاطلاع', 'Access')}" onclick="ssStaffDlg('${u.id}')">⚙ ${tx('الصلاحيات', 'Access')}</button> <button class="btn sec sm" onclick="ssStaffAct('${u.id}',${u.active ? 'false' : 'true'})">${u.active ? tx('تعطيل', 'Disable') : tx('تفعيل', 'Enable')}</button></td></tr>`).join('')}</tbody></table></div>` : ''}</div>`;
-  }
-  window.ssStaffDlg = function (id) {
-    const u = id ? (state.ssStaff.list || []).find(x => x.id === id) : null; if (id && !u) return; const sc = u ? (u.scopes || []) : ['kpi', 'comps']; const other = u && u.title && !TITLES.includes(u.title);
-    modal(u ? tx('صلاحيات الاطلاع', 'Access') + ' — ' + esc(u.name || '') : tx('إضافة مستخدم إداري', 'Add an administrative user'), `<div class="form">
-      ${u ? '' : fld(tx('الاسم', 'Name'), '<input id="sf-n">', { req: 1, full: 1 }) + fld(tx('البريد الإلكتروني', 'Email'), '<input id="sf-e" type="email" dir="ltr">', { req: 1 }) + fld(tx('رقم الجوال', 'Mobile'), '<input id="sf-p" dir="ltr" placeholder="05XXXXXXXX">', { req: 1 })}
-      ${fld(tx('المسمى', 'Title'), `<select id="sf-t" onchange="document.getElementById('sf-to').style.display=this.value==='__o'?'':'none';if(this.value==='مدير الورشة')document.querySelectorAll('.sf-sc').forEach(c=>{c.checked=c.value==='equip'})">${TITLES.map(t => `<option ${u && u.title === t ? 'selected' : ''}>${t}</option>`).join('')}<option value="__o" ${other ? 'selected' : ''}>${tx('مسمى آخر', 'Other')}</option></select>`, { req: 1 })}
-      ${fld(tx('المسمى الآخر', 'Other title'), `<input id="sf-o" value="${other ? esc(u.title) : ''}">`).replace('<div class="fld', `<div id="sf-to" style="${other ? '' : 'display:none'}" class="fld`)}
-      ${fld(tx('صلاحيات الاطلاع', 'May view'), `<div style="display:flex;gap:16px;flex-wrap:wrap;padding-top:6px">${SCOPES.map(x => `<label style="display:inline-flex;gap:6px;align-items:center;white-space:nowrap"><input type="checkbox" class="sf-sc" value="${x[0]}" ${sc.includes(x[0]) ? 'checked' : ''} style="width:18px;height:18px"> ${tx(x[1], x[2])}</label>`).join('')}</div>`, { full: 1 })}</div>`,
-      `<button class="btn sec" onclick="closeModal()">${tx('إلغاء', 'Cancel')}</button><button class="btn" id="sf-go" onclick="ssStaffSave(${u ? `'${u.id}'` : ''})">${tx('حفظ', 'Save')}</button>`);
-  };
-  window.ssStaffSave = async function (id) {
-    const g = i => (document.getElementById(i) || {}).value || ''; const t0 = g('sf-t'), title = (t0 === '__o' ? g('sf-o') : t0).trim(); const scopes = [...document.querySelectorAll('.sf-sc:checked')].map(x => x.value);
-    if (!title) { toast(staffErr('title')); return; } if (!scopes.length) { toast(staffErr('scopes')); return; }
-    const b = document.getElementById('sf-go');
-    if (id) { if (b) b.disabled = true; const r = await sb.rpc('staff_set', { p_id: id, p_title: title, p_scopes: scopes }); if (r.error || r.data !== 'ok') { toast(staffErr(r.error ? r.error.message : r.data)); if (b) b.disabled = false; return; } closeModal(); toast(tx('تم الحفظ', 'Saved')); loadStaff(); return; }
-    const name = g('sf-n').trim(), email = g('sf-e').trim(), phone = g('sf-p').trim();
-    if (!name) { toast(staffErr('name')); return; } if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) { toast(staffErr('email')); return; } if (!/^05\d{8}$/.test(phone)) { toast(staffErr('phone')); return; }
-    if (b) b.disabled = true; const r = await sb.rpc('staff_create', { p_email: email, p_name: name, p_phone: phone, p_title: title, p_scopes: scopes }); const d = r.data || {}; const err = r.error ? r.error.message : d.error;
-    if (err) { toast(staffErr(err)); if (b) b.disabled = false; return; }
-    closeModal(); loadStaff(); if (role() === 'admin' && state.ssU) { state.ssU.list = null; } showPw([{ email: d.email, password: d.password }], tx('أُنشئ الحساب', 'Account created'));
-  };
-  window.ssStaffAct = async function (id, on) {
-    const r = await sb.rpc('staff_set', { p_id: id, p_active: on }); if (r.error || r.data !== 'ok') { toast(staffErr(r.error ? r.error.message : r.data)); return; } loadStaff();
-  };
   const DRV = { st: null, busy: false };
   window.ssDriveBar = function () {
     if (role() !== 'admin' && role() !== 'od') return '';
@@ -499,11 +468,12 @@
     showPw([res], tx('أُنشئ الحساب', 'Account created')); return true;
   };
   window.ssCreateAll = async function () {
-    if (!(await confirmBox(tx('إنشاء حسابات لكل الخبراء المعتمدين والمتسابقين المتأهلين؟', 'Create accounts for all suggested users?')))) return;
     const U = new Set((state.ssU.list || []).map(u => u.email.toLowerCase())); const made = [];
+    const n = Store.list('experts').filter(e => e.status === 'approved' && e.email && !U.has(e.email.toLowerCase())).length + Store.list('competitors').filter(c => needsAcc(c) && !U.has(c.email.toLowerCase())).length;
+    if (!(await confirmBox(state.ssSend === false ? tx(`إنشاء ${n} حساب دون إرسال بريد؟`, `Create ${n} accounts without e-mail?`) : tx(`إنشاء ${n} حساب وإرسال ${n} رسالة بريد؟`, `Create ${n} accounts and send ${n} e-mails?`)))) return;
     for (const e of Store.list('experts').filter(e => e.status === 'approved' && e.email && !U.has(e.email.toLowerCase()))) { const r = await ssCreateFrom('e', e.id, true); if (r) made.push(r); }
     for (const c of Store.list('competitors').filter(c => needsAcc(c) && !U.has(c.email.toLowerCase()))) { const r = await ssCreateFrom('c', c.id, true); if (r) made.push(r); }
-    reloadUsers(); if (made.length) showPw(made, tx(`أُنشئ ${made.length} حساباً`, `${made.length} accounts created`)); else toast(tx('لم يُنشأ أي حساب', 'No accounts created'));
+    afterAcc(); if (made.length) showPw(made, tx(`أُنشئ ${made.length} حساباً`, `${made.length} accounts created`)); else toast(tx('لم يُنشأ أي حساب', 'No accounts created'));
   };
 
   /* ---------- Management tasks & correspondence (administrator + official delegate only) ----------
@@ -775,6 +745,10 @@
     return admHead(tx('المسابقة الوطنية', 'National competition'), tx('خطة المسابقة، ومقرات الاستضافة، والتجهيزات، وجداول الكميات، وإسناد متطلبات الاستعداد للخبراء.', 'Plan, venues, equipment, quantities and delegation.')) + T.html + body;
   };
   if (typeof ADM_PAGES === 'object' && ADM_PAGES) ADM_PAGES.national = admNational;
+  if (typeof ADM_PAGES === 'object' && ADM_PAGES && ADM_PAGES.settings) {
+    const _admSet = ADM_PAGES.settings;
+    ADM_PAGES.settings = function () { const h = _admSet.apply(this, arguments); return role() === 'admin' && h.includes('id="od-e"') ? h + `<div class="card" style="margin-top:16px"><h3>${tx('النسخ الاحتياطية', 'Backups')}</h3><div class="toolbar"><button class="btn sec" onclick="ssBackup()">${tx('تنزيل نسخة احتياطية', 'Download backup')}</button><button class="btn sec" onclick="ssSnaps()">${tx('النسخ اليومية', 'Daily snapshots')}</button></div></div>` : h; };
+  }
   const hostNote = n => { const x = hostOf(n); return x.host ? `<div class="conn b-blue" style="margin-bottom:12px">${tx('مقر استضافة المسابقة المحلية للمهارة', 'Local competition venue for skill')} ${esc(n)}: <b>${esc(x.host)}</b></div>` : ''; };
   const afterMain = (h, add) => { if (!add) return h; const i = h.indexOf('<main>'); return i >= 0 ? h.slice(0, i + 6) + add + h.slice(i + 6) : add + h; };
 
