@@ -2234,6 +2234,56 @@ pReq = function () {
 function TEAM_SKILLS() { return SKILLS.filter(s => s.team === 2).sort((a, b) => a.n.localeCompare(b.n)); }
 function AGE25() { return SKILLS.filter(s => s.age === 25).sort((a, b) => a.n.localeCompare(b.n)); }
 var PHONE_RE = /^05\d{8}$/;
+/* official name: at least three parts in Arabic (titles dropped; «عبد X» and «أبو X» one part; «بن/بنت/ابن/آل» not counted alone) */
+const AR_TITLES = ['د', 'م', 'أ', 'ا', 'أد', 'دكتور', 'الدكتور', 'دكتورة', 'الدكتورة', 'مهندس', 'المهندس', 'مهندسة', 'المهندسة', 'الأستاذ', 'الأستاذة', 'أستاذ', 'أستاذة'];
+function arTokens(s) { return String(s || '').replace(/[ً-ْـ]/g, '').replace(/[.\/،,]/g, ' ').split(/\s+/).filter(Boolean); }
+function arParts(s) {
+  const t = arTokens(s).filter(w => !AR_TITLES.includes(w)); let n = 0;
+  for (let i = 0; i < t.length; i++) { const w = t[i]; if (['بن', 'بنت', 'ابن', 'آل', 'ال'].includes(w)) continue; if ((w === 'عبد' || w === 'أبو' || w === 'ابو') && i + 1 < t.length) i++; n++; }
+  return n;
+}
+const arLettersOk = s => arTokens(s).every(w => /^[ء-ي]+$/.test(w));
+const arNameOk = s => arLettersOk(s) && arParts(s) >= 3;
+function phone05(v) { const d = String(v || '').replace(/\D/g, ''); return /^05\d{8}$/.test(d) ? d : /^9665\d{8}$/.test(d) ? '0' + d.slice(3) : /^009665\d{8}$/.test(d) ? '0' + d.slice(5) : /^5\d{8}$/.test(d) ? '0' + d : String(v || '').trim(); }
+/* a fuller official name is never replaced by a shorter one of the same person */
+function keepFull(oldN, newN) { return oldN && newN && arParts(oldN) >= 3 && arParts(newN) < 3 && arTokens(oldN)[0] === arTokens(newN)[0] ? oldN : newN; }
+const pickFull = (a, b) => (arParts(b) > arParts(a) ? b : a) || '';
+const LBL_AR = () => tx('الاسم الثلاثي بالعربي (كما في الجواز)', 'Full Arabic name (as in passport)');
+const LBL_EN = () => tx('الاسم بالإنجليزي (كما في الجواز)', 'English name (as in passport)');
+/* the one-time «update your official details» card for experts, additional experts and competitors */
+function offNeed(ro, P) {
+  let d = null;
+  if (ro === 'competitor') { if (!P.cid || !Store.get('competitors', P.cid)) return null; d = cpDoc(P.cid); }
+  else if (ro === 'expert') { const sk = (P.skills || []); if (!sk.length || !Store.list('experts').length) return null; const ds = sk.map(n => xpDoc(n)); d = ds.find(x => !(x.nameEn || '').trim() || !(arNameOk(x.nameAr) || x.name2)) || null; return d ? Object.assign({}, d, { nameAr: pickFull(d.nameAr, d.ppNameAr), nameEn: d.nameEn || d.ppNameEn || '' }) : null; }
+  else if (ro === 'assoc') { const m = (typeof window.SS_ASSOC === 'function' && window.SS_ASSOC()) || []; if (!m.length) return null; d = m[0]; }
+  if (!d) return null;
+  if ((d.nameEn || '').trim() && (arNameOk(d.nameAr) || d.name2)) return null;
+  return Object.assign({}, d, { nameAr: pickFull(d.nameAr, d.ppNameAr), nameEn: d.nameEn || d.ppNameEn || '' });
+}
+function offGate(ro, P) {
+  const d = offNeed(ro, P); if (!d) return '';
+  return `<section class="blk"><div class="wrap" style="max-width:640px"><div class="ph"><div><h2>${tx('حدّث بياناتك الرسمية', 'Update your official details')}</h2></div></div><div class="card"><div class="form">
+    ${fld(LBL_AR(), `<input id="of-ar" value="${esc(d.nameAr || '')}">`, { req: 1, full: 1 })}
+    ${fld(LBL_EN(), `<input id="of-en" dir="ltr" value="${esc(d.nameEn || '')}">`, { req: 1, full: 1 })}
+    ${fld(tx('رقم الجوال', 'Mobile'), `<input id="of-ph" dir="ltr" inputmode="numeric" placeholder="05XXXXXXXX" value="${esc(phone05(d.phone || P.phone || ''))}">`, { req: 1 })}
+    <label style="grid-column:1/-1;display:inline-flex;gap:8px;align-items:center"><input type="checkbox" id="of-two" ${d.name2 ? 'checked' : ''}> ${tx('اسمي في الجواز كلمتان فقط', 'My passport name has two parts only')}</label>
+  </div><button class="btn" id="of-go" style="margin-top:12px" onclick="offSave('${ro}')">${tx('حفظ ومتابعة', 'Save and continue')}</button></div></div></section>`;
+}
+async function offSave(ro) {
+  const v = id => (document.getElementById(id).value || '').trim(); const ar = v('of-ar').replace(/\s+/g, ' '), en = v('of-en').replace(/\s+/g, ' '), ph = phone05(v('of-ph')), two = !!document.getElementById('of-two').checked;
+  if (!ar || !arLettersOk(ar)) { toast(tx('اكتب الاسم بالعربي بالحروف العربية.', 'Write the Arabic name in Arabic letters.')); return; }
+  if (!two && arParts(ar) < 3) { toast(tx('اكتب الاسم الثلاثي على الأقل.', 'Enter at least three names.')); return; }
+  if (!en) { toast(tx('اكتب الاسم بالإنجليزي كما في الجواز.', 'Enter the English name as in the passport.')); return; }
+  if (!PHONE_RE.test(ph)) { toast(tx('رقم الجوال: 10 أرقام يبدأ بـ 05.', 'Mobile: 10 digits starting with 05.')); return; }
+  const b = document.getElementById('of-go'); if (b) b.disabled = true;
+  try {
+    const P = (window.SS_ME && window.SS_ME()) || {};
+    if (ro === 'competitor') { const d = Object.assign({}, cpDoc(P.cid), { nameAr: ar, nameEn: en, phone: ph, name2: two, updated: todayISO() }); delete d.id; await Store.put('flow', `cprof__${P.cid}`, d); }
+    else if (ro === 'expert') { for (const n of (P.skills || [])) { const d = Object.assign({}, xpDoc(n), { nameAr: ar, nameEn: en, phone: ph, name2: two, updated: todayISO() }); delete d.id; await Store.put('flow', `xprof__${n}`, d); } }
+    else if (ro === 'assoc') { const m0 = (window.SS_ASSOC() || [])[0] || {}; const r = await window.SS_RPC('assoc_save', { p: { nameAr: ar, nameEn: en, phone: ph, institution: m0.institution || '', name2: two } }); if (r.error || r.data !== 'ok') throw 0; (window.SS_ASSOC() || []).forEach(x => Object.assign(x, { nameAr: ar, nameEn: en, phone: ph, name2: two })); }
+  } catch (e) { toast(tx('تعذّر الحفظ', 'Could not save')); if (b) b.disabled = false; return; }
+  toast(tx('حُفظت البيانات', 'Saved')); render();
+}
 function skNameNo(s) { return `${s.n} ${esc(skName(s))}`; }
 function pageRegister() {
   const tab = state.regTab;
@@ -3718,7 +3768,7 @@ pagePortal = function (sub) {
 };
 
 /* ---------- بياناتي ---------- */
-function xpDoc(n) { return flowGet(`xprof__${n}`, null) || (() => { const e = Store.list('experts').find(x => x.skill === n && x.status === 'approved'); return { nameAr: e ? (e.nameAr || '') : '', nameEn: e ? (e.nameEn || '') : '', phone: e ? (e.phone || '') : '', org: e ? (e.institution || e.org || '') : '', email: e ? (e.email || '') : '', parts: [] }; })(); }
+function xpDoc(n) { return flowGet(`xprof__${n}`, null) || (() => { const e = Store.list('experts').find(x => x.skill === n && x.status === 'approved'); return { nameAr: e ? (e.nameAr || '') : '', nameEn: e ? (e.nameEn || '') : '', name2: !!(e && e.name2), phone: e ? (e.phone || '') : '', org: e ? (e.institution || e.org || '') : '', email: e ? (e.email || '') : '', parts: [] }; })(); }
 const XP_REQ = [['nameAr', 'الاسم بالعربي'], ['nameEn', 'الاسم بالإنجليزي'], ['phone', 'رقم الجوال'], ['org', 'الجهة'], ['cv', 'السيرة الذاتية']];
 const xpPct = d => Math.round(XP_REQ.filter(r => d[r[0]]).length / XP_REQ.length * 100);
 const monthsLeft = iso => iso ? (new Date(iso) - new Date(todayISO())) / (30.44 * 864e5) : null;
@@ -3730,8 +3780,8 @@ function pXProfile() {
   return H.html + `<div class="card" style="margin-bottom:16px"><div class="wk-h"><span class="stat-l">${tx('البريد الإلكتروني', 'Email')}: <b dir="ltr" style="color:var(--ink)">${esc(d.email || ROLE.email || '')}</b></span><b style="color:${pct === 100 ? 'var(--green)' : '#ea5b1f'}">${tx('اكتمال البيانات الإلزامية', 'Required details')} ${pct}%</b></div><div class="sbar" style="margin-top:8px"><i style="width:${pct}%"></i></div></div>
   <form onsubmit="event.preventDefault();xpSave('${n}',this);return false">
   <div class="card"><h3>${tx('البيانات الإلزامية', 'Required details')}</h3><div class="form">
-    ${fld(tx('الاسم بالعربي', 'Name (Arabic)'), `<input name="nameAr" value="${esc(d.nameAr || '')}"${miss('nameAr')}>`, { req: 1 })}
-    ${fld(tx('الاسم بالإنجليزي', 'Name (English)'), `<input name="nameEn" dir="ltr" value="${esc(d.nameEn || '')}"${miss('nameEn')}>`, { req: 1 })}
+    ${fld(LBL_AR(), `<input name="nameAr" value="${esc(pickFull(d.nameAr, d.ppNameAr))}"${miss('nameAr')}>`, { req: 1 })}
+    ${fld(LBL_EN(), `<input name="nameEn" dir="ltr" value="${esc(d.nameEn || d.ppNameEn || '')}"${miss('nameEn')}>`, { req: 1 })}
     ${fld(tx('رقم الجوال', 'Mobile'), `<input name="phone" dir="ltr" inputmode="numeric" placeholder="05xxxxxxxx" value="${esc(d.phone || '')}"${miss('phone')}>`, { req: 1 })}
     ${fld(tx('الجهة', 'Organisation'), `<input name="org" value="${esc(d.org || '')}"${miss('org')}>`, { req: 1 })}
   </div>
@@ -3740,8 +3790,6 @@ function pXProfile() {
   <div class="card" style="margin-top:16px"><h3>${tx('بيانات الجواز', 'Passport')}</h3>
     ${ml != null && ml < 6 ? `<div class="conn b-red" style="margin-bottom:10px">${ml < 0 ? tx('الجواز منتهي الصلاحية.', 'The passport has expired.') : tx('باقي على انتهاء الجواز أقل من 6 أشهر.', 'Less than 6 months left on the passport.')}</div>` : ''}
     <div class="form">
-    ${fld(tx('الاسم حسب الجواز (عربي)', 'Name as in passport (Arabic)'), `<input name="ppNameAr" value="${esc(d.ppNameAr || '')}">`)}
-    ${fld(tx('الاسم حسب الجواز (إنجليزي)', 'Name as in passport (English)'), `<input name="ppNameEn" dir="ltr" value="${esc(d.ppNameEn || '')}">`)}
     ${fld(tx('رقم الجواز', 'Passport number'), `<input name="ppNo" dir="ltr" value="${esc(d.ppNo || '')}">`)}
     ${fld(tx('تاريخ الإصدار', 'Issue date'), `<input name="ppIss" type="date" value="${esc(d.ppIss || '')}">`)}
     ${fld(tx('تاريخ الانتهاء', 'Expiry date'), `<input name="ppExp" type="date" value="${esc(d.ppExp || '')}">`)}
@@ -3763,7 +3811,8 @@ function xpPartRow(p, i) { return `<div class="toolbar xp-part" style="margin-to
 function xpAddPart() { const w = document.getElementById('xp-parts'); w.insertAdjacentHTML('beforeend', xpPartRow({}, w.children.length)); }
 async function xpSave(n, form) {
   const g = k => (form.elements[k] && form.elements[k].value || '').trim(); const d = Object.assign({}, xpDoc(n)); delete d.id;
-  ['nameAr', 'nameEn', 'phone', 'org', 'job', 'city', 'size', 'mgrName', 'mgrPhone', 'mgrEmail', 'ppNameAr', 'ppNameEn', 'ppNo', 'ppIss', 'ppExp'].forEach(k => d[k] = g(k));
+  ['nameAr', 'nameEn', 'phone', 'org', 'job', 'city', 'size', 'mgrName', 'mgrPhone', 'mgrEmail', 'ppNo', 'ppIss', 'ppExp'].forEach(k => d[k] = g(k)); d.phone = phone05(d.phone);
+  if (d.nameAr && (!arLettersOk(d.nameAr) || (!d.name2 && arParts(d.nameAr) < 3))) { toast(tx('اكتب الاسم الثلاثي بالعربي بالحروف العربية.', 'Enter the full Arabic name in Arabic letters.')); return; }
   if (d.phone && !PHONE_RE.test(d.phone)) { toast(tx('رقم الجوال: 10 أرقام يبدأ بـ 05', 'Mobile: 10 digits starting 05')); return; }
   if (d.ppIss && d.ppExp && d.ppExp <= d.ppIss) { toast(tx('تاريخ انتهاء الجواز قبل تاريخ إصداره', 'Expiry is before issue')); return; }
   d.parts = [...form.querySelectorAll('.xp-part')].map(r => { const v = r.querySelectorAll('input,select'); return { comp: v[0].value.trim(), year: v[1].value.trim(), role: v[2].value }; }).filter(p => p.comp || p.year);
@@ -4083,8 +4132,8 @@ function meProfile(c) {
   const d = cpDoc(c.id), pct = cpPct(d), pp = cpPassOn(c.id); const ml = monthsLeft(d.ppExp);
   return `<div class="card" style="margin-bottom:16px"><div class="wk-h"><b>${tx('اكتمال البيانات الإلزامية', 'Required details complete')}</b><b style="color:${pct === 100 ? 'var(--green)' : '#ea5b1f'}">${pct}%</b></div><div class="sbar" style="margin-top:8px"><i style="width:${pct}%"></i></div>${pct < 100 ? `<p class="stat-l" style="margin-top:6px">${tx('يفتح التدريب بعد اكتمال البيانات الإلزامية.', 'Training opens once required details are complete.')}</p>` : ''}</div>
   <form onsubmit="event.preventDefault();cpSave('${c.id}',this);return false"><div class="card"><h3>${tx('البيانات الأساسية', 'Basic details')}</h3><div class="form">
-    ${fld(tx('الاسم بالعربي', 'Name (Arabic)'), `<input name="nameAr" value="${esc(d.nameAr || '')}">`, { req: 1 })}
-    ${fld(tx('الاسم بالإنجليزي', 'Name (English)'), `<input name="nameEn" dir="ltr" value="${esc(d.nameEn || '')}">`, { req: 1 })}
+    ${fld(LBL_AR(), `<input name="nameAr" value="${esc(pickFull(d.nameAr, d.ppNameAr))}">`, { req: 1 })}
+    ${fld(LBL_EN(), `<input name="nameEn" dir="ltr" value="${esc(d.nameEn || d.ppNameEn || '')}">`, { req: 1 })}
     ${fld(tx('رقم الجوال', 'Mobile'), `<input name="phone" dir="ltr" inputmode="numeric" value="${esc(d.phone || '')}">`, { req: 1 })}
     ${fld(tx('الجهة التعليمية', 'Educational institution'), `<input name="edu" value="${esc(d.edu || '')}">`, { req: 1 })}
     ${fld(tx('مقاس الزي', 'Uniform size'), `<select name="size"><option value=""></option>${['S', 'M', 'L', 'XL', 'XXL', 'XXXL'].map(z => `<option ${d.size === z ? 'selected' : ''}>${z}</option>`).join('')}</select>`)}
@@ -4092,12 +4141,13 @@ function meProfile(c) {
   <div class="card" style="margin-top:16px"><h3>${tx('بيانات مدير الجهة التعليمية', 'Institution manager')}</h3><div class="form">
     ${fld(tx('اسم المدير', 'Manager name'), `<input name="mgrName" value="${esc(d.mgrName || '')}">`)}${fld(tx('جوال المدير', 'Manager mobile'), `<input name="mgrPhone" dir="ltr" value="${esc(d.mgrPhone || '')}">`)}${fld(tx('إيميل المدير', 'Manager email'), `<input name="mgrEmail" type="email" dir="ltr" value="${esc(d.mgrEmail || '')}">`)}</div></div>
   ${pp ? `<div class="card" style="margin-top:16px"><h3>${tx('بيانات الجواز', 'Passport')}</h3>${ml != null && ml < 6 ? `<div class="conn b-red" style="margin-bottom:10px">${ml < 0 ? tx('الجواز منتهي الصلاحية.', 'Expired.') : tx('باقي على انتهاء الجواز أقل من 6 أشهر.', 'Less than 6 months left.')}</div>` : ''}<div class="form">
-    ${fld(tx('الاسم حسب الجواز (عربي)', 'Name as in passport (Arabic)'), `<input name="ppNameAr" value="${esc(d.ppNameAr || '')}">`)}${fld(tx('الاسم حسب الجواز (إنجليزي)', 'Name as in passport (English)'), `<input name="ppNameEn" dir="ltr" value="${esc(d.ppNameEn || '')}">`)}${fld(tx('رقم الجواز', 'Passport number'), `<input name="ppNo" dir="ltr" value="${esc(d.ppNo || '')}">`)}${fld(tx('تاريخ الإصدار', 'Issue date'), `<input name="ppIss" type="date" value="${esc(d.ppIss || '')}">`)}${fld(tx('تاريخ الانتهاء', 'Expiry date'), `<input name="ppExp" type="date" value="${esc(d.ppExp || '')}">`)}${fld(tx('صورة الجواز', 'Passport image'), `<input type="file" name="ppF" accept=".pdf,image/*">${d.ppImg ? `<div class="stat-l">${fileLink(d.ppImg)}</div>` : ''}`)}</div></div>` : ''}
+    ${fld(tx('رقم الجواز', 'Passport number'), `<input name="ppNo" dir="ltr" value="${esc(d.ppNo || '')}">`)}${fld(tx('تاريخ الإصدار', 'Issue date'), `<input name="ppIss" type="date" value="${esc(d.ppIss || '')}">`)}${fld(tx('تاريخ الانتهاء', 'Expiry date'), `<input name="ppExp" type="date" value="${esc(d.ppExp || '')}">`)}${fld(tx('صورة الجواز', 'Passport image'), `<input type="file" name="ppF" accept=".pdf,image/*">${d.ppImg ? `<div class="stat-l">${fileLink(d.ppImg)}</div>` : ''}`)}</div></div>` : ''}
   <div style="margin:16px 0"><button class="btn" type="submit">${tx('حفظ البيانات', 'Save')}</button></div></form>`;
 }
 async function cpSave(cid, form) {
   const g = k => (form.elements[k] && form.elements[k].value || '').trim(); const d = Object.assign({}, cpDoc(cid)); delete d.id;
-  ['nameAr', 'nameEn', 'phone', 'edu', 'size', 'mgrName', 'mgrPhone', 'mgrEmail', 'ppNameAr', 'ppNameEn', 'ppNo', 'ppIss', 'ppExp'].forEach(k => { if (form.elements[k]) d[k] = g(k); });
+  ['nameAr', 'nameEn', 'phone', 'edu', 'size', 'mgrName', 'mgrPhone', 'mgrEmail', 'ppNo', 'ppIss', 'ppExp'].forEach(k => { if (form.elements[k]) d[k] = g(k); }); d.phone = phone05(d.phone);
+  if (d.nameAr && (!arLettersOk(d.nameAr) || (!d.name2 && arParts(d.nameAr) < 3))) { toast(tx('اكتب الاسم الثلاثي بالعربي بالحروف العربية.', 'Enter the full Arabic name in Arabic letters.')); return; }
   if (d.phone && !PHONE_RE.test(d.phone)) { toast(tx('رقم الجوال: 10 أرقام يبدأ بـ 05', 'Mobile: 10 digits starting 05')); return; }
   if (d.ppIss && d.ppExp && d.ppExp <= d.ppIss) { toast(tx('تاريخ انتهاء الجواز قبل إصداره', 'Expiry before issue')); return; }
   try { const pf = form.elements.ppF && form.elements.ppF.files[0]; if (pf) d.ppImg = await upAsset(pf); } catch (e) { toast(tx('تعذّر رفع الملف', 'Upload failed')); return; }
@@ -4500,7 +4550,7 @@ function assocPage() {
   const tabs = `<div class="xs-tabs">${[['home', 'الرئيسية', 'Home'], ['comps', 'متسابقيّ', 'My competitors'], ['me', 'بياناتي', 'My details']].map(t => `<button class="${tab === t[0] ? 'on' : ''}" onclick="state.xaTab='${t[0]}';render()">${tx(t[1], t[2])}</button>`).join('')}</div>`;
   const head = `<div class="ph"><div><h2>${tx('أهلاً', 'Welcome')} ${esc(m0.nameAr || '')}</h2></div></div>` + tabs;
   if (!me.length) return head + `<div class="card"><p class="stat-l">${tx('لا يوجد سجل خبير مرتبط ببريدك.', 'No expert record is linked to your e-mail.')}</p></div>`;
-  if (tab === 'me') return head + `<div class="card"><div class="form">${fld(tx('الاسم بالعربية', 'Name (Arabic)'), `<input id="xa-n" value="${esc(m0.nameAr || '')}">`, { req: 1 })}${fld(tx('الاسم بالإنجليزية', 'Name (English)'), `<input id="xa-ne" dir="ltr" value="${esc(m0.nameEn || '')}">`)}${fld(tx('رقم الجوال', 'Mobile'), `<input id="xa-p" dir="ltr" placeholder="05XXXXXXXX" value="${esc(m0.phone || '')}">`, { req: 1 })}${fld(tx('الجهة', 'Organisation'), `<input id="xa-o" value="${esc(m0.institution || '')}">`)}${fld(tx('البريد الإلكتروني', 'Email'), `<input dir="ltr" disabled value="${esc(m0.email || '')}">`, { full: 1 })}</div>
+  if (tab === 'me') return head + `<div class="card"><div class="form">${fld(LBL_AR(), `<input id="xa-n" value="${esc(m0.nameAr || '')}">`, { req: 1 })}${fld(LBL_EN(), `<input id="xa-ne" dir="ltr" value="${esc(m0.nameEn || '')}">`, { req: 1 })}${fld(tx('رقم الجوال', 'Mobile'), `<input id="xa-p" dir="ltr" placeholder="05XXXXXXXX" value="${esc(m0.phone || '')}">`, { req: 1 })}${fld(tx('الجهة', 'Organisation'), `<input id="xa-o" value="${esc(m0.institution || '')}">`)}${fld(tx('البريد الإلكتروني', 'Email'), `<input dir="ltr" disabled value="${esc(m0.email || '')}">`, { full: 1 })}</div>
     <button class="btn" id="xa-sv" style="margin-top:12px" onclick="assocSave()">${tx('حفظ', 'Save')}</button></div>`;
   const t = todayISO();
   if (tab === 'comps') return head + skills.map(n => { const L = mine(n); return `<div class="card" style="margin-top:16px"><h3>${n} ${esc(skName(skill(n)))}</h3>${xaPath(n, L)}</div><div class="card" style="margin-top:16px"><h3>${tx('متسابقيّ', 'My competitors')} <span class="badge">${L.length}</span></h3>${xaCards(n, L, 'xaComp')}</div>`; }).join('');
@@ -4511,7 +4561,9 @@ function assocPage() {
 }
 async function assocSave() {
   const v = id => (document.getElementById(id).value || '').trim(); const p = { nameAr: v('xa-n'), nameEn: v('xa-ne'), phone: v('xa-p'), institution: v('xa-o') };
-  if (!p.nameAr) { toast(tx('أدخل الاسم', 'Enter the name')); return; } if (!PHONE_RE.test(p.phone)) { toast(tx('رقم الجوال: 10 أرقام يبدأ بـ 05.', 'Mobile: 10 digits starting with 05.')); return; }
+  p.phone = phone05(p.phone); p.name2 = !!((window.SS_ASSOC() || [])[0] || {}).name2;
+  if (!p.nameAr || !arLettersOk(p.nameAr) || (!p.name2 && arParts(p.nameAr) < 3)) { toast(tx('اكتب الاسم الثلاثي بالعربي بالحروف العربية.', 'Enter the full Arabic name in Arabic letters.')); return; }
+  if (!p.nameEn) { toast(tx('اكتب الاسم بالإنجليزي كما في الجواز.', 'Enter the English name as in the passport.')); return; } if (!PHONE_RE.test(p.phone)) { toast(tx('رقم الجوال: 10 أرقام يبدأ بـ 05.', 'Mobile: 10 digits starting with 05.')); return; }
   const b = document.getElementById('xa-sv'); if (b) b.disabled = true; const r = await window.SS_RPC('assoc_save', { p });
   if (r.error || r.data !== 'ok') { toast(tx('تعذّر الحفظ', 'Could not save')); if (b) b.disabled = false; return; }
   (window.SS_ASSOC() || []).forEach(x => Object.assign(x, p)); toast(tx('تم الحفظ', 'Saved')); render();
@@ -4712,13 +4764,13 @@ async function partManDel(ev, n, i) { const d = partDoc(ev); d.skills[n].manual.
 function partExpEdit(ev, n) { const d = partDoc(ev); const X = curExpert(n); const ex = (d.skills[n] || {}).expert && d.skills[n].expert.name ? d.skills[n].expert : { name: X.name, phone: X.phone, email: X.email };
   modal(tx(`خبير المهارة ${n} في هذه المسابقة`, `Expert for this competition`), `<div class="form">${fld(tx('الاسم', 'Name'), `<input id="pe-n" value="${esc(ex.name || '')}">`)}${fld(tx('الجوال', 'Mobile'), `<input id="pe-p" dir="ltr" value="${esc(ex.phone || '')}">`)}${fld(tx('الإيميل', 'Email'), `<input id="pe-e" dir="ltr" value="${esc(ex.email || '')}">`, { full: 1 })}</div><label style="display:flex;gap:8px;align-items:center;margin-top:8px"><input type="checkbox" id="pe-m"> ${tx('تحديث السجل الأساسي للخبير أيضاً', 'Also update the master expert record')}</label>`,
     `<button class="btn sec" onclick="closeModal()">${tx('إلغاء', 'Cancel')}</button><button class="btn" onclick="partExpGo('${ev}','${n}')">${tx('حفظ', 'Save')}</button>`); }
-async function partExpGo(ev, n) { const v = { name: document.getElementById('pe-n').value.trim(), phone: document.getElementById('pe-p').value.trim(), email: document.getElementById('pe-e').value.trim(), manual: true }; const master = document.getElementById('pe-m').checked; const d = partDoc(ev); d.skills[n] = Object.assign({}, d.skills[n] || {}, { expert: v }); closeModal(); await partSave(ev, d); if (master) { const p = Object.assign({}, xpDoc(n), { nameAr: v.name, phone: v.phone, email: v.email }); delete p.id; await Store.put('flow', `xprof__${n}`, p); await auditLog(n, 'تحديث السجل الأساسي للخبير من المشاركات'); } render(); }
+async function partExpGo(ev, n) { const v = { name: document.getElementById('pe-n').value.trim(), phone: document.getElementById('pe-p').value.trim(), email: document.getElementById('pe-e').value.trim(), manual: true }; const master = document.getElementById('pe-m').checked; const d = partDoc(ev); d.skills[n] = Object.assign({}, d.skills[n] || {}, { expert: v }); closeModal(); await partSave(ev, d); if (master) { const p0 = xpDoc(n); const p = Object.assign({}, p0, { nameAr: keepFull(p0.nameAr, v.name), phone: v.phone, email: v.email }); delete p.id; await Store.put('flow', `xprof__${n}`, p); await auditLog(n, 'تحديث السجل الأساسي للخبير من المشاركات'); } render(); }
 async function partDlAdd(ev) { const t = document.getElementById('pdl-t').value.trim(), dt = document.getElementById('pdl-d').value; if (!t || !dt) return; const d = partDoc(ev); d.dl = (d.dl || []).concat([{ t, date: dt }]).sort((a, b) => a.date.localeCompare(b.date)); await partSave(ev, d, true); render(); }
 async function partDlDel(ev, i) { const d = partDoc(ev); d.dl.splice(i, 1); await partSave(ev, d, true); render(); }
 async function partSign(ev, who) { if (!(await confirmBox(who === 'td' ? tx('اعتماد قائمة المنتخب بصفتك الممثل الفني؟', 'Approve as TD?') : tx('اعتماد قائمة المنتخب بصفتك الممثل الرسمي؟', 'Approve as OD?')))) return; const d = partDoc(ev); d[who] = { at: todayISO() }; await partSave(ev, d, true); await auditLog('—', `اعتماد قائمة المنتخب (${ev})`); render(); }
 async function partReopen(ev) { if (!(await confirmBox(tx('إعادة الفتح تلغي اعتماد الممثلين. متابعة؟', 'Reopening clears both approvals. Continue?')))) return; const d = partDoc(ev); await partSave(ev, d); await auditLog('—', `إعادة فتح قائمة المنتخب (${ev})`); render(); }
 async function partExport(ev) { const X = await xlsxLib(); if (!X) return; const d = partDoc(ev), E = evList().find(e => e.id === ev); const rows = [['المهارة', 'الاسم', 'الحالة', 'الخبير', 'جوال الخبير', 'إيميل الخبير', 'المتسابق المختار', 'جوال المتسابق', 'إيميل المتسابق', 'الاسم حسب الجواز', 'رقم الجواز', 'انتهاء الجواز']];
-  allSk().filter(s => (d.skills[s.n] || {}).on).forEach(s => { const x = d.skills[s.n]; const X2 = curExpert(s.n); const ex = x.expert && x.expert.name ? x.expert : { name: X2.name, phone: X2.phone, email: X2.email }; const picks = (x.sel || []).map(id => { const c = Store.get('competitors', id) || {}; const p = cpDoc(id); return [p.nameAr || c.nameAr, p.phone || c.phone, c.email, p.ppNameEn || '', p.ppNo || '', p.ppExp || '']; }).concat((x.manual || []).filter(m => m.sel).map(m => [m.name, m.phone, m.email, '', '', ''])); if (!picks.length) picks.push(['', '', '', '', '', '']); picks.forEach(pk => rows.push([s.n, skName(s), lbl([['initial', 'تسجيل أولي'], ['final', 'تسجيل نهائي'], ['withdrawn', 'منسحبة']], x.status || 'initial'), ex.name, ex.phone, ex.email, ...pk])); });
+  allSk().filter(s => (d.skills[s.n] || {}).on).forEach(s => { const x = d.skills[s.n]; const X2 = curExpert(s.n); const ex = x.expert && x.expert.name ? x.expert : { name: X2.name, phone: X2.phone, email: X2.email }; const picks = (x.sel || []).map(id => { const c = Store.get('competitors', id) || {}; const p = cpDoc(id); return [p.nameAr || c.nameAr, p.phone || c.phone, c.email, p.nameEn || p.ppNameEn || '', p.ppNo || '', p.ppExp || '']; }).concat((x.manual || []).filter(m => m.sel).map(m => [m.name, m.phone, m.email, '', '', ''])); if (!picks.length) picks.push(['', '', '', '', '', '']); picks.forEach(pk => rows.push([s.n, skName(s), lbl([['initial', 'تسجيل أولي'], ['final', 'تسجيل نهائي'], ['withdrawn', 'منسحبة']], x.status || 'initial'), ex.name, ex.phone, ex.email, ...pk])); });
   const ws = X.utils.aoa_to_sheet(rows); const wb = X.utils.book_new(); wb.Workbook = { Views: [{ RTL: true }] }; X.utils.book_append_sheet(wb, ws, 'المشاركات'); await saveFile(`المشاركات_${E ? E.en.replace(/[^A-Za-z0-9]+/g, '_') : ev}.xlsx`, new Blob([X.write(wb, { bookType: 'xlsx', type: 'array' })], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' })); }
 /* بطاقة الاختيار للمتسابق من المشاركات */
 meHome = function (c) { const picks = evList().filter(e => { const d = partDoc(e.id); return teamFinal2(d) && (((d.skills || {})[c.skill] || {}).sel || []).includes(c.id); }); const card = picks.map(e => `<div class="card" style="margin-bottom:16px;background:linear-gradient(135deg,#2b1e6e,#1a1147);color:#fff;border:0"><h3 style="color:#fff;margin:0 0 6px">${tx('تم اختيارك لمنتخب المهارات السعودية', 'You have been selected for the Saudi Skills national team')}</h3><p style="margin:0;color:#d9d4f3">${esc(tx(e.ar, e.en))} · ${esc(evWhen(e))}</p></div>`).join(''); return card + _meHome1(c); };
@@ -4830,9 +4882,9 @@ partExpEdit = function (ev, n) { const d = partDoc(ev); const ex = (d.skills[n] 
   modal(tx(`خبير ${jrBase(n)} ${I ? I.name : ''} في هذه المسابقة`, `Expert for this competition`), `<div class="form">${fld(tx('الاسم', 'Name'), `<input id="pe-n" value="${esc(ex.name || '')}">`)}${fld(tx('الجوال', 'Mobile'), `<input id="pe-p" dir="ltr" value="${esc(ex.phone || '')}">`)}${fld(tx('الإيميل', 'Email'), `<input id="pe-e" dir="ltr" value="${esc(ex.email || '')}">`, { full: 1 })}</div><label style="display:flex;gap:8px;align-items:center;margin-top:8px"><input type="checkbox" id="pe-m"> ${tx('تحديث السجل الأساسي للخبير أيضاً', 'Also update the master expert record')}</label>`,
     `<button class="btn sec" onclick="closeModal()">${tx('إلغاء', 'Cancel')}</button><button class="btn" onclick="partExpGo('${ev}','${n}')">${tx('حفظ', 'Save')}</button>`); };
 partExpGo = async function (ev, n) { const v = { name: document.getElementById('pe-n').value.trim(), phone: document.getElementById('pe-p').value.trim(), email: document.getElementById('pe-e').value.trim(), manual: true }; const master = document.getElementById('pe-m').checked; const d = partDoc(ev); d.skills[n] = Object.assign({}, d.skills[n] || {}, { expert: v }); closeModal(); await partSave(ev, d);
-  if (master) { if (isJr(n)) { const J = Object.assign({}, Store.get('flow', 'jrexp') || {}); delete J.id; J[n] = Object.assign({}, J[n] || {}, { name: v.name, phone: v.phone, email: v.email }); await Store.put('flow', 'jrexp', J); } else { const p = Object.assign({}, xpDoc(n), { nameAr: v.name, phone: v.phone, email: v.email }); delete p.id; await Store.put('flow', `xprof__${n}`, p); } await auditLog(jrBase(n), 'تحديث السجل الأساسي للخبير من المشاركات'); } render(); };
+  if (master) { if (isJr(n)) { const J = Object.assign({}, Store.get('flow', 'jrexp') || {}); delete J.id; J[n] = Object.assign({}, J[n] || {}, { name: v.name, phone: v.phone, email: v.email }); await Store.put('flow', 'jrexp', J); } else { const p0 = xpDoc(n); const p = Object.assign({}, p0, { nameAr: keepFull(p0.nameAr, v.name), phone: v.phone, email: v.email }); delete p.id; await Store.put('flow', `xprof__${n}`, p); } await auditLog(jrBase(n), 'تحديث السجل الأساسي للخبير من المشاركات'); } render(); };
 partExport = async function (ev) { const X = await xlsxLib(); if (!X) return; const d = partDoc(ev), E = evList().find(e => e.id === ev); const rows = [['الرقم في المسابقة', 'رقمها عندنا', 'المهارة', 'Skill', 'الحالة', 'الخبير', 'جوال الخبير', 'إيميل الخبير', 'المتسابق المختار', 'جوال المتسابق', 'إيميل المتسابق', 'الاسم حسب الجواز', 'رقم الجواز', 'انتهاء الجواز']];
-  evRows(ev).filter(r => r.k && (d.skills[r.k] || {}).on).forEach(r => { const x = d.skills[r.k]; const ex = x.expert && x.expert.name ? x.expert : defExpert(r.k); const picks = (x.sel || []).map(id => { const c = Store.get('competitors', id) || {}; const p = cpDoc(id); return [p.nameAr || c.nameAr, p.phone || c.phone, c.email, p.ppNameEn || '', p.ppNo || '', p.ppExp || '']; }).concat((x.manual || []).filter(m => m.sel).map(m => [m.name, m.phone, m.email, '', '', ''])); if (!picks.length) picks.push(['', '', '', '', '', '']); picks.forEach(pk => rows.push([r.sn || '', jrBase(r.k) + (isJr(r.k) ? ' ناشئين' : ''), r.ar, r.en, lbl([['initial', 'تسجيل أولي'], ['final', 'تسجيل نهائي'], ['withdrawn', 'منسحبة']], x.status || 'initial'), ex.name, ex.phone, ex.email, ...pk])); });
+  evRows(ev).filter(r => r.k && (d.skills[r.k] || {}).on).forEach(r => { const x = d.skills[r.k]; const ex = x.expert && x.expert.name ? x.expert : defExpert(r.k); const picks = (x.sel || []).map(id => { const c = Store.get('competitors', id) || {}; const p = cpDoc(id); return [p.nameAr || c.nameAr, p.phone || c.phone, c.email, p.nameEn || p.ppNameEn || '', p.ppNo || '', p.ppExp || '']; }).concat((x.manual || []).filter(m => m.sel).map(m => [m.name, m.phone, m.email, '', '', ''])); if (!picks.length) picks.push(['', '', '', '', '', '']); picks.forEach(pk => rows.push([r.sn || '', jrBase(r.k) + (isJr(r.k) ? ' ناشئين' : ''), r.ar, r.en, lbl([['initial', 'تسجيل أولي'], ['final', 'تسجيل نهائي'], ['withdrawn', 'منسحبة']], x.status || 'initial'), ex.name, ex.phone, ex.email, ...pk])); });
   const ws = X.utils.aoa_to_sheet(rows); const wb = X.utils.book_new(); wb.Workbook = { Views: [{ RTL: true }] }; X.utils.book_append_sheet(wb, ws, 'المشاركات'); await saveFile(`المشاركات_${E ? E.en.replace(/[^A-Za-z0-9]+/g, '_') : ev}.xlsx`, new Blob([X.write(wb, { bookType: 'xlsx', type: 'array' })], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' })); };
 /* الخبراء المعتمدون: فئة الناشئين ورقم WorldSkills */
 const _pExpertsJ = pExperts;

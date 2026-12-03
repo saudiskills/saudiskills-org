@@ -205,6 +205,7 @@
     if (!P().active) return shell(disabledScreen());
     if (P().must_change || recovery) return shell(changeScreen());
     const ro = P().role;
+    if ((ro === 'expert' || ro === 'assoc' || ro === 'competitor') && typeof offGate === 'function') { const g = offGate(ro, P()); if (g) return shell(g); }
     /* executive management: one read-only page (skill assessment, the skill view and the competitor card) */
     if (ro === 'viewer') { if (r !== 'portal-view') { location.hash = '#portal-view'; return; }
       if (!P().info_done) return shell(`<section class="blk"><div class="wrap" style="max-width:640px"><div class="ph"><div><h2>${tx('أكمل بياناتك', 'Complete your details')}</h2></div></div><div class="card"><div class="form">
@@ -278,7 +279,7 @@
       <button class="btn" onclick="ssUserDlg()">+ ${tx('إضافة مستخدم', 'Add user')}</button></div>
     ${S.loading && !U.length ? `<p class="stat-l">${tx('جارٍ التحميل…', 'Loading…')}</p>` : `<div class="tbl-wrap" style="margin-top:12px"><table class="bq-tbl"><thead><tr>
       <th>${tx('الاسم', 'Name')}</th><th>${tx('البريد', 'Email')}</th><th>${tx('الدور', 'Role')}</th><th>${tx('المهارة', 'Skill')}</th><th>${tx('الحالة', 'Status')}</th><th>${tx('آخر دخول', 'Last sign-in')}</th><th></th></tr></thead><tbody>
-      ${F.map(u => `<tr><td>${esc(u.name || '')}${u.id === myId ? ` <span class="badge">${tx('أنت', 'You')}</span>` : ''}</td><td dir="ltr">${esc(u.email)}</td><td>${roleCell(u)}</td><td>${skCell(u)}</td>
+      ${F.map(u => `<tr><td>${esc(u.name || '')}${u.id === myId ? ` <span class="badge">${tx('أنت', 'You')}</span>` : ''}${['expert', 'assoc', 'competitor'].includes(u.role) && typeof arParts === 'function' && arParts(u.name) < 3 ? ` <span class="badge b-amber">${tx('الاسم غير ثلاثي', 'Not a full name')}</span>` : ''}</td><td dir="ltr">${esc(u.email)}</td><td>${roleCell(u)}</td><td>${skCell(u)}</td>
         <td>${stBadge(u)}</td><td class="num">${fmtDT(u.last_sign_in_at)}</td>
         <td><button class="btn sec sm" onclick="ssUserDlg('${u.id}')">${tx('تعديل', 'Edit')}</button></td></tr>`).join('') || `<tr><td colspan="7" class="stat-l">${tx('لا توجد نتائج', 'No results')}</td></tr>`}
       </tbody></table></div>`}</div>
@@ -435,6 +436,7 @@
   /* ---------- administrative users: added by the administrator or the Official Delegate; read-only, with scopes ---------- */
   const SCOPES = [['kpi', 'المؤشرات', 'Indicators'], ['comps', 'بيانات المتسابقين', 'Competitor data'], ['plan', 'الخطة والميزانية', 'Plan and budget'], ['files', 'الملفات', 'Files'], ['equip', 'التجهيزات', 'Equipment']];
   const TITLES = ['الإدارة التنفيذية', 'المتابعة', 'المالية', 'مدير الورشة'];
+  window.SS_ME = () => P();
   window.SS_STAFF = () => { const S = state.ssStaff; if (S && !S.list && !S.loading && (role() === 'admin' || role() === 'od')) loadStaff(); return (S && S.list) || []; };
   state.ssStaff = state.ssStaff || { list: null, loading: false };
   async function loadStaff() { state.ssStaff.loading = true; const r = await sb.rpc('staff_list'); state.ssStaff.loading = false; state.ssStaff.list = r.error || !Array.isArray(r.data) ? [] : r.data; render(); }
