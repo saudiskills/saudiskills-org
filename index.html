@@ -4341,9 +4341,9 @@ function admPerf() {
 
 /* ===== Skill assessment (2 Dec 2026): five indicators for the expert, the competitors' standing, and one status per skill.
    Everything is computed from what the portal already records; the expert enters nothing for it.
-   Colours: green 90% and above, amber 70% and above, red below, grey where there is nothing to measure yet.
+   Colours (unified scale, round 30): green 80% and above, amber 60% and above, red below, grey where there is nothing to measure yet.
    Skill status = the worse of the expert's status and the competitors' status (grey is ignored). */
-const KPI_DEF = { lead: 48, gradeOk: 3, gradeWarn: 7, scoreOk: 80, scoreWarn: 65 };
+const KPI_DEF = { lead: 48, gradeOk: 3, gradeWarn: 7, scoreOk: 80, scoreWarn: 60 };
 function kpiSet() { return Object.assign({}, KPI_DEF, flowGet('kpiset', {})); }
 async function kpiSetSave(k, v) { const b = Object.assign({}, kpiSet(), { [k]: Math.max(1, +v || KPI_DEF[k]) }); delete b.id; await Store.put('flow', 'kpiset', b); await auditLog('—', 'تعديل إعدادات مؤشرات المهارات'); render(); }
 function kpiSetCard() { const K = kpiSet(); const ed = ROLE.admin && !odView() ? '' : 'disabled';
@@ -4352,7 +4352,7 @@ function kpiSetCard() { const K = kpiSet(); const ed = ROLE.admin && !odView() ?
 const SKL = { v: null, at: 0, load: false };
 function sendLogLoad() { if (SKL.load || Date.now() - SKL.at < 30000) return; SKL.load = true; (async () => { let v = null; try { const r = await window.SS_RPC('send_log', {}); if (r && !r.error && r.data && r.data.ok) v = r.data; } catch (e) {} SKL.v = v; SKL.at = Date.now(); SKL.load = false; render(); })(); }
 const kCol = { g: '#1e7a4a', a: '#d98200', r: '#c8322b', x: '#b9b6c9' };
-const kRate = (num, den) => den ? (num / den >= .9 ? 'g' : num / den >= .7 ? 'a' : 'r') : 'x';
+const kRate = (num, den) => den ? (num / den >= .8 ? 'g' : num / den >= .6 ? 'a' : 'r') : 'x';
 function skKpi(n) {
   const K = kpiSet(), L = SKL.v || { ws: [], ex: [] }, t = todayISO(), comps = compsAt(n), act = comps.filter(activeC), X = curExpert(n);
   /* 1. on time: the first sending for each stage or test, against the first event it announces */
@@ -4462,7 +4462,7 @@ function xaStat(n, L, ids) {
   const tl = TL ? L.filter(c => TL.ids.includes(c.id)).length : null;
   const E = [
     { t: tx('المستمرون من متسابقيه', 'Still active'), c: kRate(act.length, L.length), v: L.length ? `${act.length} / ${L.length}` : '—', d: tx('المستمرون من المتسابقين المرتبطين به', 'Active among his competitors') },
-    { t: tx('حضور متسابقيه', 'Their attendance'), c: aA == null ? 'x' : aA >= 90 ? 'g' : aA >= 70 ? 'a' : 'r', v: aA == null ? '—' : Math.round(aA) + '%', d: tx(`متوسط حضور ${att.length} متسابقاً`, `Average of ${att.length}`) },
+    { t: tx('حضور متسابقيه', 'Their attendance'), c: aA == null ? 'x' : aA >= 80 ? 'g' : aA >= 60 ? 'a' : 'r', v: aA == null ? '—' : Math.round(aA) + '%', d: tx(`متوسط حضور ${att.length} متسابقاً`, `Average of ${att.length}`) },
     { t: tx('متوسط مجموعهم', 'Their average score'), c: sA == null ? 'x' : sA >= K.scoreOk ? 'g' : sA >= K.scoreWarn ? 'a' : 'r', v: sA == null ? '—' : sA, d: tx(`متوسط المجموع النهائي لـ${sc.length} متسابقاً`, `Average total of ${sc.length}`) },
     { t: tx('في قائمة التدريب', 'On the training list'), c: tl == null ? 'x' : tl ? 'g' : 'r', v: tl == null ? '—' : `${tl} / ${TL.ids.length}`, d: tx('متسابقوه في قائمة التدريب المعتمدة', 'His competitors on the approved list') },
     { t: tx('حضوره للورش', 'His attendance'), c: kRate(own, past), v: past ? `${own} / ${past}` : '—', d: tx('أيام الورش الماضية التي سجّل فيها حضوره', 'Past workshop days he checked in') }];
@@ -5133,4 +5133,5 @@ render();
 
 </script>
 <script src="assets/js/sb-app.js"></script>
+<script src="assets/js/academy-link.js"></script>
 </body></html>
