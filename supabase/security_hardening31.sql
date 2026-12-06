@@ -23,17 +23,29 @@ drop trigger if exists docs_reg_require_t on public.docs;
 create trigger docs_reg_require_t before insert on public.docs
   for each row execute function public.docs_reg_require();
 
--- Launch-day limits for public registration (raised from 6 / 30 per address and 240 overall):
--- many applicants share one address (college networks, mobile carriers).
--- per address: 15 in 10 minutes and 80 in a day; overall: 1500 in 10 minutes.
+-- Public registration limits (registration is open; no daily cap).
+-- Only short bursts are limited, against automated flooding: 30 in 10 minutes from one address,
+-- and 6000 in 10 minutes for the whole site. The daily per-address cap is removed.
 do $$ declare s text; t text; begin
   select pg_get_functiondef('public.docs_derive()'::regprocedure) into s; t := s;
-  t := replace(t, 'if n >= 6 then raise exception ''too many registrations', 'if n >= 15 then raise exception ''too many registrations');
-  t := replace(t, 'if n >= 30 then raise exception ''too many registrations', 'if n >= 80 then raise exception ''too many registrations');
-  t := replace(t, 'case when ip is null then 60 else 240 end', 'case when ip is null then 300 else 1500 end');
-  if position('n >= 15 then' in t) = 0 or position('n >= 80 then' in t) = 0 or position('then 300 else 1500' in t) = 0 then
-    raise notice 'LIMITS NOT CHANGED: patch points not found'; return;
+  t := regexp_replace(t, 'if n >= \d+ then raise exception ''too many registrations, try later''; end if;(\s*select count\(\*\) into n from public\.reg_tries where ip_hash = ip;)',
+                         'if n >= 30 then raise exception ''too many registrations, try later''; end if;\1');
+  t := regexp_replace(t, 'select count\(\*\) into n from public\.reg_tries where ip_hash = ip;\s*if n >= \d+ then raise exception ''too many registrations, try later''; end if;', '');
+  t := regexp_replace(t, 'case when ip is null then \d+ else \d+ end', 'case when ip is null then 1000 else 6000 end');
+  if position('n >= 30 then' in t) = 0 or position('then 1000 else 6000' in t) = 0 or position('where ip_hash = ip;' in t) > 0 then
+    raise exception 'limits not changed: patch points not found';
   end if;
   if t <> s then execute t; end if;
-  raise notice 'limits ok';
 end $$;
+
+select exists(select 1 from pg_trigger where tgname = 'docs_reg_require_t') as reg_trigger,
+  position('n >= 30 then' in pg_get_functiondef('public.docs_derive()'::regprocedure)) > 0 as burst_30_ok,
+  position('where ip_hash = ip;' in pg_get_functiondef('public.docs_derive()'::regprocedure)) = 0 as no_daily_cap,
+  position('then 1000 else 6000' in pg_get_functiondef('public.docs_derive()'::regprocedure)) > 0 as site_6000_ok;
+
+-- Public CV uploads: no daily cap; only a burst ceiling of 1000 files in 10 minutes for the whole site.
+create or replace function public.public_upload_ok() returns boolean
+language sql security definer set search_path = public as $$
+  select (select count(*) from storage.objects o where o.bucket_id in ('files', 'reg') and o.owner is null
+          and o.created_at > now() - interval '10 minutes') < 1000
+$$;
