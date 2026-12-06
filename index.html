@@ -5208,7 +5208,7 @@ pageRegister = function () {
     <div style="width:64px;height:64px;border-radius:50%;margin:0 auto 14px;display:grid;place-items:center;background:var(--green-l);color:var(--green);font-size:30px;font-weight:700">✓</div>
     <h2 class="t" style="margin-bottom:8px">${exp ? tx('تم استلام ترشيحك', 'Your nomination has been received') : tx('تم استلام طلبك', 'Your application has been received')}</h2>
     <p style="color:var(--muted);margin:0">${exp ? tx('ستراجع الأمانة العامة ترشيحك، وتتواصل معك.', 'The General Secretariat will review your nomination and contact you.') : tx('ستراجع الأمانة العامة طلبك، وتتواصل معك بعد التحقق من الأهلية.', 'The General Secretariat will review your application and contact you after the eligibility check.')}</p>
-    ${exp && d.noms ? `<p style="color:var(--muted);margin:6px 0 0">${tx(`وسُجّل معه ${d.noms} من المتسابقين.`, `${d.noms} competitor(s) were also registered.`)}</p>` : ''}
+    ${exp && d.noms ? `<p style="color:var(--muted);margin:6px 0 0">${tx(d.noms === 1 ? 'وسُجّل معه متسابق واحد.' : d.noms === 2 ? 'وسُجّل معه متسابقان.' : `وسُجّل معه ${d.noms} متسابقين.`, `${d.noms} competitor(s) were also registered.`)}</p>` : ''}
     ${exp && d.bad && d.bad.length ? `<p style="color:#b45309;margin:6px 0 0">${tx('تعذّر تسجيل', 'Could not register')}: ${d.bad.map(esc).join('، ')}. ${tx('يمكنهم التسجيل مباشرة من «تسجيل متسابق».', 'They can register directly as competitors.')}</p>` : ''}
     <div style="display:flex;gap:8px;justify-content:center;margin-top:18px;flex-wrap:wrap">${exp ? '' : `<a class="btn" href="#track">${tx('متابعة الطلب', 'Track your application')}</a>`}<a class="btn sec" href="#skills">${tx('استعرض المهارات', 'Explore the skills')}</a></div>
   </div></div></section>`;
