@@ -5129,6 +5129,89 @@ admTraining = function () {
 };
 if (typeof ADM_PAGES === 'object') ADM_PAGES.training = admTraining;
 
+/* ===== التسجيل: المنطقة والمدينة إلزاميتان للمتسابق والخبير، وتبسيط شاشة التأكيد — 6 ديسمبر 2026 ===== */
+const CITIES = {
+  west: ['مكة المكرمة', 'جدة', 'المدينة المنورة', 'الطائف', 'ينبع', 'رابغ', 'القنفذة', 'الليث', 'العلا', 'بدر'],
+  central: ['الرياض', 'الخرج', 'الدوادمي', 'المجمعة', 'الزلفي', 'شقراء', 'القويعية', 'وادي الدواسر', 'الأفلاج', 'بريدة', 'عنيزة', 'الرس', 'البكيرية'],
+  east: ['الدمام', 'الخبر', 'الظهران', 'الأحساء', 'الجبيل', 'القطيف', 'حفر الباطن', 'الخفجي', 'رأس تنورة', 'بقيق', 'النعيرية'],
+  north: ['تبوك', 'حائل', 'عرعر', 'سكاكا', 'القريات', 'رفحاء', 'طريف', 'دومة الجندل', 'تيماء', 'ضباء', 'الوجه'],
+  south: ['أبها', 'خميس مشيط', 'جازان', 'نجران', 'الباحة', 'بيشة', 'محايل عسير', 'النماص', 'صبيا', 'أبو عريش', 'شرورة', 'بلجرشي']
+};
+function cityOpts(region, city) {
+  const L = CITIES[region] || []; const other = !!city && !L.includes(city);
+  return `<option value="">—</option>${L.map(c => `<option value="${esc(c)}" ${c === city ? 'selected' : ''}>${esc(c)}</option>`).join('')}${region ? `<option value="__other" ${other ? 'selected' : ''}>${tx('أخرى', 'Other')}</option>` : ''}`;
+}
+function cityFld(region, city) {
+  const L = CITIES[region] || []; const other = !!city && !L.includes(city);
+  return fld(tx('المدينة', 'City'), `<select name="citySel" required ${region ? '' : 'disabled'} onchange="cityPick(this)">${cityOpts(region, city)}</select><input name="city" required maxlength="60" value="${esc(city || '')}" placeholder="${tx('اكتب اسم المدينة', 'Type the city name')}" style="margin-top:6px;display:${other ? 'block' : 'none'}">`, { req: 1 });
+}
+function regionFld(region) { return fld(tx('المنطقة', 'Region'), `<select name="region" required onchange="regionPick(this)"><option value="">—</option>${opt(REGIONS, region)}</select>`, { req: 1 }); }
+function cityPick(sel) { const inp = sel.parentNode.querySelector('input[name=city]'); if (!inp) return; if (sel.value === '__other') { inp.style.display = 'block'; inp.value = ''; inp.focus(); } else { inp.style.display = 'none'; inp.value = sel.value; } }
+function regionPick(sel) { const f = sel.form; const cs = f && f.querySelector('select[name=citySel]'); if (!cs) return; cs.disabled = !sel.value; cs.innerHTML = cityOpts(sel.value, ''); const inp = f.querySelector('input[name=city]'); if (inp) { inp.value = ''; inp.style.display = 'none'; } }
+const RE_REGION_FLD = /<div class="fld ?"><label>[^<]*(?:<span class="req">\*<\/span>)?<\/label><select name="region"[^>]*>[\s\S]*?<\/select><\/div>/;
+const RE_CITY_FLD = /<div class="fld ?"><label>[^<]*<\/label><input name="city" value="[^"]*"><\/div>/;
+/* المتسابق */
+const _compFieldsRC = compFields;
+compFields = function (c) {
+  c = c || {}; let h = _compFieldsRC(c);
+  h = h.replace(RE_REGION_FLD, () => regionFld(c.region));
+  return h.replace(RE_CITY_FLD, () => cityFld(c.region, c.city));
+};
+/* الخبير */
+const _expFieldsRC = expFields;
+expFields = function (e) {
+  e = e || {}; let h = _expFieldsRC(e); const rc = regionFld(e.region) + cityFld(e.region, e.city);
+  if (RE_REGION_FLD.test(h)) return h.replace(RE_REGION_FLD, () => rc);
+  return h.replace(/(<input name="organization" required value="[^"]*"><\/div>)/, (m) => m + rc);
+};
+const _formDataRC = formData;
+formData = function (form) { const o = _formDataRC(form); delete o.citySel; return o; };
+/* المتسابقون الذين يضيفهم الخبير من نموذجه */
+const _nomPubOpenRC = nomPubOpen;
+nomPubOpen = function () {
+  _nomPubOpenRC(); const s = document.getElementById('nm-s'); if (!s || document.getElementById('nm-r')) return;
+  s.closest('label').insertAdjacentHTML('beforebegin',
+    fld(tx('المنطقة', 'Region'), `<select id="nm-r" onchange="nmRegion(this)"><option value="">—</option>${opt(REGIONS, '')}</select>`, { req: 1 }) +
+    fld(tx('المدينة', 'City'), `<select id="nm-cs" disabled onchange="nmCity(this)">${cityOpts('', '')}</select><input id="nm-c" maxlength="60" placeholder="${tx('اكتب اسم المدينة', 'Type the city name')}" style="margin-top:6px;display:none">`, { req: 1 }));
+};
+function nmRegion(sel) { const cs = document.getElementById('nm-cs'), i = document.getElementById('nm-c'); cs.disabled = !sel.value; cs.innerHTML = cityOpts(sel.value, ''); i.value = ''; i.style.display = 'none'; }
+function nmCity(sel) { const i = document.getElementById('nm-c'); if (sel.value === '__other') { i.style.display = 'block'; i.value = ''; i.focus(); } else { i.style.display = 'none'; i.value = sel.value; } }
+const _nomCheckRC = nomCheck;
+nomCheck = function (m, others) { if (!m.region || !(m.city || '').trim()) return tx('أكمل كل الخانات', 'Complete all fields'); return _nomCheckRC(m, others); };
+nomPubAdd = function (sk) {
+  const v = id => ((document.getElementById(id) || {}).value || '').trim(); const bd = v('nm-b');
+  const m = { nameAr: v('nm-n'), phone: v('nm-p'), email: v('nm-e'), birthDate: bd, birthYear: bd ? bd.slice(0, 4) : '', region: v('nm-r'), city: v('nm-c'), saudi: document.getElementById('nm-s').checked, skill: sk };
+  const err = nomCheck(m, state.expNoms); if (err) { toast(err); return; }
+  state.expNoms.push(m); closeModal(); nomPubRefresh();
+};
+nomPubSubmit = async function (ev) {
+  ev.preventDefault(); const form = ev.target; const c = formData(form);
+  if (!regState().live) { toast(tx('التسجيل مغلق حالياً', 'Registration is closed')); return; }
+  const noms = (state.expNoms || []).map(m => Object.assign({}, m, { skill: c.skill }));
+  for (let i = 0; i < noms.length; i++) { const err = nomCheck(noms[i], noms.slice(0, i)); if (err) { toast(`${noms[i].nameAr}: ${err}`); return; } }
+  if (!PHONE_RE.test(c.phone || '')) { toast(tx('رقم الجوال: 10 أرقام يبدأ بـ 05.', 'Mobile: 10 digits starting with 05.')); return; }
+  const dup = Store.list('experts').find(x => (c.phone && x.phone === c.phone) || (c.email && (x.email || '').toLowerCase() === c.email.toLowerCase())); if (dup) { toast(tx('يوجد طلب مسجل بنفس رقم الجوال أو البريد الإلكتروني.', 'An application with this mobile or email already exists.')); return; }
+  state.regDone = null; const sk = c.skill, nm = c.nameAr;
+  await regSubmit({ preventDefault() {}, target: form }, 'exp', true);
+  if (!state.regDone || state.regDone.kind !== 'exp') return;
+  const ref = state.regDone.no;
+  for (const m of noms) await Store.put('competitors', rid(), { nameAr: m.nameAr, phone: m.phone, email: m.email, birthDate: m.birthDate, birthYear: m.birthYear, region: m.region, city: m.city, saudi: true, skill: sk, stage: 'eligibility', status: 'active', ref: m.phone.slice(-4), source: 'expert', nomBy: nm, nomExpRef: ref, nomAt: todayISO() });
+  state.regDone.noms = noms.length; state.expNoms = []; render();
+};
+/* شاشة التأكيد: رسالة تأكيد فقط */
+const _pageRegisterRC = pageRegister;
+pageRegister = function () {
+  const d = state.regDone; if (!d) return _pageRegisterRC();
+  const exp = d.kind === 'exp';
+  return `<section class="blk"><div class="wrap"><div class="card" style="max-width:600px;margin:0 auto;text-align:center;padding:34px 24px">
+    <div style="width:64px;height:64px;border-radius:50%;margin:0 auto 14px;display:grid;place-items:center;background:var(--green-l);color:var(--green);font-size:30px;font-weight:700">✓</div>
+    <h2 class="t" style="margin-bottom:8px">${exp ? tx('تم استلام ترشيحك', 'Your nomination has been received') : tx('تم استلام طلبك', 'Your application has been received')}</h2>
+    <p style="color:var(--muted);margin:0">${exp ? tx('ستراجع الأمانة العامة ترشيحك، وتتواصل معك.', 'The General Secretariat will review your nomination and contact you.') : tx('ستراجع الأمانة العامة طلبك، وتتواصل معك بعد التحقق من الأهلية.', 'The General Secretariat will review your application and contact you after the eligibility check.')}</p>
+    ${exp && d.noms ? `<p style="color:var(--muted);margin:6px 0 0">${tx(`وسُجّل معه ${d.noms} من المتسابقين.`, `${d.noms} competitor(s) were also registered.`)}</p>` : ''}
+    <div style="display:flex;gap:8px;justify-content:center;margin-top:18px;flex-wrap:wrap">${exp ? '' : `<a class="btn" href="#track">${tx('متابعة الطلب', 'Track your application')}</a>`}<a class="btn sec" href="#skills">${tx('استعرض المهارات', 'Explore the skills')}</a></div>
+  </div></div></section>`;
+};
+
 render();
 
 </script>

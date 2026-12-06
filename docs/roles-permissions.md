@@ -199,3 +199,8 @@
 - **التحضير:** رابط لكل لقاء ورمز من أربعة أرقام؛ يُقبل من آخر 15 دقيقة من اللقاء حتى 15 دقيقة بعد نهايته، للمتسابق المسجل في اللقاء، مع حد للمحاولات. اللقاء الحضوري يتطلب اسم البرنامج ومهام التنفيذ وثلاث صور.
 - **تحميل المحتوى:** مدير النظام فقط عبر `acad_seed` (صفحة `academy-seed/` بملف مشفّر، والمفتاح خارج المستودع).
 - **المقياس الموحد:** متميز 80% فأكثر، مقبول 60–79%، دون الحد الأدنى أقل من 60%، وطُبّق على «تقييم المهارات».
+
+## Round 31 (6 Dec 2026): registration region and city
+- Public competitor and expert forms, and the competitors an expert adds from his form, require the region and the city. The city is chosen from a list per region, with «أخرى» for a typed name.
+- The server rejects a public registration without a valid region and a city (trigger docs_reg_require_t, supabase/security_hardening31.sql). Staff inserts and existing records are not affected.
+- The confirmation screen shows the confirmation only, with «متابعة الطلب» (competitors) and «استعرض المهارات». No e-mail is sent on registration.
