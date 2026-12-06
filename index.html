@@ -5199,6 +5199,38 @@ nomPubSubmit = async function (ev) {
   for (const m of noms) { try { await Store.put('competitors', rid(), { nameAr: m.nameAr, phone: m.phone, email: m.email, birthDate: m.birthDate, birthYear: m.birthYear, region: m.region, city: m.city, saudi: true, skill: sk, stage: 'eligibility', status: 'active', ref: m.phone.slice(-4), source: 'expert', nomBy: nm, nomExpRef: ref, nomAt: todayISO() }); ok++; } catch (e) { bad.push(m.nameAr); } }
   state.regDone.noms = ok; state.regDone.bad = bad; state.expNoms = []; render();
 };
+/* ===== شاشة «جاري الإرسال» ومنع الإرسال المتكرر في التسجيل العام — 6 ديسمبر 2026 ===== */
+(function () { const st = document.createElement('style'); st.textContent = '.reg-busy{position:absolute;inset:0;background:rgba(255,255,255,.88);z-index:20;border-radius:inherit}.reg-busy-in{position:sticky;top:38vh;display:flex;flex-direction:column;align-items:center;gap:8px;padding:24px 12px;text-align:center}.reg-busy-in b{font-size:17px;color:#1a1147}.reg-busy-in span{font-size:13.5px;color:var(--muted)}.reg-spin{width:44px;height:44px;border:4px solid #e9e6f5;border-top-color:#ea5b1f;border-radius:50%;animation:regspin .8s linear infinite}@keyframes regspin{to{transform:rotate(360deg)}}'; document.head.appendChild(st); })();
+function regBusyOn(form) {
+  if (!form) return; const card = form.closest('.card') || form; card.style.position = 'relative';
+  if (!card.querySelector('.reg-busy')) { const ov = document.createElement('div'); ov.className = 'reg-busy'; ov.setAttribute('role', 'status'); ov.innerHTML = `<div class="reg-busy-in"><div class="reg-spin"></div><b>${tx('جاري إرسال طلبك…', 'Sending your application…')}</b><span>${tx('لا تغلق الصفحة', 'Please keep this page open')}</span></div>`; card.appendChild(ov); }
+  const b = form.querySelector('button[type=submit]'); if (b) { if (!b.dataset.t) b.dataset.t = b.textContent; b.textContent = tx('جاري الإرسال…', 'Sending…'); b.disabled = true; }
+}
+function regBusyOff(form) {
+  if (!form) return; const card = form.closest('.card') || form; const ov = card.querySelector('.reg-busy'); if (ov) ov.remove();
+  const b = form.querySelector('button[type=submit]'); if (b) { if (b.dataset.t) b.textContent = b.dataset.t; b.disabled = false; }
+}
+let REG_BUSY = false, REG_OUTER = false;
+const _regSubmitBZ = regSubmit;
+regSubmit = async function (ev, kind, pub, id) {
+  if (!pub || REG_OUTER) return _regSubmitBZ(ev, kind, pub, id);
+  if (ev && ev.preventDefault) ev.preventDefault();
+  if (REG_BUSY) return false;
+  REG_BUSY = true; const form = ev.target; regBusyOn(form);
+  try { return await _regSubmitBZ(ev, kind, pub, id); }
+  finally { REG_BUSY = false; regBusyOff(form); }
+};
+const _nomPubSubmitBZ = nomPubSubmit;
+nomPubSubmit = async function (ev) {
+  if (ev && ev.preventDefault) ev.preventDefault();
+  if (REG_BUSY) return;
+  REG_BUSY = true; REG_OUTER = true; const form = ev.target; regBusyOn(form);
+  const _render = render; render = function () {};   /* keep the sending screen until the expert and all his competitors are saved */
+  try { await _nomPubSubmitBZ(ev); }
+  catch (e) { toast(e && e.message ? e.message : tx('تعذّر الإرسال. حاول مرة أخرى.', 'Could not send. Please try again.')); }
+  finally { render = _render; REG_OUTER = false; REG_BUSY = false; regBusyOff(form); if (state.regDone) { render(); window.scrollTo(0, 0); } }
+};
+
 /* شاشة التأكيد: رسالة تأكيد فقط */
 const _pageRegisterRC = pageRegister;
 pageRegister = function () {
