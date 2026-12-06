@@ -204,3 +204,9 @@
 - Public competitor and expert forms, and the competitors an expert adds from his form, require the region and the city. The city is chosen from a list per region, with «أخرى» for a typed name.
 - The server rejects a public registration without a valid region and a city (trigger docs_reg_require_t, supabase/security_hardening31.sql). Staff inserts and existing records are not affected.
 - The confirmation screen shows the confirmation only, with «متابعة الطلب» (competitors) and «استعرض المهارات». No e-mail is sent on registration.
+
+## Academy 05, update 2 (6 Dec 2026)
+- Phase-1 pass test authored in full: four parts (drawing reading, missing view, sections and dimensions, model from views), competitor drawings, expert model solutions and a 26-item marking scheme in the phase marking screen.
+- Review exercises: the expert's save sets the status from the score — 80% or more «مجتاز», below 80% «أعيد للتعديل». The word «اعتماد» no longer appears in the academy marking screens.
+- Review cards whose answer has no single model picture (renders, animations, physical parts, plans) show the reference values and marking items only.
+- Content changes go through the encrypted seed (academy-seed/05.bin) and the admin-only acad_seed upsert.

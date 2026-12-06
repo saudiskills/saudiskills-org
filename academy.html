@@ -642,7 +642,7 @@ details table{font-size:14px}details td{padding:6px 14px}td.st{font:600 12px var
 </div>
 <div class="fkp" id="fkp"></div>
 <div id="fmk"></div>
-<div class="tot"><div><span>المجموع</span><b id="fmt">0</b><i>/ 100</i></div><div id="fmr"></div><button class="btn pri" id="fms">اعتماد الدرجة</button><span id="fmss"></span></div>
+<div class="tot"><div><span>المجموع</span><b id="fmt">0</b><i>/ 100</i></div><div id="fmr"></div><button class="btn pri" id="fms">حفظ الدرجة</button><span id="fmss"></span></div>
 </div></section>
 <div class="mdl" id="mdl" hidden><div class="mbox"><button class="btn mx" id="mdx">إغلاق</button><div id="mdc"></div></div></div>
 <div class="zoom" id="zoom" hidden><img alt=""></div>
@@ -651,7 +651,7 @@ details table{font-size:14px}details td{padding:6px 14px}td.st{font:600 12px var
 <h2>مراجعة التمارين</h2>
 <div class="rvbar"><label>المتسابق<select id="rvc"><option>متسابق 1</option><option>متسابق 2</option><option>متسابق 3</option></select></label>
 <label>المرحلة<select id="rvp"><option value="">الكل</option><option value="1">المرحلة 1</option><option value="2">المرحلة 2</option><option value="3">المرحلة 3</option><option value="4">المرحلة 4</option><option value="5">المرحلة 5</option><option value="6">المرحلة 6</option><option value="7">المرحلة 7</option><option value="8">المرحلة 8</option><option value="9">المرحلة 9</option></select></label>
-<label>الحالة<select id="rvf"><option value="">الكل</option><option value="wt">بانتظار المراجعة</option><option value="ok">معتمد</option><option value="ret">أعيد للتعديل</option><option value="no">لم يُسلَّم</option></select></label><span id="rvsum"></span></div>
+<label>الحالة<select id="rvf"><option value="">الكل</option><option value="wt">بانتظار المراجعة</option><option value="ok">مجتاز</option><option value="ret">أعيد للتعديل</option><option value="no">لم يُسلَّم</option></select></label><span id="rvsum"></span></div>
 <div style="overflow-x:auto"><table class="rvt2"><thead><tr><th>التمرين</th><th>المهمة</th><th>الحالة</th><th>الدرجة</th></tr></thead><tbody id="rvl"></tbody></table></div>
 </div></section>
 <div class="mdl rvm" id="rvm" hidden><div class="mbox"><button class="btn mx" id="rvmx">إغلاق</button><div id="rvmb"></div></div></div>
@@ -706,14 +706,14 @@ details table{font-size:14px}details td{padding:6px 14px}td.st{font:600 12px var
 
 <h2>تصحيح اختبار المرحلة <span id="mph">2</span></h2>
 <div class="mh">
- <label>الاختبار <select id="mpS"><option value="2">المرحلة 2</option><option value="3">المرحلة 3</option><option value="4">المرحلة 4</option><option value="5">المرحلة 5</option><option value="6">المرحلة 6</option><option value="7">المرحلة 7</option><option value="8">المرحلة 8</option></select></label>
+ <label>الاختبار <select id="mpS"><option value="1">المرحلة 1</option><option value="2">المرحلة 2</option><option value="3">المرحلة 3</option><option value="4">المرحلة 4</option><option value="5">المرحلة 5</option><option value="6">المرحلة 6</option><option value="7">المرحلة 7</option><option value="8">المرحلة 8</option></select></label>
  <label>المتسابق <select id="mc"><option>متسابق 1</option><option>متسابق 2</option><option>متسابق 3</option></select></label>
  <label>درجة الاجتياز <input id="thr" type="number" min="0" max="100" value="80"></label>
  <span id="mfl" class="mfl"></span>
  <details class="dl"><summary class="btn">الحل النموذجي</summary><div><a href="#mark" data-f="T1.step">T1.step</a><a href="#mark" data-f="T1-B.step">T1-B.step</a><a href="#mark" data-f="T2.step">T2.step</a><a href="#mark" data-f="T3.step">T3.step</a><a href="#mark" data-f="T4-80.step">T4-80.step</a><a href="#mark" data-f="T4-120.step">T4-120.step</a><a href="#mark" data-f="T4-160.step">T4-160.step</a></div></details>
 </div>
 <div id="mk"></div>
-<div class="tot"><div><span>المجموع</span><b id="mt">0</b><i>/ 100</i></div><div id="mr"></div><button class="btn pri" id="ms">اعتماد الدرجة</button><span id="mss"></span></div>
+<div class="tot"><div><span>المجموع</span><b id="mt">0</b><i>/ 100</i></div><div id="mr"></div><button class="btn pri" id="ms">حفظ الدرجة</button><span id="mss"></span></div>
 <h2 style="margin-top:40px">القيم المرجعية للتمارين</h2>
 <table class="kt"><thead><tr><th>التمرين</th><th>القيمة</th><th>المرجع</th></tr></thead><tbody id="kt"></tbody></table>
 </div></section>
@@ -1079,7 +1079,7 @@ mk.addEventListener('change',e=>{const t=e.target,id=t.dataset.id;if(!id)return;
 mk.addEventListener('keydown',e=>{if(e.key!=='Enter'||!e.target.matches('input'))return;e.preventDefault();e.target.dispatchEvent(new Event('change',{bubbles:true}));const all=[...mk.querySelectorAll('input,select')],k=all.indexOf(e.target);if(all[k+1])all[k+1].focus()});
 mc.onchange=()=>{document.querySelector('#mss').textContent='';drawM()};
 thrI.onchange=()=>{thr=Math.max(0,Math.min(100,+thrI.value||0));LSs('thr',thr);calc()};
-document.querySelector('#ms').onclick=()=>{const sc=parseFloat(document.querySelector('#mt').textContent)||0;if(sc===0&&!confirm('لم تُدخل أي بند، والدرجة صفر. هل تعتمدها؟'))return;LSs('ptr_'+mc.selectedIndex+'_'+PH,{sc,pass:sc>=thr,t:Date.now()});document.querySelector('#mss').textContent='تم الاعتماد';document.querySelector('#mss').className='st ok';if(window.acadRefresh)acadRefresh()};
+document.querySelector('#ms').onclick=()=>{const sc=parseFloat(document.querySelector('#mt').textContent)||0;if(sc===0&&!confirm('لم تُدخل أي بند، والدرجة صفر. هل تحفظها؟'))return;LSs('ptr_'+mc.selectedIndex+'_'+PH,{sc,pass:sc>=thr,t:Date.now()});document.querySelector('#mss').textContent='تم الحفظ';document.querySelector('#mss').className='st ok';if(window.acadRefresh)acadRefresh()};
 document.querySelector('#mpS').onchange=e=>{PH=+e.target.value;ASPc=ASPS[PH];document.querySelector('#mph').textContent=PH;document.querySelector('.dl').hidden=PH!==2;drawM()};
 drawM();
 const dlS=document.querySelector('#mss');
@@ -1143,7 +1143,7 @@ const FT=ACAD.FT;
  box.addEventListener('keydown',e=>{if(e.key!=='Enter'||!e.target.matches('input'))return;e.preventDefault();e.target.dispatchEvent(new Event('change',{bubbles:true}));const all=[...box.querySelectorAll('input,select')],k=all.indexOf(e.target);if(all[k+1])all[k+1].focus()});
  $('#fkp').addEventListener('click',e=>{const a=e.target.closest('[data-c]');if(!a)return;cur=a.dataset.c;draw()});
  ft.onchange=load;fc.onchange=()=>{$('#fmss').textContent='';load()};
- $('#fms').onclick=()=>{const sc=parseFloat($('#fmt').textContent)||0;if(sc===0&&!confirm('لم تُدخل أي بند، والدرجة صفر. هل تعتمدها؟'))return;LSs('ftr_'+$('#fc').selectedIndex+'_'+$('#ft').value,{sc,t:Date.now()});$('#fmss').textContent='تم الاعتماد';$('#fmss').className='st ok';if(window.acadRefresh)acadRefresh()};
+ $('#fms').onclick=()=>{const sc=parseFloat($('#fmt').textContent)||0;if(sc===0&&!confirm('لم تُدخل أي بند، والدرجة صفر. هل تحفظها؟'))return;LSs('ftr_'+$('#fc').selectedIndex+'_'+$('#ft').value,{sc,t:Date.now()});$('#fmss').textContent='تم الحفظ';$('#fmss').className='st ok';if(window.acadRefresh)acadRefresh()};
  const md=$('#mdl'),zm=$('#zoom');
  function modal(id){const [si,ai]=id.split('_').map(Number),s=T.subs[si],a=s.a[ai];
   $('#mdc').innerHTML=`<h3 dir="ltr" class="mt"><bdi>${s.id}</bdi> · ${a.id?esc(a.id)+' — ':''}${esc(a.d)}</h3>
@@ -1161,13 +1161,13 @@ const FT=ACAD.FT;
 const REV=(ACAD.EXP.REV||ACAD.EMPTY.REV), REVO=["S111a", "S111b", "S121a", "S121b", "S131a", "S131b", "S141a", "M141b", "P151a", "P151b", "SE4", "SE5", "SX4", "SX5", "SH4", "SH5", "SY4", "SY5", "SZ4", "SZ5", "SC4", "SC5", "SPA4", "SPA5", "SW4", "SW5", "SR4", "SR5", "SS4", "SS5", "SK4", "SK5", "SA4", "SA5", "SJT4", "JT5", "SSA6", "SSA7", "SBM8", "SBM9", "SSK5", "SSK6", "Q4F4", "Q4F5", "Q4W4", "Q4W5", "Q4G4", "Q4G5", "Q4S4", "Q4S5", "Q4B4", "Q4B5", "Q4T4", "Q4T5", "Q5V4", "Q5V5", "Q5T4", "Q5T5", "Q5R4", "Q5R5", "SGD5", "SGD6", "Q5A4", "Q5A5", "Q5E4", "Q5E5", "Q6M4", "Q6M5", "Q6S4", "Q6S5", "Q6L4", "Q6L5", "Q6P4", "Q6P5", "Q7R4", "Q7R5", "Q7A4", "Q7A5", "Q7P4", "Q7P5", "Q8M4", "Q8M5", "Q8S4", "Q8S5", "Q8R4", "Q8R5", "Q9T4", "Q9T5", "Q9M4", "Q9M5", "Q9S4", "Q9S5"];
 const rvS=(c,r)=>get('rvs_'+c+'_'+r,null), rvX=(c,r)=>get('rvx_'+c+'_'+r,null);
 const rvst=(c,r)=>{const x=rvX(c,r),s=rvS(c,r);return x?x.st:(s?'wt':'no')};
-const RVL={wt:'بانتظار المراجعة',ok:'معتمد',ret:'أعيد للتعديل',no:'لم يُسلَّم'};
+const RVL={wt:'بانتظار المراجعة',ok:'مجتاز',ret:'أعيد للتعديل',no:'لم يُسلَّم'};
 const esc2=t=>String(t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 document.querySelectorAll('.rvb').forEach(b=>{const r=b.dataset.r;
  b.innerHTML='<label class="btn">الملف المضغوط (zip)<input type="file" accept=".zip,.7z,.rar" hidden data-z></label><label class="btn">الرسم PDF<input type="file" accept=".pdf" hidden data-p></label><span class="fn"></span><button class="btn pri">تسليم للمراجعة</button><span class="rs"></span>';
  const fn=b.querySelector('.fn'),rs=b.querySelector('.rs'),fz=b.querySelector('[data-z]'),fp=b.querySelector('[data-p]'),fi={get files(){return [...fz.files,...fp.files]}};const needPdf=/PDF/.test((b.closest('.xc')||b.parentNode).querySelector('.rvd')?.textContent||'');
  const paint=()=>{const s=rvS(0,r),x=rvX(0,r);rs.className='rs '+(x?(x.st==='ok'?'ok':'no'):(s?'wt':''));
-  rs.textContent=x?(x.st==='ok'?'معتمد · '+x.sc+'%':'أعيد للتعديل'+(x.nt?': '+x.nt:'')):(s?'بانتظار مراجعة الخبير':'');
+  rs.textContent=x?(x.st==='ok'?'مجتاز · '+x.sc+'%':'أعيد للتعديل'+(x.nt?': '+x.nt:'')):(s?'بانتظار مراجعة الخبير':'');
   if(s&&!fi.files.length)fn.textContent=(s.f||[]).map(ACAD.fname).join('، ')};
  fz.onchange=fp.onchange=()=>{const big=fi.files.find(f=>f.size>50*1048576);fn.textContent=big?'الحجم الأقصى 50 MB':fi.files.map(f=>f.name).join('، ')};
  b.querySelector('button').onclick=()=>{if(ACAD.PROLE!=='comp'){fn.textContent='التسليم متاح للمتسابق فقط';return}const old=rvS(0,r);if(!old&&(!fz.files.length||(needPdf&&!fp.files.length))){fn.textContent=needPdf?'أرفق الملف المضغوط وملف PDF للرسم':'أرفق الملف المضغوط';return}if(fi.files.some(f=>f.size>50*1048576))return;
@@ -1179,25 +1179,25 @@ function rvDraw(){if(!ACAD.staff)return;const c=rvc.selectedIndex;let L='',lst='
   if(rvp.value&&R.l[0]!==rvp.value)return;if(rvf.value&&st!==rvf.value)return;
   if(lst!==R.l){lst=R.l;L+=`<tr class="lh"><td colspan="4">الدرس ${R.l}</td></tr>`}
   const x=rvX(c,r);L+=`<tr data-r="${r}"><td>التمرين ${R.n}</td><td>${esc2(R.t)}</td><td><span class="rs ${st==='ok'?'ok':st==='ret'?'no':st==='wt'?'wt':''}">${RVL[st]}</span></td><td>${x&&x.sc!=null?x.sc+'%':''}</td></tr>`});
- rvl.innerHTML=L;document.querySelector('#rvsum').textContent=`بانتظار المراجعة ${cnt.wt} · معتمد ${cnt.ok} · أعيد ${cnt.ret}`;
+ rvl.innerHTML=L;document.querySelector('#rvsum').textContent=`بانتظار المراجعة ${cnt.wt} · مجتاز ${cnt.ok} · أعيد ${cnt.ret}`;
  rvl.querySelectorAll('tr[data-r]').forEach(t=>t.onclick=()=>rvOpen(t.dataset.r))}
 const rvm=document.querySelector('#rvm'),rvz=document.querySelector('#rvz');
 function rvOpen(r){const c=rvc.selectedIndex,R=REV[r],s=rvS(c,r),x=rvX(c,r)||{},v=(x.c||R.ck.map(()=>null)).slice();
  const kk=R.k?KEYS[R.k]:null;
  document.querySelector('#rvmb').innerHTML=`<h3>الدرس ${R.l} · التمرين ${R.n}: ${esc2(R.t)}</h3><p class="rvtask">${esc2(R.task)}</p>
  <div class="rvsub">${rvc.value}: ${s?'الملفات المسلّمة: '+ACAD.flinks(s.f):'لم يُسلَّم بعد'}</div>
- <div class="rvg"><div class="rvsol"><h4>الحل النموذجي</h4>${R.sol?`<img class="rvimg" src="${R.sol}" alt="">`:''}${R.fig||''}${R.stx||''}</div>
+ <div class="rvg">${(R.sol||R.fig||R.stx)?`<div class="rvsol"><h4>الحل النموذجي</h4>${R.sol?`<img class="rvimg" src="${R.sol}" alt="">`:''}${R.fig||''}${R.stx||''}</div>`:''}
  <div class="rvans"><h4>الجواب</h4><table>${R.ans.map(a=>`<tr><td>${esc2(a[0])}</td><td>${esc2(a[1])}</td></tr>`).join('')}</table>
  <h4 style="margin-top:16px">بنود التصحيح</h4><div class="rck">${R.ck.map((t,i)=>`<div class="ci"><span>${esc2(t)}</span><button data-i="${i}" data-v="1">مطابق</button><button data-i="${i}" data-v="0">غير مطابق</button></div>`).join('')}</div>
  <div class="rsc">الدرجة: <b id="rvsc"></b></div>
  <textarea class="rvn" id="rvnt" placeholder="ملاحظة للمتسابق">${esc2(x.nt||'')}</textarea>
- <button class="btn pri" id="rva">اعتماد</button> <button class="btn" id="rvr">إعادة للتعديل</button> <span class="rs" id="rvms"></span></div></div>`;
+ <button class="btn pri" id="rva">حفظ التصحيح</button> <button class="btn" id="rvr">إعادة للتعديل</button> <span class="rs" id="rvms"></span></div></div>`;
  const box=document.querySelector('#rvmb'),sc=()=>{const d=v.filter(z=>z!==null);document.querySelector('#rvsc').textContent=d.length===v.length?Math.round(v.reduce((a,b)=>a+b,0)/v.length*100)+'%':'—';
   box.querySelectorAll('.ci button').forEach(b=>b.classList.toggle('on',v[+b.dataset.i]===+b.dataset.v))};sc();
  box.querySelectorAll('.ci button').forEach(b=>b.onclick=()=>{v[+b.dataset.i]=+b.dataset.v;sc()});
  const img=box.querySelector('.rvimg');if(img)img.onclick=()=>{rvz.querySelector('img').src=img.src;rvz.hidden=false};
  const done=st=>{if(st==='ok'&&v.some(z=>z===null)){document.querySelector('#rvms').textContent='أكمل بنود التصحيح';document.querySelector('#rvms').className='rs no';return}
-  const d=v.filter(z=>z!==null);LSs('rvx_'+c+'_'+r,{st,c:v,sc:d.length===v.length?Math.round(v.reduce((a,b)=>a+b,0)/v.length*100):null,nt:document.querySelector('#rvnt').value.trim()});
+  const d=v.filter(z=>z!==null);if(st==='ok'&&d.length===v.length&&Math.round(v.reduce((a,b)=>a+b,0)/v.length*100)<80)st='ret';LSs('rvx_'+c+'_'+r,{st,c:v,sc:d.length===v.length?Math.round(v.reduce((a,b)=>a+b,0)/v.length*100):null,nt:document.querySelector('#rvnt').value.trim()});
   document.querySelector('#rvms').textContent=RVL[st];document.querySelector('#rvms').className='rs '+(st==='ok'?'ok':'no');rvDraw();
   const cb=document.querySelector(`.rvb[data-r="${r}"]`);if(cb&&cb._p)cb._p()};
  document.querySelector('#rva').onclick=()=>done('ok');document.querySelector('#rvr').onclick=()=>done('ret');
@@ -1291,10 +1291,10 @@ function gState(v,c){if(v[0]==='p'){const ph=+v.slice(1),s=ptS(c,ph),r=ptR(c,ph)
     if(s)return {p:dd(s.t)>5?'p-late':dd(s.t)>=3?'p-warn':'p-wait',st:'سلّم، ينتظر التصحيح',d:`سُلّم ${fd(s.t)} · ${dd(s.t)?'منذ '+dw(dd(s.t)):'اليوم'}${s.n>1?` · المحاولة ${s.n}`:''}`,sc:'—',a:'صحّح الآن'};
     const ls=LES.filter(l=>phOf(l)===ph);const dn=ls.filter(l=>lessonDone(l,c)).length;
     const prv=TESTPH.filter(x=>x<ph).pop();return dn===ls.length?{p:'p-none',st:'لم يسلّم بعد',d:(ROLE==='comp'&&!testState(ph).open)?`أكمل الدروس، والاختبار مقفل حتى يجتاز اختبار المرحلة ${prv}`:'أكمل الدروس ولم يسلّم الاختبار',sc:'—'}:{p:'p-none',st:'لم يبدأ',d:`لم يصل إلى الاختبار بعد (أكمل ${dn} من ${ls.length} دروس المرحلة)`,sc:'—'}}
-  const i=+v.slice(1),r=get('ftr_'+c+'_'+i,null);return r?{p:'p-ok',st:'صُحّح',d:`اعتُمد ${fd(r.t)}`,sc:r.sc,a:'عرض التصحيح'}:{p:'p-none',st:'لم يسلّم بعد',d:'لا توجد درجة معتمدة بعد؛ يُصحَّح بعد أن يؤدي المتسابق الاختبار',sc:'—',a:'صحّح'}}
+  const i=+v.slice(1),r=get('ftr_'+c+'_'+i,null);return r?{p:'p-ok',st:'صُحّح',d:`صُحّح ${fd(r.t)}`,sc:r.sc,a:'عرض التصحيح'}:{p:'p-none',st:'لم يسلّم بعد',d:'لا توجد درجة بعد؛ يُصحَّح بعد أن يؤدي المتسابق الاختبار',sc:'—',a:'صحّح'}}
 function drawGrade(){const v=gsel.value;document.querySelector('#gl').innerHTML=CIX.map(c=>{const g=gState(v,c);return `<tr><td>${CN[c]}</td><td><span class="pill ${g.p}">${g.st}</span></td><td>${g.d}</td><td>${g.sc}</td><td>${g.a?`<button class="btn ${g.a==='صحّح الآن'?'pri':''}" data-c="${c}">${g.a}</button>`:''}</td></tr>`}).join('');
   document.querySelectorAll('#gl button').forEach(b=>b.onclick=()=>{const c=+b.dataset.c;if(v[0]==='p'){const ph=+v.slice(1);if(ASPS[ph])goMark(ph,c);else manual(ph,c)}else{location.hash='#fmark';setTimeout(()=>{const f=document.querySelector('#ft');f.value=v.slice(1);f.dispatchEvent(new Event('change'));const fc=document.querySelector('#fc');fc.selectedIndex=c;fc.dispatchEvent(new Event('change'))},60)}})}
-function manual(ph,c){const m=document.querySelector('#gman');m.hidden=false;m.innerHTML=`<h4>اختبار المرحلة ${ph} · ${CN[c]}</h4><p class="lead2">بطاقة التصحيح التفصيلية لهذا الاختبار في جدول أجزائه أعلى صفحة المرحلة؛ أدخل الدرجة الكلية من 100 بعد تصحيح الأجزاء.</p><input type="number" min="0" max="100" id="gms" style="width:120px"> <button class="btn pri" id="gmb">اعتماد الدرجة</button>`;
+function manual(ph,c){const m=document.querySelector('#gman');m.hidden=false;m.innerHTML=`<h4>اختبار المرحلة ${ph} · ${CN[c]}</h4><p class="lead2">بطاقة التصحيح التفصيلية لهذا الاختبار في جدول أجزائه أعلى صفحة المرحلة؛ أدخل الدرجة الكلية من 100 بعد تصحيح الأجزاء.</p><input type="number" min="0" max="100" id="gms" style="width:120px"> <button class="btn pri" id="gmb">حفظ الدرجة</button>`;
   document.querySelector('#gmb').onclick=()=>{const sc=+document.querySelector('#gms').value;if(!(document.querySelector('#gms').value!==''&&sc>=0&&sc<=100)){document.querySelector('#gms').style.borderColor='#b3392f';return}LSs('ptr_'+c+'_'+ph,{sc,pass:sc>=get('thr',80),t:Date.now()});m.hidden=true;drawGrade();applyGating()}}
 gsel.onchange=drawGrade;
 /* ---------------- academy dashboard (TD/OD) ---------------- */
@@ -1388,7 +1388,7 @@ document.querySelector('#xdrx').onclick=()=>document.querySelector('#xdr').hidde
 document.querySelector('#xdr').onclick=ev=>{if(ev.target.id==='xdr')document.querySelector('#xdr').hidden=true};
 function hsh(s){let h=0;for(const ch of s)h=(h*31+ch.charCodeAt(0))>>>0;return h}
 function resPane(){return `<div class="rvbar"><label>الاختبار<select id="rft">${FT.map((t,i)=>`<option value="${i}">${t.ar}</option>`).join('')}</select></label><label>المتسابق<select id="rfc">${CN.map(c=>`<option>${c}</option>`).join('')}</select></label></div><div id="rbody"></div>`}
-function drawRes(){const i=+document.querySelector('#rft').value,c=document.querySelector('#rfc').selectedIndex,T=FT[i];let tot=0,max=0;const lossBy={};const RR=get('ft_'+T.id+'_'+c,null);if(!RR||!get('ftr_'+c+'_'+i,null)){document.querySelector('#rbody').innerHTML='<p class="lead2">لا توجد نتيجة معتمدة لهذا المتسابق في هذا الاختبار.</p>';return}
+function drawRes(){const i=+document.querySelector('#rft').value,c=document.querySelector('#rfc').selectedIndex,T=FT[i];let tot=0,max=0;const lossBy={};const RR=get('ft_'+T.id+'_'+c,null);if(!RR||!get('ftr_'+c+'_'+i,null)){document.querySelector('#rbody').innerHTML='<p class="lead2">لا توجد نتيجة لهذا المتسابق في هذا الاختبار.</p>';return}
   const rows=T.subs.map((sb,si)=>{const items=sb.a.map((a,ai)=>{const v=RR[si+'_'+ai],r=window.__ftSc?__ftSc(a,v):null;let got=r&&!r.re?r.m:0,st=r==null?'لم يُقيَّم':r.re?'إعادة تقييم':got>=a.m-1e-9?'تحقق':'لم يتحقق',j=Array.isArray(v)?v.join(' · '):'';
     tot+=got;max+=a.m;lossBy[sb.id[0]]=(lossBy[sb.id[0]]||0)+(a.m-got);
     return `<tr><td>${sb.id}</td><td dir="auto">${a.d}</td><td>${a.t}</td><td class="num">${a.m.toFixed(2)}</td><td class="num">${got.toFixed(2)}</td><td>${j||'—'}</td><td><span class="pill ${got>=a.m-1e-9?'p-ok':got>0?'p-warn':'p-no'}">${st}</span></td></tr>`}).join('');return items}).join('');
