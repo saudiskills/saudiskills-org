@@ -1,44 +1,98 @@
-/* ربط أكاديمية المهارات السعودية بقوائم البوابة (الجولة 30).
-   - المتسابق: «التدريب» في حسابه يفتح الأكاديمية.
-   - الخبير: «التدريب» في قائمته يصبح «أكاديمية المهارات السعودية».
-   - مدير النظام والممثل الرسمي: عنصر «أكاديمية المهارات السعودية» بعد «التدريب والتقييم».
-   - الإدارة التنفيذية: لوحة الإدارة العليا للأكاديمية أعلى صفحتها.
-   لا تُغيَّر أي شاشة أخرى. */
+/* ربط أكاديمية المهارات السعودية بقوائم البوابة (الجولة 30، وتعدد المهارات: 05 و17).
+   - لكل مهارة صفحة أكاديمية مستقلة: 05 ← /academy.html (دون تغيير)، 17 ← /academy-17.html.
+   - المتسابق: «التدريب» في حسابه يفتح أكاديمية مهارته.
+   - الخبير: «التدريب» في قائمته يصبح «أكاديمية المهارات السعودية» لمهارته (وعند تعدد مهاراته يختار المهارة).
+   - مدير النظام والممثل الرسمي: عنصر «أكاديمية المهارات السعودية» بعد «التدريب والتقييم»، يختار المهارة.
+   - الإدارة التنفيذية: لوحة الإدارة العليا لكل مهارة لها أكاديمية أعلى صفحتها.
+   لا تُغيَّر أي شاشة أخرى. الصلاحية الفعلية يتحقق منها الخادم في كل صفحة (acad_state). */
 (function () {
   const LABEL = 'أكاديمية المهارات السعودية';
+  /* المهارات التي لها أكاديمية في الموقع، وصفحة كل منها. تُضاف مهارة جديدة بسطر هنا وصفحتها. */
+  const PAGES = { '05': '/academy.html', '17': '/academy-17.html' };
+  const NAMES = { '05': 'الرسم الهندسي الميكانيكي بالحاسب', '17': 'تقنيات الويب' };
+  const SK = Object.keys(PAGES).sort();   /* ترتيب نصي: «05» قبل «17» */
+  const H = { me: '#program', exp: '#todo', staff: '#acad', exec: '#exec' };
+  const esc = t => String(t == null ? '' : t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const url = (sk, h, embed) => PAGES[sk] + (embed ? '?embed=1' : '') + h;
+
+  /* مهارات المستخدم الحالي التي لها أكاديمية */
+  const prof = () => (window.SS_AUTH && window.SS_AUTH.profile) || null;
+  function compSkill(c) {
+    if (c && c.skill) return c.skill;
+    const p = prof(); if (!p || !p.cid) return null;
+    try { const d = Store.get('competitors', p.cid); if (d && d.skill) return d.skill; } catch (e) {}
+    return PROBED;
+  }
+  function mySkills(c) {
+    const p = prof(); const ro = p && p.role;
+    if (ro === 'competitor') { const s = compSkill(c); return s && PAGES[s] ? [s] : []; }
+    if (ro === 'expert') return (p.skills || []).filter(s => PAGES[s]);
+    if (ro === 'admin' || ro === 'od' || ro === 'viewer') return SK.slice();
+    return [];
+  }
+  /* الرابط: مهارة واحدة ← صفحتها مباشرة؛ أكثر من مهارة ← اختيار المهارة */
+  const link = (h, c) => { const L = mySkills(c); return L.length === 1 ? url(L[0], h) : '#acad-pick' + h.slice(1); };
+
+  function picker(h) {
+    const L = mySkills(); if (L.length === 1) { location.replace(url(L[0], h)); return; }
+    let d = document.getElementById('acadPick'); if (d) d.remove();
+    d = document.createElement('div'); d.id = 'acadPick';
+    d.style.cssText = 'position:fixed;inset:0;background:rgba(26,17,71,.55);z-index:200;display:flex;align-items:center;justify-content:center;padding:16px';
+    d.innerHTML = `<div style="background:#fff;border-radius:12px;max-width:420px;width:100%;padding:22px 22px 16px;font:15px/1.7 inherit">
+      <h3 style="margin:0 0 6px">${LABEL}</h3><p style="margin:0 0 12px;color:#5f5c72">${L.length ? 'اختر المهارة:' : 'لا تتوفر لك أكاديمية في مهارة حالياً.'}</p>
+      ${L.map(s => `<a class="btn pri" style="display:block;margin:0 0 8px;text-align:center" href="${esc(url(s, h))}">المهارة ${esc(s)} · ${esc(NAMES[s] || '')}</a>`).join('')}
+      <button type="button" class="btn sec" style="width:100%" id="acadPickX">إغلاق</button></div>`;
+    document.body.appendChild(d);
+    const close = () => { d.remove(); if (/^#acad-pick/.test(location.hash)) history.back(); };
+    d.querySelector('#acadPickX').onclick = close; d.onclick = e => { if (e.target === d) close(); };
+  }
+
+  /* المسارات القديمة داخل البوابة تُحوَّل إلى الأكاديمية */
+  const ROUTES = { '#me-train': H.me, '#portal-xtrain': H.exp, '#portal-academy': H.staff };
+  const sleep = ms => new Promise(r => setTimeout(r, ms));
+  /* ينتظر جاهزية الحساب؛ وللمتسابق ينتظر سجله (مهارته) قليلاً، ثم يسأل الخادم عن المهارة المتاحة له إن لم يصل السجل */
+  const ready = async () => {
+    if (window.SS_AUTH && window.SS_AUTH.whenReady) await window.SS_AUTH.whenReady;
+    const p = prof(); if (!p || p.role !== 'competitor' || compSkill()) return;
+    for (let i = 0; i < 20 && !compSkill(); i++) await sleep(200);
+    if (compSkill() || !window.SB) return;
+    for (const s of SK) { try { const { data } = await window.SB.rpc('acad_state', { p_skill: s }); if (data && data.ok) { PROBED = s; return; } } catch (e) {} }
+  };
+  let PROBED = null;
   const go = () => {
     const h = location.hash;
-    if (h === '#me-train') { location.replace('/academy.html#program'); return true; }
-    if (h === '#portal-xtrain') { location.replace('/academy.html#todo'); return true; }
-    if (h === '#portal-academy') { location.replace('/academy.html#acad'); return true; }
+    if (ROUTES[h]) { ready().then(() => { const L = mySkills(); if (L.length === 1) location.replace(url(L[0], ROUTES[h])); else picker(ROUTES[h]); }); return true; }
+    const m = /^#acad-pick(\w*)$/.exec(h); if (m) { ready().then(() => picker('#' + (m[1] || 'acad'))); return true; }
     return false;
   };
   window.addEventListener('hashchange', go, true);
-  if (go()) return;
+  go();
 
   if (typeof meShell === 'function') {
     const _me = meShell;
     meShell = function (c, act, body) {
-      return _me(c, act, body).replace(/<a([^>]*?)href="#me-train"([^>]*)>[\s\S]*?<\/a>/, (m, a, b) => `<a${a}href="/academy.html#program"${b}>${LABEL}</a>`);
+      return _me(c, act, body).replace(/<a([^>]*?)href="#me-train"([^>]*)>[\s\S]*?<\/a>/, (m, a, b) => `<a${a}href="${esc(link(H.me, c))}"${b}>${LABEL}</a>`);
     };
   }
   if (typeof pagePortal === 'function') {
     const _pp = pagePortal;
     pagePortal = function (sub) {
       return _pp(sub)
-        .replace(/<a href="#portal-xtrain"[^>]*>[\s\S]*?<\/a>/, `<a href="/academy.html#todo">${LABEL}</a>`)
-        .replace(/<a href="#portal-academy"[^>]*>[\s\S]*?<\/a>/, `<a href="/academy.html#acad">${LABEL}</a>`);
+        .replace(/<a href="#portal-xtrain"[^>]*>[\s\S]*?<\/a>/, `<a href="${esc(link(H.exp))}">${LABEL}</a>`)
+        .replace(/<a href="#portal-academy"[^>]*>[\s\S]*?<\/a>/, `<a href="${esc(link(H.staff))}">${LABEL}</a>`);
     };
   }
-  const frame = (h, id) => `<iframe id="${id}" class="acad-frame" src="/academy.html?embed=1${h}" title="${LABEL}" style="width:100%;border:0;min-height:640px;display:block;margin:6px 0 18px"></iframe>`;
+  const frame = (sk, h, id) => `<iframe id="${id}" class="acad-frame" src="${esc(url(sk, h, true))}" title="${LABEL} · المهارة ${esc(sk)}" style="width:100%;border:0;min-height:640px;display:block;margin:6px 0 18px"></iframe>`;
   /* مدير النظام والممثل الرسمي: عنصر «أكاديمية المهارات السعودية» بعد «التدريب والتقييم» يفتح الأكاديمية */
   if (typeof PORTAL !== 'undefined' && Array.isArray(PORTAL) && !PORTAL.some(x => x[0] === 'academy')) {
     const i = PORTAL.findIndex(x => x[0] === 'training'); PORTAL.splice(i < 0 ? PORTAL.length : i + 1, 0, ['academy', LABEL, 'Saudi Skills Academy']);
   }
+  /* الإدارة التنفيذية: لوحة كل مهارة لها أكاديمية */
   if (typeof vwPage === 'function') {
     const _vw = vwPage;
     vwPage = function () {
-      return frame('#exec', 'acadExec') + _vw();
+      const L = mySkills().length ? mySkills() : SK; const many = L.length > 1;
+      return L.map(sk => (many ? `<h3 style="margin:14px 0 0">${LABEL} · المهارة ${esc(sk)} · ${esc(NAMES[sk] || '')}</h3>` : '') + frame(sk, H.exec, 'acadExec' + sk)).join('') + _vw();
     };
   }
   window.addEventListener('message', e => {
