@@ -1354,9 +1354,9 @@ function expCard(){const e=expData();const ks=Object.keys(EW).filter(k=>e.V[k]!=
   <div class="rd"><b>القراءة:</b> ${rd}</div></div></div>`}
 const SW={best:40,pass:20,prog:20,exp:20},SN={best:'جاهزية أفضل متسابق',pass:'نسبة اجتياز اختبارات المراحل',prog:'إنجاز البرنامج',exp:'أداء الخبير'};
 function skillData(){const cd=CIX.map(c=>compData(c));const ix=cd.map(d=>d.idx).filter(v=>v!=null);
-  const gr=CIX.flatMap(c=>TESTPH.map(ph=>ptR(c,ph)).filter(Boolean));const done=Math.max(...cd.map(d=>d.done));
-  const V={best:ix.length?Math.max(...ix):null,pass:gr.length?gr.filter(r=>r.pass).length/gr.length*100:null,prog:done/LES.length*100,exp:expData().idx};
-  const RAW={best:'',pass:gr.length?`${gr.filter(r=>r.pass).length} من ${gr.length} اختبارات مصححة`:'',prog:`${done} من ${LES.length} درساً لأكثر المتسابقين تقدماً`,exp:''};
+  const gr=CIX.flatMap(c=>TESTPH.map(ph=>ptR(c,ph)).filter(Boolean));const done=cd.length?Math.max(...cd.map(d=>d.done)):null;
+  const V={best:ix.length?Math.max(...ix):null,pass:gr.length?gr.filter(r=>r.pass).length/gr.length*100:null,prog:done==null?null:done/LES.length*100,exp:expData().idx};
+  const RAW={best:'',pass:gr.length?`${gr.filter(r=>r.pass).length} من ${gr.length} اختبارات مصححة`:'',prog:done==null?'':`${done} من ${LES.length} درساً لأكثر المتسابقين تقدماً`,exp:''};
   let tw=0,tv=0;Object.keys(SW).forEach(k=>{if(V[k]!=null){tw+=SW[k];tv+=SW[k]*V[k]}});let idx=tw?tv/tw:null;if(idx!=null&&V.best!=null)idx=Math.min(idx,V.best);return {V,RAW,idx}}
 function skillCard(){const d=skillData();const ks=Object.keys(SW).filter(k=>d.V[k]!=null).sort((a,b)=>d.V[b]-d.V[a]);
   return `<div class="acard"><h3>المهارة 05 · الرسم الهندسي الميكانيكي بالحاسب</h3><div class="ab">
