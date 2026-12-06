@@ -109,7 +109,7 @@
                 const anon = !AUTH.session;
                 const q = anon ? sb.from('docs').insert(row) : sb.from('docs').upsert(row, { onConflict: 'col,id' });
                 const { error } = await q;
-                if (error) { const e = new Error(error.code === '23505' ? 'يوجد طلب مسجل بنفس البريد الإلكتروني.' : error.code === '42501' ? 'لا تملك صلاحية حفظ هذا السجل.' : 'تعذّر الحفظ. حاول مرة أخرى.'); e.code = error.code === '42501' ? 'invalid_argument' : (error.code === '23505' ? 'duplicate' : 'error'); throw e; }
+                if (error) { const e = new Error(error.code === '23505' ? 'يوجد طلب مسجل بنفس البريد الإلكتروني.' : error.code === '42501' ? 'لا تملك صلاحية حفظ هذا السجل.' : /too many registrations/.test(error.message || '') ? 'عدد الطلبات كبير في هذه اللحظة. أعد المحاولة بعد دقائق.' : /(region|city) required/.test(error.message || '') ? 'أكمل المنطقة والمدينة.' : 'تعذّر الحفظ. حاول مرة أخرى.'); e.code = error.code === '42501' ? 'invalid_argument' : (error.code === '23505' ? 'duplicate' : 'error'); throw e; }
               },
               async delete() { const { error } = await sb.from('docs').delete().eq('col', col).eq('id', id); if (error) throw new Error(error.message); }
             };
