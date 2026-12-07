@@ -455,8 +455,8 @@
     location.href = 'https://accounts.google.com/o/oauth2/v2/auth?response_type=code&access_type=offline&prompt=consent&include_granted_scopes=false&state=ssdrive&scope=' + encodeURIComponent('https://www.googleapis.com/auth/drive.file') + '&client_id=' + encodeURIComponent(gCid()) + '&redirect_uri=' + encodeURIComponent(red);
   };
   (function () { let q; try { q = new URLSearchParams(location.search); } catch (e) { return; } if (q.get('state') !== 'ssdrive') return; const code = q.get('code'), gerr = q.get('error');
-    try { history.replaceState(null, '', location.pathname + '#portal-experts'); } catch (e) {}
-    A.whenReady.then(async () => { state.admTab = state.admTab || {}; state.admTab.experts = 'xf';
+    try { history.replaceState(null, '', location.pathname + '#portal-settings'); } catch (e) {}
+    A.whenReady.then(async () => { state.admTab = state.admTab || {}; state.admTab.settings = 'roles';
       if (gerr || !code) { toast(tx('لم يكتمل الربط مع Google.', 'The Google connection was not completed.')); return; } if (role() !== 'admin') return;
       const r = await sb.rpc('drive_connect', { p_code: code, p_cid: gCid(), p_redirect: location.origin + '/' }); const v = r.error ? r.error.message : r.data; DRV.st = null;
       toast(v === 'ok' ? tx('تم ربط Google Drive الأمانة.', 'Secretariat Google Drive connected.') : v === 'nosecret' ? tx('أضف السر google_client_secret في Supabase Vault أولاً.', 'Add google_client_secret to Supabase Vault first.') : v === 'norefresh' ? tx('لم يمنح Google إذناً دائماً. أعد الربط.', 'Google gave no lasting permission. Reconnect.') : tx('تعذّر الربط: ', 'Could not connect: ') + v); render(); });
