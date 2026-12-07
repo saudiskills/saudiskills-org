@@ -69,11 +69,11 @@
   }
 
   /* ---------- آخر دخول للخبراء (حسابات النظام) ---------- */
-  const LOG = { at: 0, busy: false, by: {} };
+  const LOG = { at: 0, busy: false, by: {}, ac: {} };
   function loginLoad() {
     if (LOG.busy || Date.now() - LOG.at < 120000 || typeof window.SS_RPC !== 'function') return; LOG.busy = true;
     (async () => { try { const r = await window.SS_RPC('account_list', {}); const L = r && !r.error && Array.isArray(r.data) ? r.data : []; const by = {};
-      L.filter(u => u.role === 'expert' && u.last_sign_in_at).forEach(u => (u.skills || []).forEach(n => { if (!by[n] || by[n] < u.last_sign_in_at) by[n] = u.last_sign_in_at; })); LOG.by = by; } catch (e) {}
+      const ac = {}; L.filter(u => u.role === 'expert').forEach(u => (u.skills || []).forEach(n => { ac[n] = true; if (u.last_sign_in_at && (!by[n] || by[n] < u.last_sign_in_at)) by[n] = u.last_sign_in_at; })); LOG.by = by; LOG.ac = ac; } catch (e) {}
       LOG.at = Date.now(); LOG.busy = false; render(); })();
   }
   /* ---------- لقاءات الأكاديمية وحضورها (تُسجَّل آلياً عند دخول المتسابق برابط التحضير) ---------- */
@@ -144,7 +144,7 @@
     const meetCard = `<div class="ex-c w2"><div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap"><b style="font-size:14px;color:var(--muted)">${tx('اللقاءات القادمة', 'Upcoming meetings')}</b><span style="display:flex;gap:14px">${ACAD_PAGES[n] ? `<button type="button" class="ex-lnk" onclick="exMeets('${n}')">${tx('جدول اللقاءات', 'Meetings')} (${(A.S || []).length})</button><a class="ex-lnk" href="${ACAD_PAGES[n]}#acad">${tx('أكاديمية المهارة', 'Skill academy')}</a>` : ''}</span></div>
       ${!ACAD_PAGES[n] ? `<span class="stat-l" style="font-size:14px">${tx('لا توجد أكاديمية لهذه المهارة بعد.', 'No academy for this skill yet.')}</span>` : A.busy && !A.S ? `<span class="stat-l">…</span>` : up.length ? up.map((s, i) => { const q = dParts(s.t); return `<div class="ex-mt"><div class="d"><b>${q.dd}</b><span class="stat-l" style="font-size:11px">${esc(q.mo)}</span></div><div style="display:flex;flex-direction:column;gap:2px;min-width:0"><span style="font-size:14px;font-weight:600">${s.onsite ? tx('لقاء حضوري', 'On-site meeting') : tx('لقاء عن بُعد', 'Remote meeting')}${s.who ? ' · ' + esc(s.who) : ''}</span><span class="stat-l" style="font-size:12.5px">${esc(q.day)} · ${esc(q.time)}</span></div>${s.link ? `<a class="btn sm${i ? ' sec' : ''}" href="${esc(s.link)}" target="_blank" rel="noopener">${i ? tx('الرابط', 'Link') : tx('دخول اللقاء', 'Join')}</a>` : '<span></span>'}</div>`; }).join('') : `<span class="stat-l" style="font-size:14px">${tx('لا توجد لقاءات مجدولة', 'No meetings scheduled')}</span>`}</div>`;
     const side = `<div class="ex-side"><a class="ex-mini" href="#portal-competitors" onclick="state.flowSkill='${n}';state.admTab=Object.assign(state.admTab||{},{comps:'stages'})"><b style="font-size:14px;color:var(--muted)">${tx('متسابقو الخبير', 'Competitors')}</b><span style="font-size:26px;font-weight:700;line-height:1.1">${d.active}</span></a>
-      <div class="ex-mini"><b style="font-size:14px;color:var(--muted)">${tx('آخر دخول', 'Last sign-in')}</b><span style="font-size:18px;font-weight:700">${lastAt ? new Date(lastAt).toLocaleDateString('en-CA', { timeZone: 'Asia/Riyadh' }) : '—'}</span>${away != null ? `<span style="font-size:13px;font-weight:600;color:${away >= 14 ? 'var(--red)' : away >= 7 ? 'var(--amber)' : 'var(--muted)'}">${daysWord(away)}</span>` : ''}</div></div>`;
+      <div class="ex-mini"><b style="font-size:14px;color:var(--muted)">${tx('آخر دخول', 'Last sign-in')}</b><span style="font-size:18px;font-weight:700">${lastAt ? new Date(lastAt).toLocaleDateString('en-CA', { timeZone: 'Asia/Riyadh' }) : '—'}</span>${!lastAt && X.name && LOG.at ? `<span style="font-size:13px;font-weight:600;color:var(--red)">${LOG.ac[n] ? tx('لم يدخل بعد', 'Never signed in') : tx('لا يوجد له حساب', 'No account')}</span>` : ''}${away != null ? `<span style="font-size:13px;font-weight:600;color:${away >= 14 ? 'var(--red)' : away >= 7 ? 'var(--amber)' : 'var(--muted)'}">${daysWord(away)}</span>` : ''}</div></div>`;
     return `<div class="ex-pnl" id="ex-det">${expCard}${extraCard}${kpiCard}${meetCard}${side}</div>`;
   }
 
