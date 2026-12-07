@@ -211,7 +211,7 @@
       if (!P().info_done) return shell(`<section class="blk"><div class="wrap" style="max-width:640px"><div class="ph"><div><h2>${tx('أكمل بياناتك', 'Complete your details')}</h2></div></div><div class="card"><div class="form">
         ${fld(tx('الاسم', 'Name'), `<input id="mi-n" value="${esc(P().name || '')}">`, { req: 1, full: 1 })}${fld(tx('رقم الجوال', 'Mobile'), `<input id="mi-p" dir="ltr" placeholder="05XXXXXXXX" value="${esc(P().phone || '')}">`, { req: 1 })}${fld(tx('الجهة', 'Organisation'), `<input id="mi-o" value="${esc(P().org || '')}">`, { req: 1 })}
         ${fld(tx('البريد الإلكتروني', 'Email'), `<input dir="ltr" disabled value="${esc(P().email || '')}">`, { full: 1 })}</div><button class="btn" id="mi-go" style="margin-top:12px" onclick="ssMyInfo()">${tx('حفظ', 'Save')}</button></div></div></section>`);
-      return shell(`<section class="blk"><div class="wrap"><div class="ph"><div><h2>${esc(P().title || tx('الإدارة التنفيذية', 'Executive management'))}</h2></div></div>${typeof vwPage === 'function' ? vwPage() : ''}</div></section>`); }
+      return shell(`<section class="blk"><div class="wrap"><div class="ph"><div><h2>${esc(P().title || tx('الإدارة التنفيذية', 'Executive management'))}</h2></div></div>${typeof hmHome === 'function' && window.SS_MYSCOPES().includes('kpi') ? `<div style="margin-bottom:20px">${hmHome(true)}</div>` : ''}${typeof vwPage === 'function' ? vwPage() : ''}</div></section>`); }
     /* additional expert: his own page only (home, his competitors, his details) */
     if (ro === 'assoc') { if (r !== 'portal-assoc') { location.hash = '#portal-assoc'; return; }
       return shell(`<section class="blk"><div class="wrap">${typeof assocPage === 'function' ? assocPage() : ''}</div></section>`); }
