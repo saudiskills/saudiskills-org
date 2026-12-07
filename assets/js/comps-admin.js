@@ -49,9 +49,18 @@
   window.cpSel = function (n) { state.cpSel = state.cpSel === n ? null : n; state.cpOpt = null; state.cpStg = null; render(); };
   window.cpStg = function (i) { state.cpStg = state.cpStg === i ? null : i; render(); };
   window.cpOpt = function (id) { state.cpOpt = state.cpOpt === id ? null : id; render(); };
-  window.cpDate = async function (n, k, which, v) {
-    if (!isAdminView()) return; const d = Object.assign({}, datesDoc(n)); delete d.id; d.d = Object.assign({}, d.d || {}); d.d[k] = Object.assign({}, d.d[k] || {}, { [which]: v }); d.updatedAt = new Date().toISOString();
-    await Store.put('flow', `stgd__${n}`, d); await auditLog(n, `تاريخ ${which === 'from' ? 'بداية' : 'نهاية'} مرحلة «${stName(STG.indexOf(k))}»: ${v || '—'}`); toast(tx('تم الحفظ', 'Saved'));
+  /* تاريخ المرحلة: يُسأل الممثل هل يُطبَّق على هذه المهارة فقط أم على كل المهارات */
+  async function putDate(n, k, which, v) { const d = Object.assign({}, datesDoc(n)); delete d.id; d.d = Object.assign({}, d.d || {}); d.d[k] = Object.assign({}, d.d[k] || {}, { [which]: v }); d.updatedAt = new Date().toISOString(); await Store.put('flow', `stgd__${n}`, d); }
+  window.cpDate = function (n, k, which, v) {
+    if (!isAdminView()) return; state.cpPend = { n, k, which, v };
+    modal(tx('تطبيق التاريخ', 'Apply the date'), `<p style="margin:0">${tx(`${which === 'from' ? 'بداية' : 'نهاية'} مرحلة «${stName(STG.indexOf(k))}»: <b dir="ltr">${esc(v || '—')}</b>`, `${which === 'from' ? 'Start' : 'End'} of «${stName(STG.indexOf(k))}»: ${esc(v || '—')}`)}</p>`,
+      `<button class="btn sec" onclick="closeModal();render()">${tx('إلغاء', 'Cancel')}</button><button class="btn sec" onclick="cpDateGo(false)">${tx('هذه المهارة فقط', 'This skill only')}</button><button class="btn" onclick="cpDateGo(true)">${tx('كل المهارات', 'All skills')}</button>`);
+  };
+  window.cpDateGo = async function (all) {
+    const P = state.cpPend; if (!P || !isAdminView()) return; state.cpPend = null; try { closeModal(); } catch (e) {}
+    const L = all ? allSk().map(s => s.n) : [P.n]; for (const n of L) await putDate(n, P.k, P.which, P.v);
+    await auditLog(all ? '—' : P.n, `تاريخ ${P.which === 'from' ? 'بداية' : 'نهاية'} مرحلة «${stName(STG.indexOf(P.k))}»: ${P.v || '—'}${all ? ' (كل المهارات)' : ''}`);
+    toast(all ? tx('طُبّق على كل المهارات', 'Applied to all skills') : tx('تم الحفظ', 'Saved')); render();
   };
   window.cpView = function (id) { const c = Store.get('competitors', id); if (!c) return; modal(esc(c.nameAr || dn(c)), `<div style="text-align:start">${xProfile(c).replace(/<button[^>]*state\.xc=null[^>]*>[\s\S]*?<\/button>/, '')}</div>`, `<button class="btn sec" onclick="closeModal()">${tx('إغلاق', 'Close')}</button>`); };
 
@@ -110,5 +119,28 @@
   if (typeof admInbox === 'function') {
     const _ai2 = admInbox;
     admInbox = function () { return _ai2().map(x => (/comps:'stages'/.test(x.go || '') ? Object.assign({}, x, { go: String(x.go).replace("#portal-competitors", '#portal-flowadm') }) : x)); };
+  }
+
+  /* ---------- قرارات المراحل للخبير (الجولة 33): الاستثناء والاستبعاد وحد الاجتياز العملي يطبّقها الخبير مباشرة،
+     والاستبعاد يلزم ذكر سببه. تفعيل الحساب (آخر مرحلة) يبقى للممثل. ---------- */
+  if (typeof exAskGo === 'function') {
+    exAsk = function (cid, st) {
+      modal(tx('منح استثناء من شرط الحضور', 'Grant an attendance exception'), fld(tx('السبب', 'Reason'), '<textarea id="ex-n" placeholder="' + tx('مثال: عذر طبي موثق', 'e.g. documented medical excuse') + '"></textarea>', { req: 1, full: 1 }),
+        `<button class="btn sec" onclick="closeModal()">${tx('إلغاء', 'Cancel')}</button><button class="btn" onclick="exAskGo('${cid}','${st}')">${tx('حفظ', 'Save')}</button>`);
+    };
+    exAskGo = async function (cid, st) { const nt = document.getElementById('ex-n').value.trim(); if (!nt) { toast(tx('اكتب السبب', 'Enter a reason')); return; } const c = Store.get('competitors', cid); closeModal(); await Store.put('flow', `ex__${cid}__${st}`, { cid, st, n: c.skill, note: nt, status: 'approved', at: today0(), decidedAt: todayISO() }); await auditLog(c.skill, `منح استثناء حضور لـ ${c.nameAr}: ${nt}`); render(); };
+  }
+  if (typeof exrGo === 'function') {
+    exrAsk = function (id) { modal(tx('استبعاد متسابق', 'Exclude competitor'), fld(tx('سبب الاستبعاد (إلزامي، ويظهر للمتسابق)', 'Reason (required, shown to the competitor)'), '<textarea id="er-t"></textarea>', { req: 1, full: 1 }), `<button class="btn sec" onclick="closeModal()">${tx('إلغاء', 'Cancel')}</button><button class="btn danger" onclick="exrGo('${id}')">${tx('استبعاد', 'Exclude')}</button>`); };
+    exrGo = async function (id) {
+      const el = document.getElementById('er-t'); const t = el && el.value.trim(); if (!t) { toast(tx('اكتب سبب الاستبعاد', 'Enter the reason')); return; }
+      const c = Store.get('competitors', id); if (!c) return; try { closeModal(); } catch (e) {}
+      await Store.put('flow', `exreq__${id}`, { cid: id, n: c.skill, note: t, status: 'approved', at: todayISO(), decidedAt: todayISO() });
+      if (activeC(c)) await cExclude(c, c.stage, t); await auditLog(c.skill, `استبعاد ${c.nameAr}: ${t}`); toast(tx('تم الاستبعاد', 'Excluded')); render();
+    };
+  }
+  if (typeof cutSubmit === 'function' && typeof cutApply === 'function') {
+    const _cs = cutSubmit;
+    cutSubmit = function (n, st) { if (ROLE.admin && !state.asExpert) return _cs(n, st); return cutApply(n, st); };
   }
 })();
