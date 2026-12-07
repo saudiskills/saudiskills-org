@@ -80,7 +80,7 @@
         <div style="background:var(--bg);border-radius:12px;padding:12px 14px;display:flex;flex-direction:column;gap:4px"><span class="stat-l">${tx('خبير المهارة', 'Skill expert')}</span>${d.exp && X.name ? `<b style="font-size:15px">${esc(X.name)}</b>` : noExp().replace('class="hm-chip', 'style="align-self:flex-start" class="hm-chip')}</div>
       </div>
       <div style="flex:1 1 200px"><div class="hm-n3"><div><b>${d.total}</b><span class="stat-l">${tx('المسجلون', 'Registered')}</span></div><div><b>${d.active}</b><span class="stat-l">${tx('المستمرون', 'Active')}</span></div><div><b>${d.ex}</b><span class="stat-l">${tx('المستبعدون', 'Excluded')}</span></div></div>
-        ${ro ? '' : `<a class="btn" href="#portal-competitors" onclick="state.flowSkill='${d.n}';state.admTab=Object.assign(state.admTab||{},{comps:'stages'})">${tx('قائمة المتسابقين', 'Competitor list')}</a>`}</div>
+        ${ro ? '' : `<a class="btn" href="#portal-competitors" onclick="state.flowSkill='${d.n}';state.cpSel='${d.n}';state.cpStg=null">${tx('قائمة المتسابقين', 'Competitor list')}</a>`}</div>
       <div style="flex:2 1 300px"><b style="font-size:15px">${tx('توزيع المتسابقين على المراحل', 'Competitors by stage')}</b>${rows}</div>
     </div>`;
   }
