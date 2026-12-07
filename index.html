@@ -2570,7 +2570,7 @@ function flowTests(n) {
       <div style="display:flex;gap:5px;direction:ltr">${bins.map((b, i) => `<span style="flex:1;text-align:center;font-size:11px;color:var(--muted)">${i * 10}</span>`).join('')}</div>
       <p class="stat-l" style="margin-top:8px">${sc.length} ${tx('درجة مدخلة من', 'scores of')} ${list.length} · ${tx('المتوسط', 'mean')} ${mean.toFixed(1)}</p>
       <div class="toolbar"><label>${tx('حد الاجتياز', 'Pass mark')}</label><input class="sel-status" style="width:90px" type="number" min="0" max="100" id="cut-v" value="${esc(d.cut)}" ${ed ? '' : 'disabled'} onchange="cutSet('${n}','${st}',this.value)"><b>${cut == null ? '' : `${pass} / ${sc.length} ${tx('يجتازون', 'pass')}`}</b></div>
-      ${ed && cut != null && sc.length ? (isAdminView() ? `<button class="btn" onclick="cutApply('${n}','${st}')">${tx('اعتماد الحد وتطبيق النتيجة', 'Approve and apply')}</button>` : `<button class="btn" onclick="cutSubmit('${n}','${st}')">${tx('إرسال الحد لاعتماد المدير', 'Send to administrator')}</button>`) : ''}
+      ${ed && cut != null && sc.length ? (isAdminView() ? `<button class="btn" onclick="cutApply('${n}','${st}')">${tx('اعتماد الحد وتطبيق النتيجة', 'Approve and apply')}</button>` : `<button class="btn" onclick="cutSubmit('${n}','${st}')">${tx('اعتماد الحد وتطبيق النتيجة', 'Approve and apply')}</button>`) : ''}
       ${isAdminView() && d.status === 'pending' ? `<div style="display:flex;gap:8px;margin-top:10px"><button class="btn" onclick="cutApply('${n}','${st}')">${tx('اعتماد وتطبيق', 'Approve and apply')}</button><button class="btn sec" onclick="cutReturn('${n}','${st}')">${tx('إعادة للخبير', 'Return')}</button></div>` : ''}
     </div></div>`;
 }
