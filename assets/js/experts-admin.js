@@ -135,7 +135,7 @@
 
   function panel(d) {
     const n = d.n, X = curExpert(n), p = flowGet(`xprof__${n}`, null) || {}, org = p.org || (X.e && (X.e.institution || X.e.org)) || '';
-    const E = Store.list('experts').filter(e => e.skill === n), cur = E.filter(e => NOM.includes(e.status || '') || e.status === 'reserve'), old = E.filter(e => OLD.includes(e.status || ''));
+    const E = Store.list('experts').filter(e => e.skill === n), cur = E.filter(e => NOM.includes(e.status || '') || e.status === 'reserve');
     const sc = d.score; if (ACAD_PAGES[n]) acadLoad(n);
     const A = ACD[n] || {}, now = Date.now(), up = (A.S || []).filter(s => s.t + (s.m || 60) * 6e4 >= now).slice(0, 3);
     const lastAt = LOG.by[n], away = lastAt ? Math.max(0, Math.floor((now - new Date(lastAt).getTime()) / 864e5)) : null;
@@ -145,7 +145,7 @@
       : `<span class="ex-chip ex-no">${tx('بلا خبير', 'No expert')}</span>`}
       ${isAdminView() ? `<div style="display:flex;gap:14px;margin-top:auto"><button type="button" class="ex-lnk" onclick="expChange('${n}')">${X.name ? tx('تغيير الخبير', 'Change expert') : tx('تعيين خبير', 'Assign expert')}</button>${X.e ? `<button type="button" class="ex-lnk" onclick="openExpertProfile('${X.e.id}')">${tx('السجل', 'Record')}</button>` : ''}</div>` : ''}</div>`;
     const extraCard = `<div class="ex-c"><b>${tx('الخبراء الإضافيون والمرشحون', 'Additional experts and nominees')}</b>${cur.length ? cur.map(e => { const on = state.exOpt === e.id; return `<div style="display:flex;flex-direction:column;gap:6px"><button type="button" class="ex-it" aria-expanded="${on}" onclick="exOpt('${e.id}')"><span>${esc(e.nameAr || dn(e))}</span><span class="ex-chip ${NOM.includes(e.status || '') ? 'ex-new' : 'ex-ok'}">${NOM.includes(e.status || '') ? tx('طلب جديد', 'New request') : tx('خبير إضافي', 'Additional')}</span></button>${on ? actBtns(e) : ''}</div>`; }).join('') : `<span class="stat-l" style="font-size:14px">${tx('لا يوجد', 'None')}</span>`}
-      ${old.length ? `<button type="button" class="ex-lnk" style="margin-top:auto" onclick="state.exOld=!state.exOld;render()">${tx('السابقون', 'Former')} (${old.length})</button>${state.exOld ? old.map(e => `<button type="button" class="ex-it" onclick="openExpertProfile('${e.id}')"><span>${esc(e.nameAr || dn(e))}</span><span class="ex-chip ex-mut">${esc(lbl(EXP_STATUS, e.status) || e.status)}</span></button>`).join('') : ''}` : ''}</div>`;
+</div>`;
     const kpiCard = `<div class="ex-c"><b>${tx('تقييم الخبير', 'Expert rating')}</b><span style="font-size:32px;font-weight:700;line-height:1.1;color:${sc && sc.total != null ? col(sc.total) : 'var(--muted)'}">${sc && sc.total != null ? sc.total + '%' : '—'}</span>
       ${sc ? `<div style="display:flex;flex-direction:column;gap:7px">${sc.I.map(k => `<div class="ex-kp"><span>${k.t}</span><i>${k.v != null ? `<i style="width:${k.v}%;background:${col(k.v)}"></i>` : ''}</i><b style="text-align:end">${k.v != null ? k.v + '%' : '—'}</b></div>`).join('')}</div>` : ''}</div>`;
     const meetCard = `<div class="ex-c w2"><div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap"><b style="font-size:14px;color:var(--muted)">${tx('اللقاءات القادمة', 'Upcoming meetings')}</b><span style="display:flex;gap:14px">${ACAD_PAGES[n] ? `<button type="button" class="ex-lnk" onclick="exMeets('${n}')">${tx('جدول اللقاءات', 'Meetings')} (${(A.S || []).length})</button><a class="ex-lnk" href="${ACAD_PAGES[n]}#acad">${tx('أكاديمية المهارة', 'Skill academy')}</a>` : ''}</span></div>
