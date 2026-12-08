@@ -53,7 +53,7 @@
   async function putDate(n, k, which, v) { const d = Object.assign({}, datesDoc(n)); delete d.id; d.d = Object.assign({}, d.d || {}); d.d[k] = Object.assign({}, d.d[k] || {}, { [which]: v }); d.updatedAt = new Date().toISOString(); await Store.put('flow', `stgd__${n}`, d); }
   window.cpDate = function (n, k, which, v) {
     if (!isAdminView()) return; state.cpPend = { n, k, which, v };
-    modal(tx('تطبيق التاريخ', 'Apply the date'), `<p style="margin:0">${tx(`${which === 'from' ? 'بداية' : 'نهاية'} مرحلة «${stName(STG.indexOf(k))}»: <b dir="ltr">${esc(v || '—')}</b>`, `${which === 'from' ? 'Start' : 'End'} of «${stName(STG.indexOf(k))}»: ${esc(v || '—')}`)}</p>`,
+    modal(tx('تطبيق التاريخ', 'Apply the date'), `<p style="margin:0">${tx(`${which === 'from' ? 'بداية' : 'نهاية'} مرحلة «${stName(STG.indexOf(k))}»: <b dir="ltr">${esc(v || '—')}</b>`, `${which === 'from' ? 'Start' : 'End'} of “${stName(STG.indexOf(k))}”: ${esc(v || '—')}`)}</p>`,
       `<button class="btn sec" onclick="closeModal();render()">${tx('إلغاء', 'Cancel')}</button><button class="btn sec" onclick="cpDateGo(false)">${tx('هذه المهارة فقط', 'This skill only')}</button><button class="btn" onclick="cpDateGo(true)">${tx('كل المهارات', 'All skills')}</button>`);
   };
   window.cpDateGo = async function (all) {
@@ -93,7 +93,7 @@
     const ro = isAdminView() ? '' : ' disabled';
     return `<div class="cp-pnl" id="cp-det"><div class="cp-c"><b>${tx('مسار المهارة', 'Skill path')}</b><div style="overflow-x:auto"><div class="cp-path">${STG.map((x, i) => `<button type="button" class="cp-stg${i === cur ? ' cur' : ''}${i === sel ? ' sel' : ''}" aria-expanded="${i === sel}" onclick="cpStg(${i})"><small>${i === cur ? tx('الحالية', 'Current') + ' · ' + (i + 1) : tx('المرحلة', 'Stage') + ' ' + (i + 1)}</small><span>${esc(stName(i))}</span>${i === cur ? `<b>${cnt[i]}</b>` : ''}</button>`).join('')}</div></div>
       <div class="cp-det"><label>${tx('بداية المرحلة', 'Stage start')}<input type="date" value="${esc((D[k] || {}).from || '')}"${ro} onchange="cpDate('${n}','${k}','from',this.value)"></label><label>${tx('نهاية المرحلة', 'Stage end')}<input type="date" value="${esc((D[k] || {}).to || '')}"${ro} onchange="cpDate('${n}','${k}','to',this.value)"></label>
-      <div><span>${tx('عدد المتسابقين في المرحلة', 'Competitors in stage')}</span><b style="font-size:24px;line-height:1.2;color:var(--ink)">${inSt.length}</b></div>
+      <div><span>${tx('عدد المتسابقين في المرحلة', 'Competitors at this stage')}</span><b style="font-size:24px;line-height:1.2;color:var(--ink)">${inSt.length}</b></div>
       <div><span>${tx('حسب المنطقة', 'By region')}</span><div style="display:flex;flex-wrap:wrap;gap:6px">${Object.keys(rg).length ? Object.entries(rg).map(([r, v]) => `<span class="cp-rg" style="background:#fff;border:1px solid var(--line)">${esc(r)} <b>${v}</b></span>`).join('') : '—'}</div></div></div></div>
       <div class="cp-c"><b>${tx('المتسابقون', 'Competitors')} (${A.length})</b>${A.length ? table(A.slice().sort((a, b) => String(a.nameAr || '').localeCompare(String(b.nameAr || '')))) : `<p class="stat-l">${tx('لا يوجد متسابقون مستمرون.', 'No active competitors.')}</p>`}</div></div>`;
   }

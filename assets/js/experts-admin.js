@@ -56,7 +56,7 @@
     let k; try { k = skKpi(n); } catch (e) { return null; }
     const K = kpiSet(), get = key => (k.E.find(x => x.k === key) || {}).v;
     const I = [];
-    const lead = frac(get('lead')); I.push({ t: tx('الالتزام بموعد الإرسال', 'On-time sending'), w: 20, v: lead && lead[1] >= 2 ? Math.round(lead[0] / lead[1] * 100) : null });
+    const lead = frac(get('lead')); I.push({ t: tx('الالتزام بموعد الإرسال', 'On-time invitations'), w: 20, v: lead && lead[1] >= 2 ? Math.round(lead[0] / lead[1] * 100) : null });
     const held = frac(get('held')); I.push({ t: tx('انعقاد الورش', 'Workshops held'), w: 25, v: held && held[1] >= 2 ? Math.round(held[0] / held[1] * 100) : null });
     const att = String(get('att') || '').match(/(\d+)%/); I.push({ t: tx('حضور المتسابقين', 'Attendance'), w: 20, v: att && held && held[1] >= 2 ? +att[1] : null });
     const gd = String(get('grade') || '').match(/(\d+)/); let gv = null;
@@ -128,8 +128,8 @@
   window.exCv = cvLink;
   function actsFor(e) {
     if (!isAdminView()) return [[tx('عرض', 'View'), `openExpertProfile('${e.id}')`, 'sec']];
-    if (NOM.includes(e.status || '')) return [[tx('اعتماد خبيراً رئيسياً', 'Make main expert'), `xaPromote('${e.id}')`, ''], [tx('قبول خبيراً إضافياً', 'Accept as additional'), `xaAccount('${e.id}')`, 'sec'], [tx('عرض الطلب', 'View request'), `openExpertProfile('${e.id}')`, 'sec'], [tx('رفض', 'Reject'), `exReject('${e.id}')`, 'sec red']];
-    return [[tx('ربط المتسابقين', 'Link competitors'), `xaLink('${e.id}')`, 'sec'], [tx('ترقية إلى معتمد', 'Make approved'), `xaPromote('${e.id}')`, 'sec'], [tx('عرض', 'View'), `openExpertProfile('${e.id}')`, 'sec'], [tx('إيقاف', 'Deactivate'), `exStop('${e.id}')`, 'sec red']];
+    if (NOM.includes(e.status || '')) return [[tx('اعتماد خبيراً رئيسياً', 'Set as main expert'), `xaPromote('${e.id}')`, ''], [tx('قبول خبيراً إضافياً', 'Accept as additional expert'), `xaAccount('${e.id}')`, 'sec'], [tx('عرض الطلب', 'View request'), `openExpertProfile('${e.id}')`, 'sec'], [tx('رفض', 'Reject'), `exReject('${e.id}')`, 'sec red']];
+    return [[tx('ربط المتسابقين', 'Link competitors'), `xaLink('${e.id}')`, 'sec'], [tx('ترقية إلى معتمد', 'Approve'), `xaPromote('${e.id}')`, 'sec'], [tx('عرض', 'View'), `openExpertProfile('${e.id}')`, 'sec'], [tx('إيقاف', 'Deactivate'), `exStop('${e.id}')`, 'sec red']];
   }
   const actBtns = e => `<div class="ex-acts">${actsFor(e).map(a => `<button type="button" class="btn sm ${a[2].replace('red', '')}"${a[2].includes('red') ? ' style="color:var(--red)"' : ''} onclick="${a[1]}">${a[0]}</button>`).join('')}</div>`;
 
