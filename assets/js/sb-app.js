@@ -312,24 +312,28 @@
     if (r === 'competitor' && !u) return fld(tx('سجل المتسابق', 'Competitor record'), `<select id="ue-c"><option value="">—</option>${Store.list('competitors').slice().sort((a, b) => (a.skill || '').localeCompare(b.skill || '')).map(c => `<option value="${c.id}">${esc(c.skill || '')} · ${esc(c.nameAr || c.email || c.id)}</option>`).join('')}</select>`, { full: 1 });
     if (r === 'viewer') {
       const t = u && u.role === 'viewer' ? (u.title || '') : '', other = t && !TITLES.includes(t), sc = u && u.role === 'viewer' ? (u.scopes || []) : ['kpi', 'comps'];
-      return fld(tx('المسمى', 'Title'), `<select id="ue-t" onchange="document.getElementById('ue-to').style.display=this.value==='__o'?'':'none';if(this.value==='مدير الورشة')document.querySelectorAll('.ue-sc').forEach(c=>{c.checked=c.value==='equip'})"><option value="">—</option>${TITLES.map(x => `<option ${t === x ? 'selected' : ''}>${x}</option>`).join('')}<option value="__o" ${other ? 'selected' : ''}>${tx('مسمى آخر', 'Other')}</option></select><input id="ue-to" placeholder="${tx('المسمى', 'Title')}" value="${other ? esc(t) : ''}" style="margin-top:6px;${other ? '' : 'display:none'}">`)
-        + fld(tx('صلاحيات الاطلاع', 'May view'), `<div style="display:flex;gap:16px;flex-wrap:wrap;padding-top:6px">${SCOPES.map(x => `<label style="display:inline-flex;gap:6px;align-items:center;white-space:nowrap"><input type="checkbox" class="ue-sc" value="${x[0]}" ${sc.includes(x[0]) ? 'checked' : ''}> ${tx(x[1], x[2])}</label>`).join('')}</div>`, { full: 1 })
-        + grFields(u && u.role === 'viewer' ? u : null);
+      return fld(tx('المسمى', 'Title'), `<select id="ue-t" onchange="document.getElementById('ue-to').style.display=this.value==='__o'?'':'none';if(this.value==='مدير الورشة')document.querySelectorAll('.ug-sel').forEach(c=>{c.value=c.id==='ug-equip'?'view':''})"><option value="">—</option>${TITLES.map(x => `<option ${t === x ? 'selected' : ''}>${x}</option>`).join('')}<option value="__o" ${other ? 'selected' : ''}>${tx('مسمى آخر', 'Other')}</option></select><input id="ue-to" placeholder="${tx('المسمى', 'Title')}" value="${other ? esc(t) : ''}" style="margin-top:6px;${other ? '' : 'display:none'}">`)
+        + grFields(u && u.role === 'viewer' ? u : null, 'viewer');
     }
-    if (r === 'assoc') return grFields(u && u.role === 'assoc' ? u : null);
+    if (r === 'assoc') return grFields(u && u.role === 'assoc' ? u : null, 'assoc');
     return '';
   }
   /* round 35: granted screens and skill scope for viewer / assoc accounts */
-  function grFields(u) {
-    const g = (u && u.grants) || {}, gs = (u && u.gskills) || [];
-    const sel = k => `<select id="ug-${k}">${[['', 'لا شيء', 'None'], ['view', 'اطلاع فقط', 'View only'], ['edit', 'اطلاع وطلب تعديل', 'View and request changes']].map(o => `<option value="${o[0]}" ${(g[k] || '') === o[0] ? 'selected' : ''}>${tx(o[1], o[2])}</option>`).join('')}</select>`;
+  /* one list of granted screens (round 38): the old «صلاحيات الاطلاع» list is folded in */
+  const GR_ALL = [['overview', 'الرئيسية', 'Home', 0, 'kpi'], ['competitors', 'المتسابقون', 'Competitors', 1, 'comps'], ['experts', 'الخبراء', 'Experts', 1, ''],
+    ['national', 'المسابقة الوطنية (الخطة والميزانية)', 'National competition (plan and budget)', 0, 'plan'], ['files', 'الملفات المهمة', 'Important files', 0, 'files'], ['equip', 'التجهيزات المسندة', 'Assigned equipment', 0, 'equip']];
+  function grFields(u, r) {
+    const g = (u && u.grants) || {}, gs = (u && u.gskills) || [], sc = u ? (u.scopes || []) : ['kpi', 'comps'];
+    const rows = GR_ALL.filter(x => r === 'viewer' || x[3]);
+    const cur = x => g[x[0]] || (r === 'viewer' && x[4] && sc.includes(x[4]) ? 'view' : '');
+    const sel = x => `<select id="ug-${x[0]}" class="ug-sel">${[['', 'لا شيء', 'None'], ['view', 'اطلاع فقط', 'View only']].concat(x[3] ? [['edit', 'اطلاع وطلب تعديل', 'View and request changes']] : []).map(o => `<option value="${o[0]}" ${cur(x) === o[0] ? 'selected' : ''}>${tx(o[1], o[2])}</option>`).join('')}</select>`;
     return `<div style="grid-column:1/-1;border-top:1px solid #eee;padding-top:12px;font-weight:700">${tx('الشاشات الممنوحة', 'Granted screens')} <span class="stat-l" style="font-weight:400">${tx('تظهر كما يراها الممثل الفني، وطلبات التعديل تصل إليه لاعتمادها', 'Shown as the Technical Delegate sees them; change requests go to him for approval')}</span></div>`
-      + GR_SCREENS.map(x => fld(tx(x[1], x[2]), sel(x[0]))).join('')
+      + rows.map(x => fld(tx(x[1], x[2]), sel(x))).join('')
       + fld(tx('نطاق المهارات', 'Skill scope'), `<select id="ug-all" onchange="document.getElementById('ug-sk').style.display=this.value==='some'?'':'none'"><option value="all" ${gs.length ? '' : 'selected'}>${tx('كل المهارات', 'All skills')}</option><option value="some" ${gs.length ? 'selected' : ''}>${tx('مهارات محددة', 'Selected skills')}</option></select><div id="ug-sk" style="margin-top:8px;${gs.length ? '' : 'display:none'}">${skOpts(gs, true, 'ugk')}</div>`, { full: 1 });
   }
   function grRead() {
     if (!document.getElementById('ug-all')) return null; const g = {};
-    GR_SCREENS.forEach(x => { const v = ueVal('ug-' + x[0]); if (v) g[x[0]] = v; });
+    GR_ALL.forEach(x => { const v = ueVal('ug-' + x[0]); if (v) g[x[0]] = v; });
     const some = ueVal('ug-all') === 'some', sk = some ? [...document.querySelectorAll('input[name=ugk]:checked')].map(x => x.value) : [];
     return { g, sk, bad: some && !sk.length };
   }
@@ -362,9 +366,10 @@
     if ((phone || r === 'viewer') && !/^05\d{8}$/.test(phone)) { toast(errMsg('phone')); return; }
     const p = { name, phone, role: r };
     if (r === 'expert') { p.skills = [...document.querySelectorAll('input[name=uek]:checked')].map(x => x.value); if (!p.skills.length) { toast(errMsg('no_skill')); return; } }
-    if (r === 'viewer') { const t0 = ueVal('ue-t'); p.title = t0 === '__o' ? ueVal('ue-to') : t0; p.scopes = [...document.querySelectorAll('.ue-sc:checked')].map(x => x.value); if (!p.title) { toast(errMsg('title')); return; } if (!p.scopes.length) { toast(errMsg('scopes')); return; } }
+    if (r === 'viewer') { const t0 = ueVal('ue-t'); p.title = t0 === '__o' ? ueVal('ue-to') : t0; if (!p.title) { toast(errMsg('title')); return; } }
     const G = (r === 'viewer' || r === 'assoc') ? grRead() : null;
     if (G && G.bad) { toast(tx('اختر مهارة واحدة على الأقل، أو «كل المهارات».', 'Choose at least one skill, or all skills.')); return; }
+    if (r === 'viewer' && G && !Object.keys(G.g).length) { toast(tx('اختر شاشة واحدة على الأقل.', 'Choose at least one screen.')); return; }
     const b = document.getElementById('ue-go');
     if (!u) {
       if (r === 'competitor') { p.cid = ueVal('ue-c'); if (!p.cid) { toast(tx('اختر سجل المتسابق.', 'Choose the competitor record.')); return; } }
