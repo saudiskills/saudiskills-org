@@ -5,6 +5,8 @@
   const A = window.SS_AUTH, sb = window.SB;
   const P = () => A.profile;
   const role = () => (A.ok() ? P().role : null);
+  const PVU = () => (A.ok() && P().role === 'admin' && state.asUser) ? state.asUser : null;
+  const PRF = () => PVU() || P();
   const ROLE_L = { admin: ['مدير النظام', 'Administrator'], od: ['الممثل الرسمي', 'Official Delegate'], expert: ['خبير', 'Expert'], competitor: ['متسابق', 'Competitor'], viewer: ['الإدارة التنفيذية', 'Executive management'], assoc: ['خبير إضافي', 'Additional expert'] };
   window.SS_ROLE = () => (A.ok() ? P().role : null);
   window.SS_SCOPE = sc => !A.ok() || P().role !== 'viewer' || (P().scopes || ['kpi', 'comps']).includes(sc);
@@ -204,14 +206,14 @@
     if (!P()) return shell(noProfileScreen());
     if (!P().active) return shell(disabledScreen());
     if (P().must_change || recovery) return shell(changeScreen());
-    const ro = P().role;
+    const ro = PVU() ? PVU().role : P().role;
     if ((ro === 'expert' || ro === 'assoc' || ro === 'competitor') && typeof offGate === 'function') { const g = offGate(ro, P()); if (g) return shell(g); }
     /* executive management: one read-only page (skill assessment, the skill view and the competitor card) */
     const gSub = r.startsWith('portal-') ? r.slice(7) : '';
     if (ro === 'viewer' || ro === 'assoc') {
       const home = ro === 'viewer' ? 'view' : 'assoc';
       if (r !== 'portal-' + home && !grSubs().includes(gSub)) { location.hash = '#portal-' + home; return; }
-      if (ro === 'viewer' && !P().info_done) { grElevate(''); return shell(`<section class="blk"><div class="wrap" style="max-width:640px"><div class="ph"><div><h2>${tx('أكمل بياناتك', 'Complete your details')}</h2></div></div><div class="card"><div class="form">
+      if (ro === 'viewer' && !PRF().info_done) { grElevate(''); return shell(`<section class="blk"><div class="wrap" style="max-width:640px"><div class="ph"><div><h2>${tx('أكمل بياناتك', 'Complete your details')}</h2></div></div><div class="card"><div class="form">
         ${fld(tx('الاسم', 'Name'), `<input id="mi-n" value="${esc(P().name || '')}">`, { req: 1, full: 1 })}${fld(tx('رقم الجوال', 'Mobile'), `<input id="mi-p" dir="ltr" placeholder="05XXXXXXXX" value="${esc(P().phone || '')}">`, { req: 1 })}${fld(tx('الجهة', 'Organisation'), `<input id="mi-o" value="${esc(P().org || '')}">`, { req: 1 })}
         ${fld(tx('البريد الإلكتروني', 'Email'), `<input dir="ltr" disabled value="${esc(P().email || '')}">`, { full: 1 })}</div><button class="btn" id="mi-go" style="margin-top:12px" onclick="ssMyInfo()">${tx('حفظ', 'Save')}</button></div></div></section>`); }
       return grRoute(ro, home, gSub);
@@ -229,19 +231,19 @@
   const GR_SCREENS = [['overview', 'الرئيسية', 'Home'], ['experts', 'الخبراء', 'Experts'], ['competitors', 'المتسابقون', 'Competitors'], ['academy', 'أكاديمية المهارات السعودية', 'Saudi Skills Academy'],
     ['national', 'المسابقة الوطنية', 'National competition'], ['parts', 'المشاركات', 'Participations'], ['files', 'الملفات المهمة', 'Important files'], ['equip', 'التجهيزات المسندة', 'Assigned equipment']];
   const GR_GEN = ['overview', 'national', 'parts', 'files'];
-  const grG = () => (P() && P().grants) || {};
+  const grG = () => (PRF() && PRF().grants) || {};
   function grSubs() { const g = grG(); return GR_SCREENS.map(x => x[0]).filter(k => g[k] === 'view' || g[k] === 'edit'); }
-  window.grSkList = function () { if (typeof isAdminView === 'function' && isAdminView() && !ROLE.grSub) return allSk(); const p = P() || {}; if (p.role === 'expert') return allSk().filter(s => (p.skills || []).includes(s.n)); const g = p.gskills || []; return g.length ? allSk().filter(s => g.includes(s.n)) : allSk(); };
+  window.grSkList = function () { if (typeof isAdminView === 'function' && isAdminView() && !ROLE.grSub) return allSk(); const p = PRF() || {}; if (p.role === 'expert') return allSk().filter(s => (p.skills || []).includes(s.n)); const g = p.gskills || []; return g.length ? allSk().filter(s => g.includes(s.n)) : allSk(); };
   /* the TD's screens render as the Official Delegate sees them (no deletions); writes are caught below */
   function grElevate(sub) {
     if (GR_GEN.includes(sub)) { ROLE.admin = true; ROLE.odOnly = true; ROLE.grSub = sub; ROLE.grEdit = grG()[sub] === 'edit'; state.asExpert = false; state.asOD = false; }
-    else if (ROLE.grSub) { ROLE.admin = false; ROLE.odOnly = false; ROLE.grSub = null; ROLE.grEdit = false; }
+    else { const was = ROLE.grSub; ROLE.grSub = null; ROLE.grEdit = false; if (PVU()) { ROLE.admin = false; ROLE.odOnly = false; } else if (was) { ROLE.admin = role() === 'admin' || role() === 'od'; ROLE.odOnly = role() === 'od'; } }
   }
-  const grBody = sub => { const f = { overview: () => typeof hmHome === 'function' ? admHead(tx('الرئيسية', 'Home'), tx('مرحباً، ', 'Welcome, ') + esc(P().name || '') + '.') + hmHome(true) : '', competitors: () => typeof pCompetitors === 'function' ? pCompetitors() : '', experts: () => typeof pExperts === 'function' ? pExperts() : '',
-    academy: () => typeof window.acadFrames === 'function' ? `<div class="ph"><div><h2>${tx('أكاديمية المهارات السعودية', 'Saudi Skills Academy')}</h2></div></div>` + window.acadFrames((P().gskills || []).length ? P().gskills : null) : '',
+  const grBody = sub => { const f = { overview: () => typeof hmHome === 'function' ? admHead(tx('الرئيسية', 'Home'), tx('مرحباً، ', 'Welcome, ') + esc(PRF().name || '') + '.') + hmHome(true) : '', competitors: () => typeof pCompetitors === 'function' ? pCompetitors() : '', experts: () => typeof pExperts === 'function' ? pExperts() : '',
+    academy: () => typeof window.acadFrames === 'function' ? `<div class="ph"><div><h2>${tx('أكاديمية المهارات السعودية', 'Saudi Skills Academy')}</h2></div></div>` + window.acadFrames((PRF().gskills || []).length ? PRF().gskills : null) : '',
     national: () => typeof ADM_PAGES === 'object' && ADM_PAGES.national ? ADM_PAGES.national() : '', parts: () => typeof ADM_PAGES === 'object' && ADM_PAGES.parts ? ADM_PAGES.parts() : '', files: () => typeof ADM_PAGES === 'object' && ADM_PAGES.files ? ADM_PAGES.files() : '', equip: () => typeof eqPage === 'function' ? `<div class="ph"><div><h2>${tx('التجهيزات المسندة', 'Assigned equipment')}</h2></div></div>` + eqPage() : '' }[sub]; try { return f ? f() : ''; } catch (e) { return `<div class="card"><p class="stat-l">${tx('تعذّر عرض الشاشة.', 'The screen could not be shown.')}</p></div>`; } };
   function grRoute(ro, home, gSub) {
-    const subs = grSubs(), eq = ro === 'viewer' && (P().scopes || []).includes('equip');
+    const subs = grSubs(), eq = ro === 'viewer' && (PRF().scopes || []).includes('equip');
     /* home: the administrative user's «الرئيسية» when granted, else his assigned equipment; the additional expert keeps his own page */
     const homeKind = ro === 'assoc' ? 'assoc' : subs.includes('overview') ? 'overview' : eq ? 'equip' : '';
     if (gSub === home && !homeKind) { if (subs.length) { location.hash = '#portal-' + subs[0]; return; } grElevate(''); return shell(`<section class="blk"><div class="wrap"><div class="card"><p class="stat-l">${tx('لم تُمنح أي شاشة بعد.', 'No screen has been granted yet.')}</p></div></div></section>`); }
@@ -273,6 +275,7 @@
   }
   const _sPut = Store.put.bind(Store), _sDel = Store.del.bind(Store);
   Store.put = async function (c, id, obj) {
+    if (PVU()) { if (c === 'audit') return id; toast(tx('معاينة فقط', 'Preview only')); throw new Error('preview'); }
     if (!ROLE.grSub) return _sPut(c, id, obj);
     if (c === 'audit') return id; /* the TD's approval writes the audit line */
     if (!ROLE.grEdit) { toast(tx('صلاحيتك للاطلاع فقط.', 'You have view-only access.')); throw new Error('view_only'); }
@@ -281,6 +284,7 @@
     GQ.set(c + '|' + id, { screen: ROLE.grSub, col: c, id, data: body }); scheduleRender(); return id;
   };
   Store.del = async function (c, id) {
+    if (PVU()) { toast(tx('معاينة فقط', 'Preview only')); throw new Error('preview'); }
     if (!ROLE.grSub) return _sDel(c, id);
     toast(tx('الحذف لمدير النظام فقط.', 'Deletion is for the administrator only.')); throw new Error('forbidden');
   };
@@ -297,6 +301,48 @@
     location.reload();
   };
   try { const m = sessionStorage.getItem('ss_grmsg'); if (m) { sessionStorage.removeItem('ss_grmsg'); setTimeout(() => toast(m), 1500); } } catch (e) {}
+
+  /* ===== معاينة كل الأدوار (مدير النظام فقط): قراءة فقط، دون حسابات تجريبية ===== */
+  const PVA = { list: null, busy: false };
+  const pvAccounts = () => { if (!PVA.list && !PVA.busy && role() === 'admin') { PVA.busy = true; sb.rpc('account_list').then(r => { PVA.busy = false; PVA.list = Array.isArray(r.data) ? r.data : []; scheduleRender(); }); } return PVA.list || []; };
+  const ALLG = v => ({ overview: v, experts: v, competitors: v, academy: 'view', national: v, parts: v, files: v });
+  const pvOpts = m => { const L = pvAccounts().filter(u => m === 'assoc' ? u.role === 'assoc' : m === 'wm' ? u.role === 'viewer' && (u.scopes || []).includes('equip') : u.role === 'viewer' && !((u.scopes || []).length === 1 && (u.scopes || [])[0] === 'equip'));
+    const wmIds = [...new Set(Store.list('boq').filter(d => d.asgKind === 'w' && d.asgId).map(d => d.asgId))];
+    const sample = m === 'assoc' ? [{ id: 'pv-assoc', role: 'assoc', name: tx('خبير إضافي — كل الشاشات', 'Additional expert — all screens'), grants: ALLG('view'), gskills: [], scopes: [] }]
+      : m === 'wm' ? (L.length ? [] : wmIds.slice(0, 1).map(id => ({ id, role: 'viewer', name: tx('مدير الورشة', 'Workshop Manager'), title: 'مدير الورشة', grants: { equip: 'view' }, scopes: ['equip'], gskills: [] })))
+      : [{ id: 'pv-viewer', role: 'viewer', name: tx('مستخدم إداري — كل الشاشات', 'Administrative user — all screens'), title: tx('مستخدم إداري', 'Administrative user'), grants: ALLG('view'), gskills: [], scopes: ['kpi', 'comps', 'plan', 'files'] }];
+    return L.map(u => ({ id: u.id, role: u.role, name: u.name || u.email, title: u.title || '', grants: u.grants || {}, gskills: u.gskills || [], scopes: u.scopes || [], email: u.email })).concat(sample); };
+  const _pvBarRoles = pvBar;
+  pvBar = function () {
+    if (role() !== 'admin') return '';
+    const u = PVU(), m = u ? u.pvm : '';
+    const keep = ROLE.admin, keepOd = ROLE.odOnly; ROLE.admin = true; ROLE.odOnly = false; let h; try { h = _pvBarRoles(); } finally { ROLE.admin = keep; ROLE.odOnly = keepOd; }
+    if (u) h = h.replace(/<button class="on" onclick="pvSet\('adm'\)">/, `<button class="" onclick="pvSet('adm')">`).replace(/<select onchange="pvSet\('(exp|comp)',this\.value\)">[\s\S]*?<\/select>/g, '');
+    const comps = Store.list('competitors').filter(c => c.activated && (typeof activeC !== 'function' || activeC(c))).sort((a, b) => (a.skill || '').localeCompare(b.skill || ''));
+    h = h.replace(/<select onchange="pvSet\('comp',this\.value\)">[\s\S]*?<\/select>|<span>[^<]*<\/span>(?=\s*<\/div><\/div>$)/, state.asComp ? (comps.length ? `<select onchange="pvSet('comp',this.value)">${comps.map(c => `<option value="${c.id}" ${state.asComp === c.id ? 'selected' : ''}>${esc(c.skill || '')} · ${esc(c.nameAr || c.id)}</option>`).join('')}</select>` : '') : '');
+    const btn = (k, t) => `<button class="${m === k ? 'on' : ''}" onclick="pvSet('${k}')">${t}</button>` + (m === k ? `<select onchange="pvSet('${k}',this.value)">${pvOpts(k).map(o => `<option value="${o.id}" ${u && u.id === o.id ? 'selected' : ''}>${esc(o.name)}</option>`).join('')}</select>` : '');
+    return h.replace(/<\/div><\/div>$/, btn('assoc', tx('خبير إضافي', 'Additional expert')) + btn('viewer', tx('مستخدم إداري', 'Administrative user')) + btn('wm', tx('مدير الورشة', 'Workshop Manager')) + '</div></div>');
+  };
+  const _pvSetRoles = pvSet;
+  pvSet = function (m, v) {
+    if (['assoc', 'viewer', 'wm'].includes(m)) {
+      const L = pvOpts(m); const o = L.find(x => x.id === v) || (state.asUser && state.asUser.pvm === m && L.find(x => x.id === state.asUser.id)) || L[0];
+      if (!o) { toast(tx('لا يوجد حساب بهذا الدور', 'No account with this role')); return; }
+      state.asExpert = null; state.asComp = null; state.asOD = false; state.asUser = Object.assign({ info_done: true, active: true }, o, { pvm: m });
+      if (typeof EQ === 'object') { EQ.list = null; EQ.open = null; EQ.draft = null; }
+      location.hash = m === 'assoc' ? '#portal-assoc' : '#portal-view'; render(); return;
+    }
+    if (state.asUser) { state.asUser = null; ROLE.admin = true; ROLE.odOnly = false; ROLE.grSub = null; ROLE.grEdit = false; }
+    if (m === 'comp') { const cs = Store.list('competitors').filter(c => c.activated && (typeof activeC !== 'function' || activeC(c))).sort((a, b) => (a.skill || '').localeCompare(b.skill || ''));
+      state.asExpert = null; state.asOD = false; state.asComp = v || (cs.find(c => c.id === state.asComp) || cs[0] || {}).id || null;
+      if (!state.asComp) { toast(tx('لا يوجد متسابق معتمد', 'No approved competitor')); return; } location.hash = '#me-home'; render(); return; }
+    _pvSetRoles(m, v);
+  };
+  /* معاينة مدير الورشة: قوائمه المسندة من البيانات المحملة */
+  if (typeof eqLoad === 'function') { const _eqLoadPv = eqLoad; eqLoad = async function () { const u = PVU(); if (!u) return _eqLoadPv();
+    EQ.list = Store.list('boq').filter(d => d.asgKind === 'w' && d.asgId === u.id && ['open', 'submitted', 'approved'].includes(d.status || '')).map(d => { const pl = Store.get('plans', d.plan) || {}; const ct = (pl.cities || []).find(c => c.id === d.city) || {};
+      return { key: d.id, n: d.n, status: d.status, direct: !d.xFilled, city: ct.name || '', plan: pl.name || '', exp: Store.list('experts').filter(e => e.skill === d.n && e.status === 'approved').map(e => ({ name: e.nameAr, phone: e.phone, email: e.email })), items: (d.items || []).map(x => { const y = Object.assign({}, x); delete y.price; return y; }) }; }); render(); }; }
+  if (typeof window.SS_ASSOC === 'function') { const _saPv = window.SS_ASSOC; window.SS_ASSOC = () => { const u = PVU(); if (!u || u.role !== 'assoc') return _saPv(); return Store.list('experts').filter(e => u.email && (e.email || '').toLowerCase() === u.email.toLowerCase()); }; }
   function shell(inner) {
     document.documentElement.lang = L(); document.documentElement.dir = L() === 'ar' ? 'rtl' : 'ltr';
     $('#hdr').innerHTML = header(route()); $('#app').innerHTML = inner; $('#ftr').innerHTML = footer();
@@ -538,7 +584,7 @@
   /* ---------- administrative users: added by the administrator or the Official Delegate; read-only, with scopes ---------- */
   const SCOPES = [['kpi', 'المؤشرات', 'Indicators'], ['comps', 'بيانات المتسابقين', 'Competitor data'], ['plan', 'الخطة والميزانية', 'Plan and budget'], ['files', 'الملفات', 'Files'], ['equip', 'التجهيزات', 'Equipment']];
   const TITLES = ['الإدارة التنفيذية', 'المتابعة', 'المالية', 'مدير الورشة'];
-  window.SS_ME = () => P();
+  window.SS_ME = () => PRF();
   window.SS_STAFF = () => { const S = state.ssStaff; if (S && !S.list && !S.loading && (role() === 'admin' || role() === 'od')) loadStaff(); return (S && S.list) || []; };
   state.ssStaff = state.ssStaff || { list: null, loading: false };
   async function loadStaff() { state.ssStaff.loading = true; const r = await sb.rpc('staff_list'); state.ssStaff.loading = false; state.ssStaff.list = r.error || !Array.isArray(r.data) ? [] : r.data; render(); }
@@ -1009,7 +1055,7 @@
   const _pvBarAll = pvBar;
   pvBar = function () { return role() === 'admin' ? _pvBarAll() : ''; };
   // preview/admin state cannot leak to other roles
-  A.whenReady.then(() => { if (role() !== 'admin') { state.asComp = null; state.asExpert = null; state.asOD = false; } });
+  A.whenReady.then(() => { if (role() !== 'admin') { state.asComp = null; state.asExpert = null; state.asOD = false; state.asUser = null; } });
 
   A.whenReady.then(() => { if (route() === 'portal' && role() === 'expert') location.hash = '#portal-xhome'; render(); });
 })();
