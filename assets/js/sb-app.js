@@ -254,7 +254,7 @@
     if (gSub === home) body = homeKind === 'assoc' ? (typeof assocPage === 'function' ? assocPage() : '') : (typeof eqPage === 'function' ? `<div class="ph"><div><h2>${tx('التجهيزات المسندة', 'Assigned equipment')}</h2></div></div>` + eqPage() : '');
     else body = grBody(gSub);
     const lvl = grG()[gSub], gen = GR_GEN.includes(gSub);
-    const note = gSub === home || gSub === 'equip' ? '' : `<div class="conn b-blue">${lvl === 'edit' ? (gen ? tx('صلاحيتك مثل الممثل الفني: أي تعديل تجريه يُجمع ثم يُرسل إليه لاعتماده أو رفضه، ولا يُطبَّق قبل ذلك. الحذف لمدير النظام فقط.', 'Same access as the Technical Delegate: your changes are collected and sent to him to approve or reject. Deletion is for the administrator only.') : tx('صلاحيتك: الاطلاع وطلب التعديل. يصل طلبك إلى الممثل الفني لاعتماده.', 'Your access: view and request changes. Requests go to the Technical Delegate.')) : tx('صلاحيتك للاطلاع فقط.', 'You have view-only access.')}</div>`;
+    const note = '';
     shell(`<div class="wrap portal"><aside class="side">${items.map(x => `<a href="#portal-${x[0]}" class="${x[2] ? 'on' : ''}">${esc(x[1])}</a>`).join('')}</aside><main class="${gen && lvl !== 'edit' ? 'gr-ro' : ''}">${note}${grBar()}${body}</main></div>`);
     if (gen && lvl !== 'edit') grRO();
   }
@@ -269,7 +269,7 @@
   const GQ = new Map();
   function grBar() {
     if (!GQ.size) return '';
-    return `<div class="card" style="border:2px solid var(--gold,#c9a227);margin-bottom:12px;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><span><b>${tx('تعديلات بانتظار الإرسال للاعتماد', 'Changes waiting to be sent for approval')}: ${GQ.size}</b><div class="stat-l">${tx('تظهر لك الآن فقط، ولا تُطبَّق حتى يعتمدها الممثل الفني.', 'Visible to you only; applied only after the Technical Delegate approves.')}</div></span><span style="display:flex;gap:8px"><button class="btn sec" onclick="grDiscard()">${tx('تجاهل', 'Discard')}</button><button class="btn" id="gq-go" onclick="grSend()">${tx('إرسال للاعتماد', 'Send for approval')}</button></span></div>`;
+    return `<div class="card" style="border:2px solid var(--gold,#c9a227);margin-bottom:12px;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><span><b>${tx('تعديلات بانتظار الإرسال للاعتماد', 'Changes waiting to be sent for approval')}: ${GQ.size}</b></span><span style="display:flex;gap:8px"><button class="btn sec" onclick="grDiscard()">${tx('تجاهل', 'Discard')}</button><button class="btn" id="gq-go" onclick="grSend()">${tx('إرسال للاعتماد', 'Send for approval')}</button></span></div>`;
   }
   const _sPut = Store.put.bind(Store), _sDel = Store.del.bind(Store);
   Store.put = async function (c, id, obj) {
@@ -387,7 +387,7 @@
     const rows = GR_ALL.filter(x => r === 'viewer' || !x[4]);
     const cur = x => g[x[0]] || (r === 'viewer' && x[5] && sc.includes(x[5]) ? 'view' : '');
     const sel = x => `<select id="ug-${x[0]}" class="ug-sel">${[['', 'غير ممنوحة', 'Not granted'], ['view', 'بدون صلاحية (اطلاع)', 'View only']].concat(x[3] ? [['edit', 'بصلاحية مثلي (بطلب اعتماد)', 'Like me (changes need approval)']] : []).map(o => `<option value="${o[0]}" ${cur(x) === o[0] ? 'selected' : ''}>${tx(o[1], o[2])}</option>`).join('')}</select>`;
-    return `<div style="grid-column:1/-1;border-top:1px solid #eee;padding-top:12px;font-weight:700">${tx('الشاشات الممنوحة', 'Granted screens')} <span class="stat-l" style="font-weight:400">${tx('تظهر كما يراها الممثل الفني. «بصلاحية مثلي»: أي تعديل يصل إليه للاعتماد أو الرفض. الصلاحيات والإعدادات لا تُمنح.', 'Shown as the Technical Delegate sees them. «Like me»: every change goes to him to approve or reject. Permissions and settings are never granted.')}</span></div>`
+    return `<div style="grid-column:1/-1;border-top:1px solid #eee;padding-top:12px;font-weight:700">${tx('الشاشات الممنوحة', 'Granted screens')} </div>`
       + rows.map(x => fld(tx(x[1], x[2]), sel(x))).join('')
       + fld(tx('نطاق المهارات', 'Skill scope'), `<select id="ug-all" onchange="document.getElementById('ug-sk').style.display=this.value==='some'?'':'none'"><option value="all" ${gs.length ? '' : 'selected'}>${tx('كل المهارات', 'All skills')}</option><option value="some" ${gs.length ? 'selected' : ''}>${tx('مهارات محددة', 'Selected skills')}</option></select><div id="ug-sk" style="margin-top:8px;${gs.length ? '' : 'display:none'}">${skOpts(gs, true, 'ugk')}</div>`, { full: 1 });
   }
