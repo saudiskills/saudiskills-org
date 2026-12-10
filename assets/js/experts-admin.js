@@ -59,20 +59,49 @@
   }
   window.acadSkillOf = n => { askLoad(); return ASK.m[n] || null; };
   const pc0 = v => v == null ? null : Math.round(+v);
+  /* الجولة 39: منظومة القياس المعتمدة. الخبير لا يرى تقييمه؛ يظهر للممثلين ومن تُمنح له شاشة الخبراء */
+  const fracN = str => { const m = String(str || '').match(/(\d+)\s*\/\s*(\d+)/); return m && +m[2] ? { v: +m[1] / +m[2] * 100, raw: `${m[1]}/${m[2]}` } : null; };
+  function tasksOnTime(n) {
+    if (typeof xtForSkill !== 'function') return null;
+    const due = xtForSkill(n).filter(t => t.due && t.due <= todayISO()); if (!due.length) return null;
+    const d = Store.get('flow', `xtdone__${n}`) || {};
+    const ok = due.filter(t => t.auto ? xtAutoDone(n, t.auto) : (d[t.id] && String(d[t.id]).slice(0, 10) <= t.due)).length;
+    return { v: ok / due.length * 100, raw: `${ok}/${due.length}` };
+  }
+  function filesOnTime(n) {
+    if (typeof filesList !== 'function') return null; const now = Date.now(), W = 7 * 864e5; let tot = 0, ok = 0;
+    filesList().filter(f => f.date && fileAud(f, 'exp', n)).forEach(f => { const sent = new Date(f.date).getTime(); if (!sent) return; const r = fileReads(f.id)['exp:' + n], rt = r ? new Date(r).getTime() : null;
+      if (rt != null) { tot++; if (rt - sent <= W) ok++; } else if (now - sent > W) tot++; });
+    return tot ? { v: ok / tot * 100, raw: `${ok}/${tot}` } : null;
+  }
+  /* الأكثر عقداً للقاءات: للمتابعة فقط، لا يدخل في الدرجة */
+  function sesTop() {
+    const L = allSk().map(s => { const S = window.acadSkillOf(s.n); return S && +S.ses_n > 0 ? [s.n, +S.ses_n] : null; }).filter(Boolean).sort((a, b) => b[1] - a[1]).slice(0, 3);
+    if (!L.length) return '';
+    return `<div class="stat-l" style="margin-top:6px">${tx('الأكثر عقداً للقاءات', 'Most sessions held')}: ${L.map(([n, c]) => { const e = typeof curExpert === 'function' ? curExpert(n) : null; return `<b>${esc(e && e.nameAr ? String(e.nameAr).split(' ').slice(0, 2).join(' ') : n)}</b> <span class="num">${c}</span>`; }).join(' · ')}</div>`;
+  }
   function expScore(n) {
     if (!isApproved(n)) return null;
-    const S = window.acadSkillOf(n), I = [];
-    if (S) {
-      I.push({ t: tx('المراجعة خلال 3 أيام', 'Reviewed within 3 days'), w: 50, v: pc0(S.on_v) });
-      I.push({ t: tx('جودة التغذية الراجعة', 'Feedback quality'), w: 50, v: pc0(S.fb_v) });
-      I.push({ t: tx('اللقاءات المنعقدة', 'Sessions held'), raw: String(S.ses_n || 0) });
-      I.push({ t: tx('ساعات اللقاءات', 'Session hours'), raw: String(Math.round((+S.ses_h || 0) * 10) / 10) });
-    } else I.push({ t: tx('الأكاديمية', 'Academy'), raw: tx('غير متاحة بعد', 'Not yet') });
-    let k = null; try { k = skKpi(n); } catch (e) {}
-    const get = key => k ? (k.E.find(x => x.k === key) || {}).v : null;
-    I.push({ t: tx('ورش التصفيات المنعقدة', 'Selection workshops held'), raw: get('held') || '—' });
-    const att = String(get('att') || '').match(/(\d+)%/); I.push({ t: tx('حضور ورش التصفيات', 'Selection workshop attendance'), raw: att ? att[1] + '%' : '—' });
-    return { total: S ? pc0(S.exp_idx) : null, I };
+    const S = window.acadSkillOf(n), I = [], T = tasksOnTime(n), F = filesOnTime(n);
+    if (S && S.exp_idx != null) {
+      I.push({ t: tx('التصحيح خلال 5 أيام', 'Marked within 5 days'), w: 30, v: pc0(S.on_v) });
+      I.push({ t: tx('جودة التغذية الراجعة', 'Feedback quality'), w: 20, v: pc0(S.fb_v) });
+      I.push({ t: tx('لقاءات المراجعة', 'Review sessions') + (S.ses_req ? ` (${S.ses_n || 0}/${S.ses_req})` : ''), w: 20, v: pc0(S.rv_v) });
+    } else {
+      let k = null; try { k = skKpi(n); } catch (e) {}
+      const g = key => k ? (k.E.find(x => x.k === key) || {}) : {};
+      const L = fracN(g('lead').v), H = fracN(g('held').v), gd = String(g('grade').v || '').match(/(\d+)/);
+      const gv = gd ? (+gd[1] <= 3 ? 100 : +gd[1] <= 7 ? 70 : 40) : null;
+      I.push({ t: tx('إرسال الدعوات في موعدها', 'Invitations on time') + (L ? ` (${L.raw})` : ''), w: 30, v: L ? pc0(L.v) : null });
+      I.push({ t: tx('ورش التصفيات المنعقدة', 'Selection workshops held') + (H ? ` (${H.raw})` : ''), w: 20, v: H ? pc0(H.v) : null });
+      I.push({ t: tx('سرعة رصد الدرجات', 'Scoring speed') + (gd ? ` (${gd[1]} ${tx('يوم', 'd')})` : ''), w: 20, v: gv });
+    }
+    I.push({ t: tx('المهام في موعدها', 'Tasks on time') + (T ? ` (${T.raw})` : ''), w: 20, v: T ? pc0(T.v) : null });
+    I.push({ t: tx('الاطلاع على الملفات خلال 7 أيام', 'Files read within 7 days') + (F ? ` (${F.raw})` : ''), w: 10, v: F ? pc0(F.v) : null });
+    const has = I.filter(x => x.v != null), tw = has.reduce((a, x) => a + x.w, 0);
+    let total = tw >= 50 ? Math.round(has.reduce((a, x) => a + x.w * x.v, 0) / tw) : null;
+    if (S && +S.overdue > 0) { I.push({ t: tx('تسليمات تنتظر التصحيح أكثر من 7 أيام', 'Submissions waiting over 7 days'), raw: String(S.overdue) }); if (total != null) total = Math.min(total, 79); }
+    return { total, I };
   }
 
   /* ---------- آخر دخول للخبراء (حسابات النظام) ---------- */
@@ -173,7 +202,7 @@
     const kpi = `<div class="ex-k">
       <div class="card"><span class="stat-l">${tx('مهارات لها خبير معتمد', 'Skills with an approved expert')}</span><span class="stat">${okN} <span class="stat-l" style="font-size:16px">/ ${D.length}</span></span></div>
       <div class="card${X === 'req' ? ' on-a' : ''}"><span class="stat-l">${tx('طلبات خبراء جديدة', 'New expert requests')}</span><span class="stat" style="color:var(--amber)">${reqs.length}</span>${reqs.length ? `<button type="button" class="ex-lnk" style="margin-top:auto;align-self:flex-start" aria-expanded="${X === 'req'}" onclick="exX('req')">${X === 'req' ? tx('إخفاء الطلبات', 'Hide requests') : tx('استعراض الطلبات', 'Review requests')}</button>` : ''}</div>
-      <div class="card${X === 'top' || X === 'low' ? ' on' : ''}"><span class="stat-l">${tx('متوسط أداء الخبراء', 'Average expert rating')}</span><span class="stat" style="color:${avg != null ? col(avg) : 'var(--muted)'}">${avg != null ? avg + '%' : '—'}</span>${scored.length ? `<div style="display:flex;gap:16px;margin-top:auto"><button type="button" class="ex-lnk" style="${X === 'top' ? 'color:var(--ok)' : ''}" aria-expanded="${X === 'top'}" onclick="exX('top')">${tx('الأعلى أداءً', 'Highest')}</button><button type="button" class="ex-lnk" style="${X === 'low' ? 'color:var(--red)' : ''}" aria-expanded="${X === 'low'}" onclick="exX('low')">${tx('الأقل أداءً', 'Lowest')}</button></div>` : ''}</div></div>`;
+      <div class="card${X === 'top' || X === 'low' ? ' on' : ''}"><span class="stat-l">${tx('متوسط أداء الخبراء', 'Average expert rating')}</span><span class="stat" style="color:${avg != null ? col(avg) : 'var(--muted)'}">${avg != null ? avg + '%' : '—'}</span>${sesTop()}${scored.length ? `<div style="display:flex;gap:16px;margin-top:auto"><button type="button" class="ex-lnk" style="${X === 'top' ? 'color:var(--ok)' : ''}" aria-expanded="${X === 'top'}" onclick="exX('top')">${tx('الأعلى أداءً', 'Highest')}</button><button type="button" class="ex-lnk" style="${X === 'low' ? 'color:var(--red)' : ''}" aria-expanded="${X === 'low'}" onclick="exX('low')">${tx('الأقل أداءً', 'Lowest')}</button></div>` : ''}</div></div>`;
     let drop = '';
     if (X === 'req' && reqs.length) drop = `<div class="card" style="text-align:start"><h3 style="margin:0 0 10px;color:var(--amber)">${tx('طلبات الخبراء الجديدة', 'New expert requests')}</h3><div class="tbl-wrap" style="overflow-x:auto"><table class="bq-tbl" style="width:100%;min-width:720px"><thead><tr><th>${tx('المهارة', 'Skill')}</th><th>${tx('الاسم', 'Name')}</th><th>${tx('المدينة', 'City')}</th><th>${tx('تاريخ الطلب', 'Date')}</th><th>${tx('السيرة الذاتية', 'CV')}</th><th>${tx('القرار', 'Decision')}</th></tr></thead><tbody>${reqs.map(e => `<tr><td>${esc(e.skill || '—')} ${e.skill ? esc(skN(skill(e.skill))) : ''}</td><td><b>${esc(e.nameAr || dn(e))}</b></td><td class="stat-l">${esc(e.city || '—')}</td><td class="stat-l" style="white-space:nowrap">${esc(String(e.createdAt || '').slice(0, 10) || '—')}</td><td>${cvLink(e)}</td><td>${actBtns(e)}</td></tr>`).join('')}</tbody></table></div></div>`;
     if ((X === 'top' || X === 'low') && scored.length) { const L = X === 'top' ? scored.slice(0, 5) : scored.slice(-5).reverse(); drop = `<div class="card" style="text-align:start"><h3 style="margin:0 0 10px;color:${X === 'top' ? 'var(--ok)' : 'var(--red)'}">${X === 'top' ? tx('الأعلى أداءً', 'Highest rated') : tx('الأقل أداءً', 'Lowest rated')}</h3><div class="tbl-wrap"><table class="bq-tbl" style="width:100%"><thead><tr><th>${tx('الخبير', 'Expert')}</th><th>${tx('المهارة', 'Skill')}</th></tr></thead><tbody>${L.map(x => `<tr><td><b>${esc(x.name || '—')}</b></td><td>${x.n} ${esc(skN(x.s))}</td></tr>`).join('')}</tbody></table></div></div>`; }

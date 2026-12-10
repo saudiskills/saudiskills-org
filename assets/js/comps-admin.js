@@ -226,4 +226,7 @@
     closeModal(); if (e) { toast(REQ_ERR[e] || tx('تعذّر الحفظ', 'Could not save')); } else toast(ok ? tx('اعتُمد الطلب وطُبّق', 'Approved and applied') : tx('رُفض الطلب', 'Rejected'));
     erLoad(true); render();
   };
+
+  /* الجولة 39: مؤشر المتسابق في أعلى ملفه (للممثلين والخبير ومن مُنح الشاشة، لا يظهر للمتسابق) */
+  if (typeof xProfile === 'function') { const _xpM = xProfile; xProfile = function (c, ro) { const h = _xpM(c, ro); const m = typeof compMeasure === 'function' ? compMeasure(c) : ''; return m ? m + h : h; }; }
 })();

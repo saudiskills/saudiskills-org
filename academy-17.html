@@ -1221,7 +1221,7 @@ function pending(){const out=[];CIX.forEach(c=>{REVL.forEach(r=>{const s=rvS(c,r
   TESTPH.forEach(ph=>{const s=ptS(c,ph);if(s&&!ptR(c,ph))out.push({c,kind:'pt',ph,t:s.t,label:`تصحيح اختبار اجتياز المرحلة ${ph}`})})});return out.sort((a,b)=>a.t-b.t)}
 const dw=d=>d<=0?'اليوم':d===1?'يوم واحد':d===2?'يومان':d<=10?d+' أيام':d+' يوماً';
 const dd=t=>Math.floor((Date.now()-t)/DAY), fd=t=>new Date(t).toLocaleDateString('ar-SA-u-ca-gregory-nu-latn',{day:'numeric',month:'short'});
-function ageP(t){const d=dd(t);return d>5?`<span class="pill p-late">متأخر ${dw(d)} · أُبلغ الممثل الفني</span>`:d>=3?`<span class="pill p-warn">تذكير: ${d} أيام</span>`:`<span class="pill p-wait">ضمن المهلة</span>`}
+function ageP(t){const d=dd(t);return d>7?`<span class="pill p-late">متأخر ${dw(d)} · أُبلغ الممثل الفني</span>`:d>=5?`<span class="pill p-warn">تذكير: ${d} أيام</span>`:`<span class="pill p-wait">ضمن المهلة</span>`}
 function drawTodo(){document.querySelector('#tdses').innerHTML=sesCard(null);const P=pending();const late=P.filter(x=>dd(x.t)>5).length,warn=P.filter(x=>dd(x.t)>=3&&dd(x.t)<=5).length;
   document.querySelector('#tdsum').innerHTML=`<div class="kpi"><b>${P.length}</b><span>العدد الكلي</span></div><div class="kpi amb"><b>${warn}</b><span>تجاوز 3 أيام</span></div><div class="kpi red"><b>${late}</b><span>تجاوز 5 أيام</span></div>`;
   document.querySelector('#tdl').innerHTML=P.length?P.map((x,i)=>`<tr><td>${CN[x.c]}</td><td>${x.label}</td><td>${fd(x.t)}</td><td>${dw(dd(x.t))}</td><td>${ageP(x.t)}</td><td><button class="btn pri" data-i="${i}">${x.kind==='rev'?'راجع الآن':'صحّح الآن'}</button></td></tr>`).join(''):'<tr><td colspan="6">لا يوجد ما ينتظرك الآن.</td></tr>';
@@ -1279,13 +1279,15 @@ function compCard(c){const d=compData(c),M=mastery(c);const need=M.filter(m=>m.v
   <div class="bars">${Object.keys(W).map(k=>`<div class="br"><span>${WN[k]}</span><div class="tr"><i class="${BC(d.V[k])}" style="width:${d.V[k]||0}%"></i></div><span class="w">${W[k]}%</span><span class="v">${d.V[k]==null?'—':f0(d.V[k])}</span></div>`).join('')}</div>
   <p style="margin:8px 0 0;font-size:14px">بانتظار مراجعة الخبير: <b>${pending().filter(x=>x.c===c).length}</b> · الجلسات: <b>${sesStats(c).n}</b> · الساعات: <b>${sesStats(c).h.toFixed(1)}</b> · الجلسة القادمة: <b>${nextSes(c)?ftm(nextSes(c).t):'غير مجدولة'}</b></p>
   <div class="rd"><b>القراءة:</b> ${readComp(c,d,M)}</div></div></div>`}
-const EW={on:50,fb:50},EN={on:'انضباط المراجعة',fb:'جودة التغذية الراجعة'};
-function expData(){let n=0,ok=0,fbn=0,fbo=0;CIX.forEach(c=>REVL.forEach(r=>{const s=rvS(c,r),x=rvX(c,r);if(s&&x&&x.t){n++;if((x.t-s.t)/DAY<=3)ok++;fbn++;if(x.nt||x.sc===100)fbo++}}));
-  const P=pending(),od=P.filter(x=>dd(x.t)>3).length,late=P.filter(x=>dd(x.t)>5).length;
-  const onN=n+od,onV=onN?ok/onN*100:null;const cs=CIX.map(c=>compData(c).idx).filter(v=>v!=null);
-  const V={on:onV,fb:fbn?fbo/fbn*100:null,jr:ACAD.judge(),pr:avg(cs)};const RAW={on:onN?`روجع ${ok} من ${onN} خلال ثلاثة أيام`:'',fb:fbn?`${fbo} من ${fbn} تصحيحاً`:'',jr:ACAD.judge()==null?'':'من التصحيح المزدوج لبنود الحكم',pr:cs.length===1?'متسابق واحد':cs.length===2?'متوسط متسابقَين':`متوسط ${cs.length} متسابقين`};
+const EW={on:30,fb:20,rv:20},EN={on:'التصحيح خلال خمسة أيام',fb:'جودة التغذية الراجعة',rv:'لقاء المراجعة بعد التصحيح'};
+/* expert measures (round 39): marking within 5 days (exercises reviewed by the expert and phase tests), feedback quality, review sessions after marking */
+function revReq(){let req=0,held=0,hn=0;CIX.forEach(c=>{let mk=TESTPH.filter(ph=>ptR(c,ph)).length;for(let i=0;i<30;i++)if(get('ftr_'+c+'_'+i,null))mk++;const rq=1+mk,h=SES.filter(x=>!isUp(x)&&(x.c===c||x.c==null)&&ATT[x.id]).length;req+=rq;held+=Math.min(h,rq);hn+=h});return {req,held,hn}}
+function expData(){let n=0,ok=0,fbn=0,fbo=0;CIX.forEach(c=>{REVL.forEach(r=>{const s=rvS(c,r),x=rvX(c,r);if(s&&x&&x.t){n++;if((x.t-s.t)/DAY<=5)ok++;fbn++;if(x.nt||x.sc===100)fbo++}});TESTPH.forEach(ph=>{const s=ptS(c,ph),x=ptR(c,ph);if(s&&x&&x.t){n++;if((x.t-s.t)/DAY<=5)ok++}})});
+  const P=pending(),od=P.filter(x=>dd(x.t)>5).length,late=P.filter(x=>dd(x.t)>7).length;
+  const onN=n+od,onV=onN?ok/onN*100:null,R=revReq();
+  const V={on:onV,fb:fbn?fbo/fbn*100:null,rv:R.req?Math.min(100,R.held/R.req*100):null};const RAW={on:onN?`صُحّح ${ok} من ${onN} خلال خمسة أيام`:'',fb:fbn?`${fbo} من ${fbn} تصحيحاً`:'',rv:R.req?`${R.hn} لقاءً من ${R.req} مستحقاً`:''};
   let tw=0,tv=0;Object.keys(EW).forEach(k=>{if(V[k]!=null){tw+=EW[k];tv+=EW[k]*V[k]}});
-  return {V,RAW,idx:tw?tv/tw:null,pend:P.length,late}}
+  return {V,RAW,idx:tw?tv/tw:null,pend:P.length,late,rq:R}}
 function expCard(){const e=expData();const ks=Object.keys(EW).filter(k=>e.V[k]!=null).sort((a,b)=>e.V[b]-e.V[a]);
   const rd=`بلغ مؤشر أداء الخبير ${f0(e.idx)}، وهو في مستوى «${BL(e.idx)[1]}». أعلى مؤشراته ${EN[ks[0]]} (${f0(e.V[ks[0]])})، وأدناها ${EN[ks[ks.length-1]]} (${f0(e.V[ks[ks.length-1]])}).${e.late?` عدد الأعمال التي تجاوزت خمسة أيام دون تصحيح: ${e.late}.`:' لا توجد أعمال تجاوزت خمسة أيام دون تصحيح.'}`;
   return `<div class="acard"><h3>${EXN}</h3><div class="ab">
@@ -1381,7 +1383,7 @@ function sesCard(c){const n=nextSes(c);return n?`<div class="nses"><div><span cl
 function taskPanel(){const P=pending().filter(x=>dd(x.t)>5);const ak=ELOG.filter(x=>x.kind==='جواب أو سماحية').length;
   return `<div class="acard"><h3>قائمة المهام المشتركة</h3><div class="ab"><table class="gt"><tbody>${P.map(x=>`<tr><td><span class="pill p-late">تأخر ${dw(dd(x.t))}</span></td><td>المهارة 17 · ${EXN} · ${CN[x.c]}: ${x.label}</td></tr>`).join('')}${ak?`<tr><td><span class="pill p-warn">تعديل أجوبة</span></td><td>عدّل الخبير ${ak} من الأجوبة أو السماحيات؛ تفاصيلها في «سجل التعديلات».</td></tr>`:''}${!P.length&&!ak?'<tr><td colspan="2">لا توجد مهام مرسلة.</td></tr>':''}</tbody></table></div></div>`}
 function drawEcmp(){document.querySelector('#ecl').innerHTML=CIX.map(compCard).join('');acadPushReady()}
-function acadPushReady(){if(!ACAD.putReady||!ACAD.staff||(acadPushReady.t&&Date.now()-acadPushReady.t<60000))return;acadPushReady.t=Date.now();try{ACAD.putReady(CIX.map(c=>{const d=compData(c);return{cid:ACAD.CIDS[c],idx:d.idx==null?null:Math.round(d.idx*10)/10,cov:Math.round(d.cov||0)}}).filter(r=>r.cid));const r1=v=>v==null?null:Math.round(v*10)/10,e=expData(),sd=skillData(),ss=sesStats();ACAD.putSkill&&ACAD.putSkill({exp_idx:r1(e.idx),on:r1(e.V.on),fb:r1(e.V.fb),ses_n:ss.n,ses_h:r1(ss.h)||0,skill_idx:r1(sd.idx),best:r1(sd.V.best)})}catch(e){}}
+function acadPushReady(){if(!ACAD.putReady||!ACAD.staff||(acadPushReady.t&&Date.now()-acadPushReady.t<60000))return;acadPushReady.t=Date.now();try{ACAD.putReady(CIX.map(c=>{const d=compData(c),a=attPct(c);return{cid:ACAD.CIDS[c],idx:d.idx==null?null:Math.round(d.idx*10)/10,cov:Math.round(d.cov||0),att:a==null?null:Math.round(a)}}).filter(r=>r.cid));const r1=v=>v==null?null:Math.round(v*10)/10,e=expData(),sd=skillData(),ss=sesStats();ACAD.putSkill&&ACAD.putSkill({exp_idx:r1(e.idx),on:r1(e.V.on),fb:r1(e.V.fb),rv:r1(e.V.rv),ses_n:e.rq.hn,ses_req:e.rq.req,ses_h:r1(ss.h)||0,overdue:e.late,skill_idx:r1(sd.idx),best:r1(sd.V.best),pass:r1(sd.V.pass),prog:r1(sd.V.prog)})}catch(e){}}
 let ATAB='comp';
 function acadRefresh(){const p=document.querySelector('#apane');if(!p)return;
   setTimeout(acadPushReady,0);
