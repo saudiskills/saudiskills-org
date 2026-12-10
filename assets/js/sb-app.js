@@ -208,18 +208,14 @@
     if ((ro === 'expert' || ro === 'assoc' || ro === 'competitor') && typeof offGate === 'function') { const g = offGate(ro, P()); if (g) return shell(g); }
     /* executive management: one read-only page (skill assessment, the skill view and the competitor card) */
     const gSub = r.startsWith('portal-') ? r.slice(7) : '';
-    if (ro === 'viewer') { if (r !== 'portal-view' && !grSubs().includes(gSub)) { location.hash = '#portal-view'; return; }
-      if (!P().info_done) return shell(`<section class="blk"><div class="wrap" style="max-width:640px"><div class="ph"><div><h2>${tx('أكمل بياناتك', 'Complete your details')}</h2></div></div><div class="card"><div class="form">
+    if (ro === 'viewer' || ro === 'assoc') {
+      const home = ro === 'viewer' ? 'view' : 'assoc';
+      if (r !== 'portal-' + home && !grSubs().includes(gSub)) { location.hash = '#portal-' + home; return; }
+      if (ro === 'viewer' && !P().info_done) { grElevate(''); return shell(`<section class="blk"><div class="wrap" style="max-width:640px"><div class="ph"><div><h2>${tx('أكمل بياناتك', 'Complete your details')}</h2></div></div><div class="card"><div class="form">
         ${fld(tx('الاسم', 'Name'), `<input id="mi-n" value="${esc(P().name || '')}">`, { req: 1, full: 1 })}${fld(tx('رقم الجوال', 'Mobile'), `<input id="mi-p" dir="ltr" placeholder="05XXXXXXXX" value="${esc(P().phone || '')}">`, { req: 1 })}${fld(tx('الجهة', 'Organisation'), `<input id="mi-o" value="${esc(P().org || '')}">`, { req: 1 })}
-        ${fld(tx('البريد الإلكتروني', 'Email'), `<input dir="ltr" disabled value="${esc(P().email || '')}">`, { full: 1 })}</div><button class="btn" id="mi-go" style="margin-top:12px" onclick="ssMyInfo()">${tx('حفظ', 'Save')}</button></div></div></section>`);
-      if (gSub !== 'view') return shell(grShell(gSub, '#portal-view', P().title || tx('الإدارة التنفيذية', 'Executive management')));
-      const vHome = `<div class="ph"><div><h2>${esc(P().title || tx('الإدارة التنفيذية', 'Executive management'))}</h2></div></div>${typeof hmHome === 'function' && window.SS_MYSCOPES().includes('kpi') ? `<div style="margin-bottom:20px">${hmHome(true)}</div>` : ''}${typeof vwPage === 'function' ? vwPage() : ''}`;
-      return shell(grSubs().length ? grShell('view', '#portal-view', P().title || tx('الإدارة التنفيذية', 'Executive management'), vHome) : `<section class="blk"><div class="wrap">${vHome}</div></section>`); }
-    /* additional expert: his own page only (home, his competitors, his details) */
-    if (ro === 'assoc') { if (r !== 'portal-assoc' && !grSubs().includes(gSub)) { location.hash = '#portal-assoc'; return; }
-      if (gSub !== 'assoc') return shell(grShell(gSub, '#portal-assoc', tx('صفحتي', 'My page')));
-      const aHome = typeof assocPage === 'function' ? assocPage() : '';
-      return shell(grSubs().length ? grShell('assoc', '#portal-assoc', tx('صفحتي', 'My page'), aHome) : `<section class="blk"><div class="wrap">${aHome}</div></section>`); }
+        ${fld(tx('البريد الإلكتروني', 'Email'), `<input dir="ltr" disabled value="${esc(P().email || '')}">`, { full: 1 })}</div><button class="btn" id="mi-go" style="margin-top:12px" onclick="ssMyInfo()">${tx('حفظ', 'Save')}</button></div></div></section>`); }
+      return grRoute(ro, home, gSub);
+    }
     if (r === 'login') { location.hash = ro === 'competitor' ? '#me-home' : '#portal'; return; }
     if (ro === 'competitor' && r.startsWith('portal')) { location.hash = '#me-home'; return; }
     if (ro !== 'competitor' && (r === 'me' || r.startsWith('me-')) && !(ROLE.admin && state.asComp)) { location.hash = '#portal'; return; }
@@ -228,17 +224,79 @@
       if (!X_PAGES.includes(sub) && !prepOk) { location.hash = '#portal-xhome'; return; } }
     return _render();
   };
-  /* round 35: screens granted to viewer / assoc accounts — the same administrator screens, read-only or with change requests */
-  const GR_SCREENS = [['competitors', 'المتسابقون', 'Competitors'], ['experts', 'الخبراء', 'Experts']];
-  function grSubs() { const g = (P() && P().grants) || {}; return GR_SCREENS.map(x => x[0]).filter(k => g[k] === 'view' || g[k] === 'edit'); }
-  window.grSkList = function () { if (typeof isAdminView === 'function' && isAdminView()) return allSk(); const p = P() || {}; if (p.role === 'expert') return allSk().filter(s => (p.skills || []).includes(s.n)); const g = p.gskills || []; return g.length ? allSk().filter(s => g.includes(s.n)) : allSk(); };
-  function grShell(sub, homeHash, homeLabel, homeInner) {
-    const items = [[homeHash.replace('#portal-', ''), homeLabel]].concat(GR_SCREENS.filter(x => grSubs().includes(x[0])).map(x => [x[0], tx(x[1], x[2])]));
-    const body = homeInner != null ? homeInner : sub === 'competitors' ? (typeof pCompetitors === 'function' ? pCompetitors() : '') : (typeof pExperts === 'function' ? pExperts() : '');
-    const lvl = ((P() && P().grants) || {})[sub];
-    const note = homeInner == null ? `<div class="conn b-blue">${lvl === 'edit' ? tx('صلاحيتك: الاطلاع وطلب التعديل. يصل طلبك إلى الممثل الفني لاعتماده.', 'Your access: view and request changes. Requests go to the Technical Delegate.') : tx('صلاحيتك للاطلاع فقط.', 'You have view-only access.')}</div>` : '';
-    return `<div class="wrap portal"><aside class="side">${items.map(x => `<a href="#portal-${x[0]}" class="${sub === x[0] ? 'on' : ''}">${esc(x[1])}</a>`).join('')}</aside><main>${note}${body}</main></div>`;
+  /* round 35 / 42: screens granted to the administrative user and the additional expert — the TD's own screens,
+     «بدون صلاحية» to view, «بصلاحية مثلي» with the TD's buttons where every change becomes a request the TD approves */
+  const GR_SCREENS = [['overview', 'الرئيسية', 'Home'], ['experts', 'الخبراء', 'Experts'], ['competitors', 'المتسابقون', 'Competitors'], ['academy', 'أكاديمية المهارات السعودية', 'Saudi Skills Academy'],
+    ['national', 'المسابقة الوطنية', 'National competition'], ['parts', 'المشاركات', 'Participations'], ['files', 'الملفات المهمة', 'Important files']];
+  const GR_GEN = ['overview', 'national', 'parts', 'files'];
+  const grG = () => (P() && P().grants) || {};
+  function grSubs() { const g = grG(); return GR_SCREENS.map(x => x[0]).filter(k => g[k] === 'view' || g[k] === 'edit'); }
+  window.grSkList = function () { if (typeof isAdminView === 'function' && isAdminView() && !ROLE.grSub) return allSk(); const p = P() || {}; if (p.role === 'expert') return allSk().filter(s => (p.skills || []).includes(s.n)); const g = p.gskills || []; return g.length ? allSk().filter(s => g.includes(s.n)) : allSk(); };
+  /* the TD's screens render as the Official Delegate sees them (no deletions); writes are caught below */
+  function grElevate(sub) {
+    if (GR_GEN.includes(sub)) { ROLE.admin = true; ROLE.odOnly = true; ROLE.grSub = sub; ROLE.grEdit = grG()[sub] === 'edit'; state.asExpert = false; state.asOD = false; }
+    else if (ROLE.grSub) { ROLE.admin = false; ROLE.odOnly = false; ROLE.grSub = null; ROLE.grEdit = false; }
   }
+  const grBody = sub => { const f = { overview: () => typeof hmHome === 'function' ? admHead(tx('الرئيسية', 'Home'), tx('مرحباً، ', 'Welcome, ') + esc(P().name || '') + '.') + hmHome(true) : '', competitors: () => typeof pCompetitors === 'function' ? pCompetitors() : '', experts: () => typeof pExperts === 'function' ? pExperts() : '',
+    academy: () => typeof window.acadFrames === 'function' ? `<div class="ph"><div><h2>${tx('أكاديمية المهارات السعودية', 'Saudi Skills Academy')}</h2></div></div>` + window.acadFrames((P().gskills || []).length ? P().gskills : null) : '',
+    national: () => typeof ADM_PAGES === 'object' && ADM_PAGES.national ? ADM_PAGES.national() : '', parts: () => typeof ADM_PAGES === 'object' && ADM_PAGES.parts ? ADM_PAGES.parts() : '', files: () => typeof ADM_PAGES === 'object' && ADM_PAGES.files ? ADM_PAGES.files() : '' }[sub]; try { return f ? f() : ''; } catch (e) { return `<div class="card"><p class="stat-l">${tx('تعذّر عرض الشاشة.', 'The screen could not be shown.')}</p></div>`; } };
+  function grRoute(ro, home, gSub) {
+    const subs = grSubs(), eq = ro === 'viewer' && (P().scopes || []).includes('equip');
+    /* home: the administrative user's «الرئيسية» when granted, else his assigned equipment; the additional expert keeps his own page */
+    const homeKind = ro === 'assoc' ? 'assoc' : subs.includes('overview') ? 'overview' : eq ? 'equip' : '';
+    if (gSub === home && !homeKind) { if (subs.length) { location.hash = '#portal-' + subs[0]; return; } grElevate(''); return shell(`<section class="blk"><div class="wrap"><div class="card"><p class="stat-l">${tx('لم تُمنح أي شاشة بعد.', 'No screen has been granted yet.')}</p></div></div></section>`); }
+    if (gSub === home && homeKind === 'overview') gSub = 'overview';
+    grElevate(gSub === home ? '' : gSub);
+    const homeLabel = homeKind === 'assoc' ? tx('صفحتي', 'My page') : homeKind === 'equip' ? tx('التجهيزات المسندة', 'Assigned equipment') : tx('الرئيسية', 'Home');
+    const items = (homeKind ? [[home, homeLabel, gSub === home || (homeKind === 'overview' && gSub === 'overview')]] : [])
+      .concat(GR_SCREENS.filter(x => subs.includes(x[0]) && !(homeKind === 'overview' && x[0] === 'overview')).map(x => [x[0], tx(x[1], x[2]), gSub === x[0]]));
+    let body;
+    if (gSub === home) body = homeKind === 'assoc' ? (typeof assocPage === 'function' ? assocPage() : '') : (typeof eqPage === 'function' ? `<div class="ph"><div><h2>${tx('التجهيزات المسندة', 'Assigned equipment')}</h2></div></div>` + eqPage() : '');
+    else body = grBody(gSub);
+    const lvl = grG()[gSub], gen = GR_GEN.includes(gSub);
+    const note = gSub === home ? '' : `<div class="conn b-blue">${lvl === 'edit' ? (gen ? tx('صلاحيتك مثل الممثل الفني: أي تعديل تجريه يُجمع ثم يُرسل إليه لاعتماده أو رفضه، ولا يُطبَّق قبل ذلك. الحذف لمدير النظام فقط.', 'Same access as the Technical Delegate: your changes are collected and sent to him to approve or reject. Deletion is for the administrator only.') : tx('صلاحيتك: الاطلاع وطلب التعديل. يصل طلبك إلى الممثل الفني لاعتماده.', 'Your access: view and request changes. Requests go to the Technical Delegate.')) : tx('صلاحيتك للاطلاع فقط.', 'You have view-only access.')}</div>`;
+    shell(`<div class="wrap portal"><aside class="side">${items.map(x => `<a href="#portal-${x[0]}" class="${x[2] ? 'on' : ''}">${esc(x[1])}</a>`).join('')}</aside><main class="${gen && lvl !== 'edit' ? 'gr-ro' : ''}">${note}${grBar()}${body}</main></div>`);
+    if (gen && lvl !== 'edit') grRO();
+  }
+  /* «بدون صلاحية»: the TD's screen without its action buttons and inputs */
+  const RO_RE = /حفظ|اعتماد|اعتمد|حذف|إضافة|أضف|\+|إرسال|أرسل|رفع|تعديل|إسناد|سحب|استبعاد|توقيع|إنشاء|استيراد|فتح التعبئة|إلغاء|إعادة|نسخ|تصدير|تحديث|نشر|×|✓|✗/;
+  function grRO() {
+    const m = document.querySelector('main.gr-ro'); if (!m) return;
+    m.querySelectorAll('button, .btn').forEach(b => { if (b.closest('.xs-tabs, .tabs')) return; if (RO_RE.test((b.textContent || '').trim() || b.title || '')) b.style.display = 'none'; });
+    m.querySelectorAll('input, textarea, select').forEach(x => { if (x.closest('.xs-tabs, .tabs') || (x.tagName === 'SELECT' && x.closest('.toolbar')) || /^(search)$/.test(x.type) || /(^|-)q$|search|flt|filter/i.test(x.id || '')) return; if (x.tagName === 'SELECT' && /render\(\)/.test(x.getAttribute('onchange') || '') && !/Set|put|save/i.test(x.getAttribute('onchange') || '')) return; x.disabled = true; });
+  }
+  /* «بصلاحية مثلي»: writes from the granted screen are collected here and sent as requests; nothing reaches the database */
+  const GQ = new Map();
+  function grBar() {
+    if (!GQ.size) return '';
+    return `<div class="card" style="border:2px solid var(--gold,#c9a227);margin-bottom:12px;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><span><b>${tx('تعديلات بانتظار الإرسال للاعتماد', 'Changes waiting to be sent for approval')}: ${GQ.size}</b><div class="stat-l">${tx('تظهر لك الآن فقط، ولا تُطبَّق حتى يعتمدها الممثل الفني.', 'Visible to you only; applied only after the Technical Delegate approves.')}</div></span><span style="display:flex;gap:8px"><button class="btn sec" onclick="grDiscard()">${tx('تجاهل', 'Discard')}</button><button class="btn" id="gq-go" onclick="grSend()">${tx('إرسال للاعتماد', 'Send for approval')}</button></span></div>`;
+  }
+  const _sPut = Store.put.bind(Store), _sDel = Store.del.bind(Store);
+  Store.put = async function (c, id, obj) {
+    if (!ROLE.grSub) return _sPut(c, id, obj);
+    if (c === 'audit') return id; /* the TD's approval writes the audit line */
+    if (!ROLE.grEdit) { toast(tx('صلاحيتك للاطلاع فقط.', 'You have view-only access.')); throw new Error('view_only'); }
+    const body = Object.assign({}, obj); delete body.id; body.updatedAt = new Date().toISOString(); if (!body.createdAt) body.createdAt = body.updatedAt;
+    const L = Store.data[c] = Store.data[c] || []; const i = L.findIndex(x => x.id === id); const rec = Object.assign({ id }, body); if (i >= 0) L[i] = rec; else L.push(rec);
+    GQ.set(c + '|' + id, { screen: ROLE.grSub, col: c, id, data: body }); scheduleRender(); return id;
+  };
+  Store.del = async function (c, id) {
+    if (!ROLE.grSub) return _sDel(c, id);
+    toast(tx('الحذف لمدير النظام فقط.', 'Deletion is for the administrator only.')); throw new Error('forbidden');
+  };
+  window.grDiscard = function () { GQ.clear(); location.reload(); };
+  window.grSend = async function () {
+    const b = document.getElementById('gq-go'); if (b) b.disabled = true; let ok = 0; const bad = [];
+    for (const q of GQ.values()) {
+      const r = await sb.rpc('editreq_doc', { p: { screen: q.screen, col: q.col, id: q.id, data: q.data } }); const e = r.error ? 'error' : (r.data || {}).error;
+      if (e && e !== 'no_change') bad.push(e); else ok++;
+    }
+    GQ.clear();
+    const msg = { target: tx('بعض التعديلات لا تُرسل بطلب', 'Some changes cannot be requested'), too_many: tx('لديك طلبات كثيرة بانتظار الاعتماد', 'Too many pending requests'), forbidden: tx('غير مصرّح', 'Not allowed'), patch: tx('التعديل كبير جداً', 'Change too large') };
+    try { sessionStorage.setItem('ss_grmsg', bad.length ? (msg[bad[0]] || tx('تعذّر إرسال بعض التعديلات', 'Some changes could not be sent')) + ` (${bad.length})` : tx('أُرسلت التعديلات إلى الممثل الفني لاعتمادها', 'Sent to the Technical Delegate for approval')); } catch (e) {}
+    location.reload();
+  };
+  try { const m = sessionStorage.getItem('ss_grmsg'); if (m) { sessionStorage.removeItem('ss_grmsg'); setTimeout(() => toast(m), 1500); } } catch (e) {}
   function shell(inner) {
     document.documentElement.lang = L(); document.documentElement.dir = L() === 'ar' ? 'rtl' : 'ltr';
     $('#hdr').innerHTML = header(route()); $('#app').innerHTML = inner; $('#ftr').innerHTML = footer();
@@ -320,14 +378,16 @@
   }
   /* round 35: granted screens and skill scope for viewer / assoc accounts */
   /* one list of granted screens (round 38): the old «صلاحيات الاطلاع» list is folded in */
-  const GR_ALL = [['overview', 'الرئيسية', 'Home', 0, 'kpi'], ['competitors', 'المتسابقون', 'Competitors', 1, 'comps'], ['experts', 'الخبراء', 'Experts', 1, ''],
-    ['national', 'المسابقة الوطنية (الخطة والميزانية)', 'National competition (plan and budget)', 0, 'plan'], ['files', 'الملفات المهمة', 'Important files', 0, 'files'], ['equip', 'التجهيزات المسندة', 'Assigned equipment', 0, 'equip']];
+  /* [key, label ar, label en, editable as «بصلاحية مثلي», viewer-only, old scope] — round 42 */
+  const GR_ALL = [['overview', 'الرئيسية', 'Home', 1, 0, 'kpi'], ['experts', 'الخبراء', 'Experts', 1, 0, ''], ['competitors', 'المتسابقون', 'Competitors', 1, 0, 'comps'],
+    ['academy', 'أكاديمية المهارات السعودية', 'Saudi Skills Academy', 0, 0, ''], ['national', 'المسابقة الوطنية', 'National competition', 1, 0, 'plan'], ['parts', 'المشاركات', 'Participations', 1, 0, ''],
+    ['files', 'الملفات المهمة', 'Important files', 1, 0, 'files'], ['equip', 'التجهيزات المسندة (مدير الورشة)', 'Assigned equipment (Workshop Manager)', 0, 1, 'equip']];
   function grFields(u, r) {
     const g = (u && u.grants) || {}, gs = (u && u.gskills) || [], sc = u ? (u.scopes || []) : ['kpi', 'comps'];
-    const rows = GR_ALL.filter(x => r === 'viewer' || x[3]);
-    const cur = x => g[x[0]] || (r === 'viewer' && x[4] && sc.includes(x[4]) ? 'view' : '');
-    const sel = x => `<select id="ug-${x[0]}" class="ug-sel">${[['', 'لا شيء', 'None'], ['view', 'اطلاع فقط', 'View only']].concat(x[3] ? [['edit', 'اطلاع وطلب تعديل', 'View and request changes']] : []).map(o => `<option value="${o[0]}" ${cur(x) === o[0] ? 'selected' : ''}>${tx(o[1], o[2])}</option>`).join('')}</select>`;
-    return `<div style="grid-column:1/-1;border-top:1px solid #eee;padding-top:12px;font-weight:700">${tx('الشاشات الممنوحة', 'Granted screens')} <span class="stat-l" style="font-weight:400">${tx('تظهر كما يراها الممثل الفني، وطلبات التعديل تصل إليه لاعتمادها', 'Shown as the Technical Delegate sees them; change requests go to him for approval')}</span></div>`
+    const rows = GR_ALL.filter(x => r === 'viewer' || !x[4]);
+    const cur = x => g[x[0]] || (r === 'viewer' && x[5] && sc.includes(x[5]) ? 'view' : '');
+    const sel = x => `<select id="ug-${x[0]}" class="ug-sel">${[['', 'غير ممنوحة', 'Not granted'], ['view', 'بدون صلاحية (اطلاع)', 'View only']].concat(x[3] ? [['edit', 'بصلاحية مثلي (بطلب اعتماد)', 'Like me (changes need approval)']] : []).map(o => `<option value="${o[0]}" ${cur(x) === o[0] ? 'selected' : ''}>${tx(o[1], o[2])}</option>`).join('')}</select>`;
+    return `<div style="grid-column:1/-1;border-top:1px solid #eee;padding-top:12px;font-weight:700">${tx('الشاشات الممنوحة', 'Granted screens')} <span class="stat-l" style="font-weight:400">${tx('تظهر كما يراها الممثل الفني. «بصلاحية مثلي»: أي تعديل يصل إليه للاعتماد أو الرفض. الصلاحيات والإعدادات لا تُمنح.', 'Shown as the Technical Delegate sees them. «Like me»: every change goes to him to approve or reject. Permissions and settings are never granted.')}</span></div>`
       + rows.map(x => fld(tx(x[1], x[2]), sel(x))).join('')
       + fld(tx('نطاق المهارات', 'Skill scope'), `<select id="ug-all" onchange="document.getElementById('ug-sk').style.display=this.value==='some'?'':'none'"><option value="all" ${gs.length ? '' : 'selected'}>${tx('كل المهارات', 'All skills')}</option><option value="some" ${gs.length ? 'selected' : ''}>${tx('مهارات محددة', 'Selected skills')}</option></select><div id="ug-sk" style="margin-top:8px;${gs.length ? '' : 'display:none'}">${skOpts(gs, true, 'ugk')}</div>`, { full: 1 });
   }

@@ -83,6 +83,8 @@
     };
   }
   const frame = (sk, h, id) => `<iframe id="${id}" class="acad-frame" src="${esc(url(sk, h, true))}" title="${LABEL} · المهارة ${esc(sk)}" style="width:100%;border:0;min-height:640px;display:block;margin:6px 0 18px"></iframe>`;
+  /* الشاشة الممنوحة «أكاديمية المهارات السعودية»: لوحة الإدارة التنفيذية لكل مهارة في النطاق */
+  window.acadFrames = L => { L = (L || SK).filter(sk => PAGES[sk]); const many = L.length > 1; return L.map(sk => (many ? `<h3 style="margin:14px 0 0">${LABEL} · المهارة ${esc(sk)} · ${esc(NAMES[sk] || '')}</h3>` : '') + frame(sk, H.exec, 'acadGr' + sk)).join('') || '<div class="card"><p class="stat-l">لا توجد أكاديمية للمهارات الممنوحة.</p></div>'; };
   /* مدير النظام والممثل الرسمي: عنصر «أكاديمية المهارات السعودية» بعد «التدريب والتقييم» يفتح الأكاديمية */
   if (typeof PORTAL !== 'undefined' && Array.isArray(PORTAL) && !PORTAL.some(x => x[0] === 'academy')) {
     const i = PORTAL.findIndex(x => x[0] === 'training'); PORTAL.splice(i < 0 ? PORTAL.length : i + 1, 0, ['academy', LABEL, 'Saudi Skills Academy']);

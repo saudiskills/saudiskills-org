@@ -173,7 +173,11 @@
   const REQ_ERR = { forbidden: tx('غير مصرّح', 'Not allowed'), no_change: tx('لا يوجد تغيير', 'Nothing changed'), reason: tx('اكتب السبب', 'Enter the reason'), too_many: tx('لديك طلبات كثيرة بانتظار الاعتماد', 'Too many pending requests'), state: tx('حالة السجل لا تسمح', 'Not possible for this record'), not_found: tx('السجل غير موجود', 'Record not found') };
   const REQ_F = { comp_edit: [['nameAr', 'الاسم بالعربية', 'Arabic name'], ['nameEn', 'الاسم بالإنجليزية', 'English name'], ['birthDate', 'تاريخ الميلاد', 'Date of birth', 'date'], ['institution', 'الجهة التعليمية', 'Institution'], ['specialization', 'التخصص', 'Field'], ['city', 'المدينة', 'City']],
     exp_edit: [['nameAr', 'الاسم بالعربية', 'Arabic name'], ['nameEn', 'الاسم بالإنجليزية', 'English name'], ['organization', 'الجهة', 'Organisation'], ['city', 'المدينة', 'City']] };
-  const REQ_L = { comp_edit: tx('تعديل بيانات متسابق', 'Competitor data change'), comp_exclude: tx('استبعاد متسابق', 'Competitor exclusion'), exp_edit: tx('تعديل بيانات خبير', 'Expert data change') };
+  const REQ_L = { comp_edit: tx('تعديل بيانات متسابق', 'Competitor data change'), comp_exclude: tx('استبعاد متسابق', 'Competitor exclusion'), exp_edit: tx('تعديل بيانات خبير', 'Expert data change'), doc_put: tx('طلب تعديل', 'Change request') };
+  const SCR_L = { overview: tx('الرئيسية', 'Home'), national: tx('المسابقة الوطنية', 'National competition'), parts: tx('المشاركات', 'Participations'), files: tx('الملفات المهمة', 'Important files') };
+  const docName = (col, id, d) => { d = d || {}; if (col === 'plans') return tx('خطة', 'Plan') + ': ' + (d.name || id); if (col === 'boq') return tx('جدول كميات المهارة', 'BOQ of skill') + ' ' + (id.split('__')[2] || '') ; if (col === 'natlist') return tx('القالب الوطني للمهارة', 'National template') + ' ' + id; if (col === 'prices') return tx('الأسعار', 'Prices'); if (col === 'flow' && id.startsWith('part__')) return tx('المشاركة', 'Participation') + ': ' + id.slice(6); if (col === 'flow' && id === 'files') return tx('قائمة الملفات', 'Files list'); if (col === 'flow' && id.startsWith('prep__')) return tx('إسناد الاستعداد للمهارة', 'Preparation of skill') + ' ' + id.slice(6); return col + ' / ' + id; };
+  const DOC_L = { name: tx('الاسم', 'Name'), cities: tx('المدن والمهارات', 'Cities and skills'), items: tx('البنود', 'Items'), status: tx('الحالة', 'Status'), list: tx('القائمة', 'List'), skills: tx('المهارات', 'Skills'), dl: tx('المواعيد', 'Deadlines'), cons: tx('المستهلكات', 'Consumables'), level: tx('المستوى', 'Level'), sat: tx('تاريخ البدء', 'Start date') };
+  const shortV = v => { const t = typeof v === 'object' ? JSON.stringify(v) : String(v == null ? '' : v); return t.length > 140 ? t.slice(0, 140) + '…' : t; };
   const FLD_L = { nameAr: tx('الاسم بالعربية', 'Arabic name'), nameEn: tx('الاسم بالإنجليزية', 'English name'), birthDate: tx('تاريخ الميلاد', 'Date of birth'), birthYear: tx('سنة الميلاد', 'Year of birth'), institution: tx('الجهة', 'Institution'), organization: tx('الجهة', 'Organisation'), specialization: tx('التخصص', 'Field'), city: tx('المدينة', 'City'), region: tx('المنطقة', 'Region'), reason: tx('سبب الاستبعاد', 'Reason') };
   const reqNote = `<p class="stat-l" style="margin:10px 0 0">${tx('يصل الطلب إلى الممثل الفني، ولا يُطبَّق إلا بعد اعتماده.', 'The request goes to the Technical Delegate and applies only after approval.')}</p>`;
   function reqForm(kind, rec) { return `<div class="form">${REQ_F[kind].map(f => fld(tx(f[1], f[2]), `<input id="rq-${f[0]}"${f[3] ? ` type="${f[3]}"` : ''} value="${esc(rec[f[0]] || (f[0] === 'organization' ? rec.institution || rec.org || '' : ''))}">`)).join('')}</div>${reqNote}`; }
@@ -204,12 +208,21 @@
     const _ai3 = admInbox;
     admInbox = function () {
       const out = _ai3(); if (!isTD()) return out; erLoad();
-      ER.list.filter(r => r.status === 'pending').forEach(r => out.push({ at: r.at, n: r.skill || '', t: `${REQ_L[r.kind] || ''}: ${r.by_name || r.by_email || ''}`, go: `erOpen(${+r.id})` }));
+      ER.list.filter(r => r.status === 'pending').forEach(r => out.push({ at: r.at, n: r.skill || '', t: `${REQ_L[r.kind] || ''}${r.kind === 'doc_put' ? ' — ' + (SCR_L[r.screen] || '') : ''}: ${r.by_name || r.by_email || ''}`, go: `erOpen(${+r.id})` }));
       return out.sort((a, b) => String(a.at || '9').localeCompare(String(b.at || '9')));
     };
   }
+  function erOpenDoc(r) {
+    const cur = Store.get(r.target_col, r.target_id), before = (r.before || {}).data || {}, after = (r.patch || {}).data || {};
+    const keys = [...new Set(Object.keys(before).concat(Object.keys(after)))].filter(k => !['updatedAt', 'createdAt'].includes(k) && JSON.stringify(before[k]) !== JSON.stringify(after[k]));
+    const stale = cur && JSON.stringify(Object.assign({}, cur, { id: undefined, updatedAt: undefined })) !== JSON.stringify(Object.assign({}, before, { id: undefined, updatedAt: undefined })) && Object.keys(before).length;
+    modal(esc(REQ_L.doc_put) + ' — ' + esc(SCR_L[r.screen] || ''), `<p style="margin:0 0 10px">${tx('من', 'From')}: <b>${esc(r.by_name || '')}</b> <span class="stat-l" dir="ltr">${esc(r.by_email || '')}</span> · ${esc(docName(r.target_col, r.target_id, after))}${cur ? '' : ' · ' + tx('سجل جديد', 'new record')}</p>
+      ${stale ? `<div class="conn b-amber">${tx('تغيّر السجل بعد إرسال الطلب؛ الاعتماد يستبدله بنسخة الطلب.', 'The record changed after the request was sent; approving replaces it with the requested version.')}</div>` : ''}
+      <div class="tbl-wrap"><table class="bq-tbl"><thead><tr><th>${tx('البيان', 'Field')}</th><th>${tx('الحالي', 'Current')}</th><th>${tx('المطلوب', 'Requested')}</th></tr></thead><tbody>${keys.map(k => `<tr><td>${esc(FLD_L[k] || DOC_L[k] || k)}</td><td>${esc(shortV(before[k]))}</td><td><b>${esc(shortV(after[k]))}</b></td></tr>`).join('') || `<tr><td colspan="3" class="stat-l">${tx('لا يوجد فرق', 'No difference')}</td></tr>`}</tbody></table></div>`,
+      `<button class="btn sec" onclick="closeModal()">${tx('إغلاق', 'Close')}</button><button class="btn sec" style="color:var(--red)" onclick="erDecide(${+r.id},false)">${tx('رفض', 'Reject')}</button><button class="btn" onclick="erDecide(${+r.id},true)">${tx('اعتماد وتطبيق', 'Approve and apply')}</button>`);
+  }
   window.erOpen = function (id) {
-    const r = ER.list.find(x => +x.id === +id); if (!r) return; const col = r.target_col, t = Store.get(col, r.target_id);
+    const r = ER.list.find(x => +x.id === +id); if (!r) return; if (r.kind === 'doc_put') return erOpenDoc(r); const col = r.target_col, t = Store.get(col, r.target_id);
     const rows = Object.keys(r.patch || {}).map(k => `<tr><td>${esc(FLD_L[k] || k)}</td><td>${esc((r.before || {})[k] != null ? r.before[k] : (t ? t[k] || '' : ''))}</td><td><b>${esc(r.patch[k])}</b></td></tr>`).join('');
     modal(esc(REQ_L[r.kind] || ''), `<p style="margin:0 0 10px">${tx('من', 'From')}: <b>${esc(r.by_name || '')}</b> <span class="stat-l" dir="ltr">${esc(r.by_email || '')}</span> · ${esc(r.skill || '')} · ${esc(t ? (t.nameAr || '') : tx('السجل غير موجود', 'Record not found'))}</p>
       <div class="tbl-wrap"><table class="bq-tbl"><thead><tr><th>${tx('البيان', 'Field')}</th><th>${tx('الحالي', 'Current')}</th><th>${tx('المطلوب', 'Requested')}</th></tr></thead><tbody>${rows}</tbody></table></div>`,
@@ -217,7 +230,8 @@
   };
   window.erDecide = async function (id, ok) {
     const r = ER.list.find(x => +x.id === +id); if (!r || !isTD()) return;
-    if (ok) {
+    if (ok && r.kind === 'doc_put') { try { await Store.put(r.target_col, r.target_id, Object.assign({}, (r.patch || {}).data || {})); await auditLog(r.skill || '—', `${REQ_L.doc_put} — ${SCR_L[r.screen] || ''}: ${docName(r.target_col, r.target_id, (r.patch || {}).data)} (بطلب من ${r.by_name || r.by_email})`); } catch (e) { return; } }
+    else if (ok) {
       const t = Store.get(r.target_col, r.target_id); if (!t) { toast(REQ_ERR.not_found); return; }
       if (r.kind === 'comp_exclude') { if (!activeC(t)) { toast(REQ_ERR.state); return; } await cExclude(t, t.stage, r.patch.reason); await auditLog(t.skill, `استبعاد ${t.nameAr} (بطلب من ${r.by_name || r.by_email}): ${r.patch.reason}`); }
       else { const rec = Object.assign({}, t, r.patch); delete rec.id; await Store.put(r.target_col, r.target_id, rec); await auditLog(t.skill || '—', `${REQ_L[r.kind]} ${t.nameAr || ''} (بطلب من ${r.by_name || r.by_email})`); }

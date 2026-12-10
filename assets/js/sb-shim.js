@@ -68,7 +68,7 @@
                   try { VIEW.p = VIEW.p || sb.rpc(AUTH.profile.role === 'assoc' ? 'assoc_data' : 'viewer_data'); const v = await VIEW.p; if (!v.error && v.data && v.data.ok && Array.isArray(v.data.me)) VIEW.me = v.data.me.map(x => Object.assign({ id: x.id }, x.data)); if (!v.error && v.data && v.data.ok && col === 'flow' && Array.isArray(v.data.files)) map.set('files', { id: 'files', data: { list: v.data.files } }); if (!v.error && v.data && v.data.ok) (v.data[col] || []).forEach(x => { if (x && ID_OK.test(x.id)) map.set(x.id, { id: x.id, data: x.data }); }); } catch (e) {}
                 }
                 // granted screens (round 35): a read-only copy of what the granted screens need, within the granted skills
-                if (AUTH.ok() && (AUTH.profile.role === 'viewer' || AUTH.profile.role === 'assoc') && AUTH.profile.grants && Object.keys(AUTH.profile.grants).length && ['competitors', 'experts', 'flow'].includes(col)) {
+                if (AUTH.ok() && (AUTH.profile.role === 'viewer' || AUTH.profile.role === 'assoc') && AUTH.profile.grants && Object.keys(AUTH.profile.grants).length && ['competitors', 'experts', 'flow', 'plans', 'prices', 'natlist', 'boq'].includes(col)) {
                   try { GRD.p = GRD.p || sb.rpc('granted_data'); const v = await GRD.p; if (!v.error && v.data && v.data.ok) (v.data[col] || []).forEach(x => { if (x && ID_OK.test(x.id)) map.set(x.id, { id: x.id, data: x.data }); }); } catch (e) {}
                 }
                 // experts: no money reaches them; plans, bills of quantities and the national template come stripped of prices
