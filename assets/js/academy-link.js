@@ -91,6 +91,8 @@
   if (typeof vwPage === 'function') {
     const _vw = vwPage;
     vwPage = function () {
+      /* مدير الورشة ومن لا يملك «الرئيسية» لا تظهر له لوحات الأكاديمية */
+      if (typeof window.SS_SCOPE === 'function' && !window.SS_SCOPE('kpi')) return _vw();
       const L = mySkills().length ? mySkills() : SK; const many = L.length > 1;
       return L.map(sk => (many ? `<h3 style="margin:14px 0 0">${LABEL} · المهارة ${esc(sk)} · ${esc(NAMES[sk] || '')}</h3>` : '') + frame(sk, H.exec, 'acadExec' + sk)).join('') + _vw();
     };

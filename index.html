@@ -1726,6 +1726,18 @@ async function bqToWorkshopGo() {
   const v = (document.getElementById('bq-w') || {}).value; if (!v) return; const u = (window.SS_STAFF() || []).find(x => x.id === v); const d = bqD();
   d.asgKind = 'w'; d.asgId = v; d.assignee = u ? (u.name || u.email) : ''; closeModal(); await bqSave(null, null, true);
 }
+/* ملاحظة الورشة لكل بند: يكتبها مدير الورشة، ويراها الخبير قراءة فقط، ويعدّلها مدير النظام */
+function bqWmCell(d, x, i, PR) {
+  if (d.asgKind !== 'w' && !x.wmNote) return '';
+  const lb = `<div class="stat-l" style="margin-top:6px;color:var(--green-d);font-weight:700">${tx('ملاحظة الورشة', 'Workshop note')}${x.wmNoteAt ? ' · ' + esc(x.wmNoteAt) : ''}</div>`;
+  if (PR && Store.canWrite) return lb + `<textarea class="sel-status" style="width:100%;min-height:34px" id="bq-${i}-wm" maxlength="500" onchange="bqWmNote(${i},this.value)">${esc(x.wmNote || '')}</textarea>`;
+  return x.wmNote ? lb + `<div style="white-space:pre-wrap">${esc(x.wmNote)}</div>` : '';
+}
+async function bqWmNote(i, v) {
+  const x = bqD().items[i]; if (!x) return; v = String(v || '').replace(/[<>]/g, '').trim().slice(0, 500);
+  if (v) { x.wmNote = v; x.wmNoteAt = new Date().toLocaleString('sv-SE', { timeZone: 'Asia/Riyadh' }).slice(0, 16); } else { delete x.wmNote; delete x.wmNoteAt; }
+  if ((bqD().status || 'seed') === 'approved') await bqSave(null, null, true); else { bqMark(); render(); }
+}
 async function bqApprove() { if (await confirmBox(tx('اعتماد جدول الكميات وقفله من التعديل؟', 'Approve and lock this bill of quantities?'))) bdSave('approved'); }
 async function bqUnapprove() { if (await confirmBox(tx('إلغاء الاعتماد لإجراء تعديل؟ سيعود الجدول إلى مدير النظام.', 'Withdraw approval to make changes?'))) bdSave('admin'); }
 
@@ -1747,12 +1759,12 @@ function bqEditor(key) {
   } else if (st === 'open') {
     actions += `<button class="btn" ${state.bd.dirty && !PV ? '' : 'disabled'} onclick="bqSave()">${tx('حفظ', 'Save')}</button><button class="btn" ${PV ? 'disabled' : ''} onclick="bqSave('submitted')">${tx('إرسال لمدير النظام', 'Submit to the administrator')}</button>`;
   }
-  const info = !ed ? `<div class="conn ${st === 'approved' ? 'b-green' : 'b-blue'}">${st === 'approved' ? tx('الجدول معتمد ومقفل من التعديل.', 'Approved and locked.') : st === 'submitted' ? tx('أُرسل الجدول لمدير النظام ولا يمكن تعديله حتى يُعاد.', 'Submitted; locked until returned.') : tx('تعبئة هذا الجدول لدى مدير النظام.', 'This table is completed by the administrator.')}</div>` : (st === 'seed' ? `<div class="conn b-amber">${d.from === 'tpl' ? tx('هذه قائمة مقترحة من القالب الوطني المعتمد للمهارة، والكميات محسوبة من عدد المتسابقين والخبراء. راجعها ثم احفظ.', 'Proposed from the approved national template, with quantities calculated from participant numbers. Review, then save.') : tx('القالب الوطني لهذه المهارة لم يُعتمد بعد، فهذه قائمة مقترحة من قوائم WorldSkills بعد دمج المكرر. راجع الكميات والأسعار ثم احفظ.', 'The national template is not approved yet; this is a merged WorldSkills list. Review, then save.')}</div>` : '');
+  const info = !ed ? `<div class="conn ${st === 'approved' ? 'b-green' : 'b-blue'}">${st === 'approved' ? tx('الجدول معتمد ومقفل من التعديل.', 'Approved and locked.') + (d.asgKind === 'w' ? ' ' + tx('أُسند لمدير الورشة، وتظهر علامات التوفير وملاحظات الورشة في الجدول.', 'Assigned to the Workshop Manager; provision marks and workshop notes appear in the table.') : '') : st === 'submitted' ? tx('أُرسل الجدول لمدير النظام ولا يمكن تعديله حتى يُعاد.', 'Submitted; locked until returned.') : tx('تعبئة هذا الجدول لدى مدير النظام.', 'This table is completed by the administrator.')}</div>` : (st === 'seed' ? `<div class="conn b-amber">${d.from === 'tpl' ? tx('هذه قائمة مقترحة من القالب الوطني المعتمد للمهارة، والكميات محسوبة من عدد المتسابقين والخبراء. راجعها ثم احفظ.', 'Proposed from the approved national template, with quantities calculated from participant numbers. Review, then save.') : tx('القالب الوطني لهذه المهارة لم يُعتمد بعد، فهذه قائمة مقترحة من قوائم WorldSkills بعد دمج المكرر. راجع الكميات والأسعار ثم احفظ.', 'The national template is not approved yet; this is a merged WorldSkills list. Review, then save.')}</div>` : '');
   const rows = CH.map(ch => {
     const idx = d.items.map((x, i) => [x, i]).filter(([x]) => x.ch === ch[0]); if (!idx.length) return '';
     const sub = idx.reduce((a, [x]) => a + bqLine(x).cost, 0);
     return `<tr class="full"><td colspan="${NC}" style="background:var(--green-l);color:var(--green-d);font-weight:700">${esc(tx(ch[1], ch[2]))} <span class="stat-l">(${idx.length})</span></td></tr>` + idx.map(([x, i], j) => { const r = bqLine(x); return `<tr>
-      <td class="num" data-l="م">${j + 1}${PR && x.ok === true ? `<div title="${tx('تم توفيره', 'Provided')}${x.okAt ? ' ' + esc(x.okAt) : ''}" style="color:#1e7a4a;font-weight:700;font-size:16px">✓</div>` : PR && x.ok === false ? `<div title="${tx('لم يُوفَّر', 'Not provided')}${x.okAt ? ' ' + esc(x.okAt) : ''}" style="color:var(--red);font-weight:700;font-size:16px">✗</div>` : ''}</td>
+      <td class="num" data-l="م">${j + 1}${x.ok === true ? `<div title="${tx('تم توفيره', 'Provided')}${x.okAt ? ' ' + esc(x.okAt) : ''}" style="color:#1e7a4a;font-weight:700;font-size:16px">✓</div>` : x.ok === false ? `<div title="${tx('لم يُوفَّر', 'Not provided')}${x.okAt ? ' ' + esc(x.okAt) : ''}" style="color:var(--red);font-weight:700;font-size:16px">✗</div>` : ''}</td>
       <td class="wide" data-l="${tx('البند', 'Item')}" style="min-width:150px">${ed ? `<input class="sel-status" style="width:100%;font-weight:600" id="bq-${i}-ar" value="${esc(x.ar)}" placeholder="${tx('الاسم بالعربية', 'Arabic name')}" onchange="bqSet(${i},'ar',this.value)"><input class="sel-status" style="width:100%;margin-top:3px;font-size:12px;direction:ltr" id="bq-${i}-en" value="${esc(x.en)}" onchange="bqSet(${i},'en',this.value)">` : `<b>${esc(x.ar || x.en)}</b><div class="stat-l" style="direction:ltr;text-align:start">${esc(x.en)}</div>`}</td>
       <td class="wide" data-l="${tx('المواصفة', 'Specification')}" style="min-width:120px">${ed ? `<textarea class="sel-status" style="width:100%;min-height:40px" id="bq-${i}-sp" onchange="bqSet(${i},'spec',this.value)">${esc(x.spec)}</textarea>` : esc(x.spec)}</td>
       <td data-l="${tx('الوحدة', 'Unit')}">${ed ? `<input class="sel-status" style="width:56px" id="bq-${i}-u" value="${esc(x.unit)}" onchange="bqSet(${i},'unit',this.value)">` : esc(x.unit)}</td>
@@ -1761,7 +1773,7 @@ function bqEditor(key) {
       <td data-l="${tx('سعر الوحدة', 'Unit price')}">${x.so === 'host' ? '<span class="stat-l">—</span>' : ed ? `<input class="sel-status" style="width:82px;${r.unpriced ? 'border-color:var(--red)' : ''}" type="number" min="0" id="bq-${i}-p" value="${esc(x.price)}" onchange="bqSet(${i},'price',this.value)">` : (x.price !== '' ? sar(+x.price) : '—')}</td>
       <td class="num" data-l="${tx('الإجمالي', 'Total')}"><b>${x.so === 'host' ? '—' : r.unpriced ? `<span style="color:var(--red)">${tx('بلا سعر', 'unpriced')}</span>` : sar(r.cost)}</b></td>
 ` : ''}
-      <td class="wide" data-l="${tx('الموقع والملاحظات', 'Location and notes')}" style="min-width:120px">${ed ? `<select class="sel-status" style="width:100%" id="bq-${i}-l" onchange="bqSet(${i},'loc',this.value)">${LOCS.map(l => `<option value="${esc(l)}" ${l === (x.loc || '') ? 'selected' : ''}>${l ? esc(l) : tx('— الموقع (اختياري) —', '— location (optional) —')}</option>`).join('')}</select><textarea class="sel-status" style="width:100%;min-height:36px;margin-top:3px" id="bq-${i}-n" placeholder="${tx('ملاحظات', 'Notes')}" onchange="bqSet(${i},'note',this.value)">${esc(x.note)}</textarea>` : esc([x.loc, x.note].filter(Boolean).join(' — '))}</td>
+      <td class="wide" data-l="${tx('الموقع والملاحظات', 'Location and notes')}" style="min-width:120px">${ed ? `<select class="sel-status" style="width:100%" id="bq-${i}-l" onchange="bqSet(${i},'loc',this.value)">${LOCS.map(l => `<option value="${esc(l)}" ${l === (x.loc || '') ? 'selected' : ''}>${l ? esc(l) : tx('— الموقع (اختياري) —', '— location (optional) —')}</option>`).join('')}</select><textarea class="sel-status" style="width:100%;min-height:36px;margin-top:3px" id="bq-${i}-n" placeholder="${tx('ملاحظات', 'Notes')}" onchange="bqSet(${i},'note',this.value)">${esc(x.note)}</textarea>` : esc([x.loc, x.note].filter(Boolean).join(' — '))}${bqWmCell(d, x, i, PR)}</td>
       ${ed ? `<td data-l=""><button class="btn sec sm" title="${tx('حذف', 'Remove')}" onclick="bqDel(${i})">×</button></td>` : ''}</tr>`; }).join('') + (PR ? `<tr class="sub full"><td colspan="7" style="text-align:end;color:var(--muted)">${tx('مجموع', 'Subtotal')}: ${esc(tx(ch[1], ch[2]))}</td><td class="num"><b>${sar(sub)}</b></td><td colspan="${ed ? 2 : 1}"></td></tr>` : '');
   }).join('');
   const cons = d.cons || { amount: '', note: '' };
@@ -3742,7 +3754,7 @@ xTasks = function (n) {
 X_PAGES.splice(0, X_PAGES.length, 'xhome', 'xprofile', 'xcomps', 'xstages', 'xtrain', 'xprep');
 const ADMIN_ONLY = ['xtasksadm'];
 /* «التجهيزات» عند الخبير: جدول الكميات المفتوح له فقط، بلا شاشات الاستعداد */
-const xbqMine = n => Store.list('boq').filter(d => d.n === n && (d.asgKind || 'x') !== 'w' && ['open', 'submitted', 'approved'].includes(d.status || ''));
+const xbqMine = n => Store.list('boq').filter(d => d.n === n && ((d.asgKind || 'x') !== 'w' ? ['open', 'submitted', 'approved'].includes(d.status || '') : ['submitted', 'approved'].includes(d.status || '')));
 function pXBoq() {
   const sk = viewerSkills(); const n = state.flowSkill && sk.includes(state.flowSkill) ? state.flowSkill : sk[0]; const L = n ? xbqMine(n) : [];
   if (!L.length) return `<div class="card"><p class="stat-l">${tx('لا توجد قائمة تجهيزات مسندة لك.', 'No equipment list is assigned to you.')}</p></div>`;
@@ -4663,18 +4675,28 @@ function eqView(L) {
     <td>${ed ? `<textarea class="sel-status" style="width:100%;min-height:38px" onchange="EQ.draft[${i}].spec=this.value">${esc(x.spec || '')}</textarea>` : esc(x.spec || '')}</td>
     <td>${ed ? inp(i, 'unit', '60px') : esc(x.unit || '')}</td><td class="num">${ed ? inp(i, 'q', '64px', 'number') : esc(x.q == null ? '' : x.q)}</td>
     <td>${ed ? `<textarea class="sel-status" style="width:100%;min-height:38px" onchange="EQ.draft[${i}].note=this.value">${esc(x.note || '')}</textarea>` : esc(x.note || '')}</td>
-    <td>${x.k ? mk(x) : ''}</td>${ed ? `<td><button class="btn sec sm" onclick="EQ.draft.splice(${i},1);render()">×</button></td>` : ''}</tr>`).join('');
+    <td>${x.k ? mk(x) : ''}</td>
+    <td style="min-width:150px">${x.k && open ? `<textarea class="sel-status" style="width:100%;min-height:38px" maxlength="500" placeholder="${tx('تعديل، مبلغ، أي ملاحظة', 'Change, amount, any note')}" onchange="eqNote('${L.key}','${x.k}',this.value)">${esc(x.wmNote || '')}</textarea>${x.wmNoteAt ? `<div class="stat-l">${esc(x.wmNoteAt)}</div>` : ''}` : esc(x.wmNote || '')}</td>${ed ? `<td><button class="btn sec sm" onclick="EQ.draft.splice(${i},1);render()">×</button></td>` : ''}</tr>`).join('');
+  const ex = (L.exp || []).length ? `<div class="card" style="margin-bottom:12px"><h3 style="margin:0 0 6px">${tx('خبير المهارة', 'Skill expert')}</h3>${L.exp.map(e => `<div class="task"><span><b>${esc(e.name || '—')}</b><div class="stat-l">${e.phone ? `<a href="tel:${esc(e.phone)}" dir="ltr">${esc(e.phone)}</a>` : ''}${e.phone && e.email ? ' · ' : ''}${e.email ? `<a href="mailto:${esc(e.email)}" dir="ltr">${esc(e.email)}</a>` : ''}</div></span></div>`).join('')}</div>` : '';
   return `<button class="btn sec" onclick="EQ.open=null;EQ.draft=null;render()" style="margin-bottom:12px">→ ${tx('قوائم التجهيزات', 'Equipment lists')}</button>
-  <div class="card"><div class="wk-h" style="flex-wrap:wrap;gap:8px"><div><h3 style="margin:0">${esc(L.n)} ${esc(skName(skill(L.n)))}</h3><div class="stat-l">${esc(L.city || '')} · ${eqSt(L.status)} · ${tx('تم توفيره', 'Provided')} <b>${k.ok} / ${k.all}</b></div></div>
+  ${ex}<div class="card"><div class="wk-h" style="flex-wrap:wrap;gap:8px"><div><h3 style="margin:0">${esc(L.n)} ${esc(skName(skill(L.n)))}</h3><div class="stat-l">${esc(L.city || '')} · ${eqSt(L.status)} · ${tx('تم توفيره', 'Provided')} <b>${k.ok} / ${k.all}</b></div></div>
     ${ed ? `<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn sec" onclick="EQ.draft.push({ar:'',spec:'',unit:'',q:'',note:''});render()">+ ${tx('إضافة بند', 'Add item')}</button><button class="btn" id="eq-sv" onclick="eqSave('${L.key}',false)">${tx('حفظ', 'Save')}</button><button class="btn sec" onclick="eqSave('${L.key}',true)">${tx('إرسال لمدير النظام', 'Submit to the administrator')}</button></div>` : ''}</div>
-    <div class="tbl-wrap" style="margin-top:12px"><table><thead><tr><th>م</th><th>${tx('البند', 'Item')}</th><th>${tx('المواصفة', 'Specification')}</th><th>${tx('الوحدة', 'Unit')}</th><th>${tx('الكمية', 'Qty')}</th><th>${tx('الملاحظات', 'Notes')}</th><th style="text-align:center">${tx('تم توفيره', 'Provided')}</th>${ed ? '<th></th>' : ''}</tr></thead><tbody>
-    ${rows || `<tr><td colspan="${ed ? 8 : 7}" class="empty">${tx('لا توجد بنود.', 'No items.')}</td></tr>`}</tbody></table></div></div>`;
+    <div class="tbl-wrap" style="margin-top:12px"><table><thead><tr><th>م</th><th>${tx('البند', 'Item')}</th><th>${tx('المواصفة', 'Specification')}</th><th>${tx('الوحدة', 'Unit')}</th><th>${tx('الكمية', 'Qty')}</th><th>${tx('الملاحظات', 'Notes')}</th><th style="text-align:center">${tx('تم توفيره', 'Provided')}</th><th>${tx('ملاحظات الورشة', 'Workshop notes')}</th>${ed ? '<th></th>' : ''}</tr></thead><tbody>
+    ${rows || `<tr><td colspan="${ed ? 9 : 8}" class="empty">${tx('لا توجد بنود.', 'No items.')}</td></tr>`}</tbody></table></div></div>`;
 }
 async function eqMark(key, k, v) {
   if (EQ.draft && EQ.draft.some(x => !x.k)) { toast(tx('احفظ البنود الجديدة أولاً', 'Save the new items first')); return; }
   const r = await window.SS_RPC('equip_mark', { p_key: key, p_k: k, p_ok: v }); if (r.error || r.data !== 'ok') { toast(tx('تعذّر الحفظ', 'Could not save')); return; }
   const L = (EQ.list || []).find(x => x.key === key); if (L) (L.items || []).forEach(x => { if (x.k === k) { if (v == null) delete x.ok; else x.ok = v; } });
   if (EQ.draft) EQ.draft.forEach(x => { if (x.k === k) { if (v == null) delete x.ok; else x.ok = v; } }); render();
+}
+async function eqNote(key, k, v) {
+  v = String(v || '').replace(/[<>]/g, '').trim().slice(0, 500);
+  const r = await window.SS_RPC('equip_note', { p_key: key, p_k: k, p_note: v }); if (r.error || r.data !== 'ok') { toast(tx('تعذّر حفظ الملاحظة', 'Could not save the note')); return; }
+  const at = new Date().toLocaleString('sv-SE', { timeZone: 'Asia/Riyadh' }).slice(0, 16);
+  const upd = x => { if (x.k === k) { if (v) { x.wmNote = v; x.wmNoteAt = at; } else { delete x.wmNote; delete x.wmNoteAt; } } };
+  const L = (EQ.list || []).find(x => x.key === key); if (L) (L.items || []).forEach(upd); if (EQ.draft) EQ.draft.forEach(upd);
+  toast(tx('حُفظت الملاحظة', 'Note saved')); render();
 }
 async function eqSave(key, submit) {
   const D = (EQ.draft || []).filter(x => String(x.ar || '').trim());
