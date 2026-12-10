@@ -661,7 +661,7 @@ function pageRegister() {
 function fld(label, inner, opts = {}) { return `<div class="fld ${opts.full ? 'full' : ''}"><label>${label}${opts.req ? ' <span class="req">*</span>' : ''}</label>${inner}${opts.hint ? `<div class="hint">${opts.hint}</div>` : ''}</div>`; }
 function compFields(c) {
   return `<div class="form">
-    ${fld(tx('الاسم بالعربية','Name (Arabic)'), `<input name="nameAr" required value="${esc(c.nameAr)}">`, { req: 1 })}
+    ${fld(tx('الاسم الثلاثي بالعربية','Full Arabic name (three parts)'), `<input name="nameAr" required pattern="\\s*[\\u0600-\\u06FF]{2,}(\\s+[\\u0600-\\u06FF]{2,}){2,}\\s*" title="${tx('اكتب الاسم الثلاثي بالعربية: الاسم واسم الأب واللقب','Enter the three-part Arabic name')}" placeholder="${tx('الاسم واسم الأب واللقب','Name, father, family')}" value="${esc(c.nameAr)}">`, { req: 1 })}
     ${fld(tx('الاسم بالإنجليزية','Name (English)'), `<input name="nameEn" dir="ltr" value="${esc(c.nameEn)}">`)}
     ${fld(tx('المهارة','Skill'), `<select name="skill" required onchange="eligCheck()">${skillOpts(c.skill)}</select>`, { req: 1 })}
     ${fld(tx('سنة الميلاد','Year of birth'), `<input name="birthYear" type="number" min="1995" max="2015" required value="${esc(c.birthYear)}" oninput="eligCheck()">`, { req: 1 })}
@@ -682,7 +682,7 @@ function compFields(c) {
 }
 function expFields(e) {
   return `<div class="form">
-    ${fld(tx('الاسم بالعربية','Name (Arabic)'), `<input name="nameAr" required value="${esc(e.nameAr)}">`, { req: 1 })}
+    ${fld(tx('الاسم الثلاثي بالعربية','Full Arabic name (three parts)'), `<input name="nameAr" required pattern="\\s*[\\u0600-\\u06FF]{2,}(\\s+[\\u0600-\\u06FF]{2,}){2,}\\s*" title="${tx('اكتب الاسم الثلاثي بالعربية: الاسم واسم الأب واللقب','Enter the three-part Arabic name')}" placeholder="${tx('الاسم واسم الأب واللقب','Name, father, family')}" value="${esc(e.nameAr)}">`, { req: 1 })}
     ${fld(tx('الاسم بالإنجليزية','Name (English)'), `<input name="nameEn" dir="ltr" value="${esc(e.nameEn)}">`)}
     ${fld(tx('المهارة','Skill'), `<select name="skill" required>${skillOpts(e.skill)}</select>`, { req: 1 })}
     ${fld(tx('الدور المقترح','Proposed role'), `<select name="role">${opt(EXP_ROLES, e.role || 'expert')}</select>`)}
@@ -2331,7 +2331,7 @@ function phoneField(v) { return fld(tx('رقم الجوال', 'Mobile'), `<input
 function compFields(c) {
   const s = skill(c.skill); const team = s && s.team === 2;
   return `<div class="form">
-    ${fld(tx('الاسم بالعربية', 'Name (Arabic)'), `<input name="nameAr" required value="${esc(c.nameAr)}">`, { req: 1 })}
+    ${fld(tx('الاسم الثلاثي بالعربية', 'Full Arabic name (three parts)'), `<input name="nameAr" required pattern="\\s*[\\u0600-\\u06FF]{2,}(\\s+[\\u0600-\\u06FF]{2,}){2,}\\s*" title="${tx('اكتب الاسم الثلاثي بالعربية: الاسم واسم الأب واللقب','Enter the three-part Arabic name')}" placeholder="${tx('الاسم واسم الأب واللقب','Name, father, family')}" value="${esc(c.nameAr)}">`, { req: 1 })}
     ${fld(tx('الاسم بالإنجليزية', 'Name (English)'), `<input name="nameEn" dir="ltr" value="${esc(c.nameEn)}">`)}
     ${fld(tx('المهارة', 'Skill'), `<select name="skill" required onchange="eligCheck()">${skillOpts(c.skill)}</select>`, { req: 1, full: 1 })}
     <div class="full" id="skill-info"></div>
@@ -2357,7 +2357,7 @@ function compFields(c) {
 }
 function expFields(e) {
   return `<div class="form">
-    ${fld(tx('الاسم بالعربية', 'Name (Arabic)'), `<input name="nameAr" required value="${esc(e.nameAr)}">`, { req: 1 })}
+    ${fld(tx('الاسم الثلاثي بالعربية', 'Full Arabic name (three parts)'), `<input name="nameAr" required pattern="\\s*[\\u0600-\\u06FF]{2,}(\\s+[\\u0600-\\u06FF]{2,}){2,}\\s*" title="${tx('اكتب الاسم الثلاثي بالعربية: الاسم واسم الأب واللقب','Enter the three-part Arabic name')}" placeholder="${tx('الاسم واسم الأب واللقب','Name, father, family')}" value="${esc(e.nameAr)}">`, { req: 1 })}
     ${fld(tx('الاسم بالإنجليزية', 'Name (English)'), `<input name="nameEn" dir="ltr" value="${esc(e.nameEn)}">`)}
     ${fld(tx('المهارة', 'Skill'), `<select name="skill" required>${skillOpts(e.skill)}</select>`, { req: 1 })}
     ${fld(tx('الدور المقترح', 'Proposed role'), `<select name="role">${opt(route() === 'register' ? EXP_ROLES.filter(r => r[0] !== 'chief') : EXP_ROLES, e.role || 'expert')}</select>`)}
@@ -2412,7 +2412,7 @@ async function regUploadCV(form) {
   const r = await a.upload(f); return { cvName: f.name, cvId: r.id, cvUrl: r.url || ('/_blob/' + r.id) };
 }
 function regRef(prefix) { const d = new Date(); return `${prefix}-${String(d.getFullYear()).slice(2)}${String(d.getMonth() + 1).padStart(2, '0')}-${Math.random().toString(36).slice(2, 6).toUpperCase()}`; }
-async function regSubmit(ev, kind, pub, id) {
+async function regSubmit(ev, kind, pub, id) { { const f0 = ev && ev.target, nm = f0 && f0.elements && f0.elements.nameAr ? String(f0.elements.nameAr.value || '').trim() : null; if (nm != null && !/^[\u0600-\u06FF]{2,}(\s+[\u0600-\u06FF]{2,}){2,}$/.test(nm.replace(/\s+/g, ' '))) { if (ev && ev.preventDefault) ev.preventDefault(); toast(tx('اكتب الاسم الثلاثي بالعربية: الاسم واسم الأب واللقب.', 'Enter the three-part Arabic name.')); return; } }
   ev.preventDefault(); const form = ev.target; const c = formData(form); delete c.cvFile;
   const col = kind === 'exp' ? 'experts' : 'competitors';
   if (!PHONE_RE.test(c.phone || '')) { toast(tx('رقم الجوال: 10 أرقام يبدأ بـ 05.', 'Mobile: 10 digits starting with 05.')); return false; }
@@ -4972,7 +4972,7 @@ const _expFieldsAll = _expFields1;
 expFields = function (e) { if (route() !== 'register') return _expFieldsAll(e);
   state.expNoms = state.expNoms || [];
   return `<div class="form">
-    ${fld(tx('الاسم بالعربية', 'Name (Arabic)'), `<input name="nameAr" required value="${esc(e.nameAr)}">`, { req: 1 })}
+    ${fld(tx('الاسم الثلاثي بالعربية', 'Full Arabic name (three parts)'), `<input name="nameAr" required pattern="\\s*[\\u0600-\\u06FF]{2,}(\\s+[\\u0600-\\u06FF]{2,}){2,}\\s*" title="${tx('اكتب الاسم الثلاثي بالعربية: الاسم واسم الأب واللقب','Enter the three-part Arabic name')}" placeholder="${tx('الاسم واسم الأب واللقب','Name, father, family')}" value="${esc(e.nameAr)}">`, { req: 1 })}
     ${fld(tx('الاسم بالإنجليزية', 'Name (English)'), `<input name="nameEn" dir="ltr" required value="${esc(e.nameEn)}">`, { req: 1 })}
     ${fld(tx('المهارة', 'Skill'), `<select name="skill" required onchange="expSkInfo(this)">${skillOpts(e.skill)}</select>`, { req: 1, full: 1 })}
     <div class="full" id="skill-info-x" data-k="${esc(e.skill || '')}">${e.skill ? skillInfoHTML(e.skill) : ''}</div>
