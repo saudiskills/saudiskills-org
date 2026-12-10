@@ -75,6 +75,10 @@
                 if (AUTH.ok() && AUTH.profile.role === 'expert' && ['plans', 'boq', 'natlist'].includes(col)) {
                   try { EXP.p = EXP.p || sb.rpc('expert_docs'); const v = await EXP.p; if (!v.error && v.data && v.data.ok) (v.data[col] || []).forEach(x => { if (x && ID_OK.test(x.id)) map.set(x.id, { id: x.id, data: x.data }); }); } catch (e) {}
                 }
+                // participations: the expert's share of each competition (his skills only)
+                if (col === 'flow' && AUTH.ok() && AUTH.profile.role === 'expert') {
+                  try { const v = await sb.rpc('part_mine'); if (!v.error && Array.isArray(v.data)) v.data.forEach(x => { if (x && ID_OK.test(x.id)) map.set(x.id, { id: x.id, data: x.data }); }); } catch (e) {}
+                }
                 // the files list and the final evaluation are hidden from experts / competitors; the database returns their own share
                 if (col === 'flow' && AUTH.ok() && (AUTH.profile.role === 'expert' || AUTH.profile.role === 'competitor')) {
                   try { const f = await sb.rpc('my_files'); if (!f.error && Array.isArray(f.data)) map.set('files', { id: 'files', data: { list: f.data } }); } catch (e) {}
