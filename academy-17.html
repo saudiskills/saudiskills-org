@@ -690,6 +690,8 @@ const ACAD = { SKILL: '17', EXP: {}, EMPTY: {}, KEYS: {}, FT: [], CN: [], CIDS: 
   const rpc = async (fn, args) => { const { data, error } = await sb.rpc(fn, args); if (error) throw error; return data; };
   const fail = msg => { $('#acadLoading').outerHTML = `<div class="acad-err"><p>${msg}</p><p><a class="btn pri" href="/#portal">الانتقال إلى البوابة</a></p></div>`; };
   const cid = c => ACAD.CIDS[c];
+  /* readiness snapshot for the portal (participation list): staff only, server checks the skill */
+  ACAD.putReady = rows => { if (!ACAD.staff || !rows.length) return; rpc('acad_ready_put', { p_skill: ACAD.SKILL, p_rows: rows }).catch(() => {}); };
 
   /* ---------- مفاتيح النموذج ← مفاتيح الخادم ---------- */
   function sk(k) {
@@ -1377,9 +1379,11 @@ function drawAtt(){}
 function sesCard(c){const n=nextSes(c);return n?`<div class="nses"><div><span class="lead2" style="margin:0">الجلسة القادمة${c==null?' · '+CN[n.c]:''}</span><br><b>${ftm(n.t)} · ${n.m} دقيقة · ${kindL(n)}</b></div>${n.k!=='o'?`<a class="btn pri" href="${ACAD.esc(n.l)}" target="_blank" rel="noopener">انضم</a>`:''}</div>`:'<div class="nses"><b>لا توجد جلسة قادمة مجدولة</b></div>'}
 function taskPanel(){const P=pending().filter(x=>dd(x.t)>5);const ak=ELOG.filter(x=>x.kind==='جواب أو سماحية').length;
   return `<div class="acard"><h3>قائمة المهام المشتركة</h3><div class="ab"><table class="gt"><tbody>${P.map(x=>`<tr><td><span class="pill p-late">تأخر ${dw(dd(x.t))}</span></td><td>المهارة 17 · ${EXN} · ${CN[x.c]}: ${x.label}</td></tr>`).join('')}${ak?`<tr><td><span class="pill p-warn">تعديل أجوبة</span></td><td>عدّل الخبير ${ak} من الأجوبة أو السماحيات؛ تفاصيلها في «سجل التعديلات».</td></tr>`:''}${!P.length&&!ak?'<tr><td colspan="2">لا توجد مهام مرسلة.</td></tr>':''}</tbody></table></div></div>`}
-function drawEcmp(){document.querySelector('#ecl').innerHTML=CIX.map(compCard).join('')}
+function drawEcmp(){document.querySelector('#ecl').innerHTML=CIX.map(compCard).join('');acadPushReady()}
+function acadPushReady(){if(!ACAD.putReady||!ACAD.staff||(acadPushReady.t&&Date.now()-acadPushReady.t<60000))return;acadPushReady.t=Date.now();try{ACAD.putReady(CIX.map(c=>{const d=compData(c);return{cid:ACAD.CIDS[c],idx:d.idx==null?null:Math.round(d.idx*10)/10,cov:Math.round(d.cov||0)}}).filter(r=>r.cid))}catch(e){}}
 let ATAB='comp';
 function acadRefresh(){const p=document.querySelector('#apane');if(!p)return;
+  setTimeout(acadPushReady,0);
   document.querySelector('#asum').innerHTML=sumStrip();document.querySelector('#atask').innerHTML=taskPanel();p.innerHTML=ATAB==='ses'?sesPane(true):ATAB==='comp'?CIX.map(compCard).join(''):ATAB==='exp'?expCard():ATAB==='skill'?skillCard():ATAB==='res'?resPane():ATAB==='ana'?'<div class="hub"><a href="#expert"><b>تحليل نتائج المشاركات</b><span>نتائج المشاركات السابقة ونقاط القوة والضعف.</span></a><a href="#tp"><b>تحليل مشروع الاختبار</b><span>أين الدرجات في مشاريع المسابقات.</span></a></div>':ATAB==='prog'?progPane():logPane();
   if(ATAB==='res'){document.querySelector('#rft').onchange=document.querySelector('#rfc').onchange=drawRes;drawRes()}
   if(ATAB==='log')p.querySelectorAll('button[data-i]').forEach(b=>b.onclick=()=>showEdit(+b.dataset.i))}
