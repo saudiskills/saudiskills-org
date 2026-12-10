@@ -127,7 +127,7 @@
   }
   window.exCv = cvLink;
   function actsFor(e) {
-    if (!isAdminView()) return [[tx('عرض', 'View'), `openExpertProfile('${e.id}')`, 'sec']];
+    if (!isAdminView()) { const g = (((window.SS_ME && window.SS_ME()) || {}).grants || {}).experts; return [[tx('عرض', 'View'), `openExpertProfile('${e.id}')`, 'sec']].concat(g === 'edit' ? [[tx('طلب تعديل', 'Request a change'), `grReqExp('${e.id}')`, 'sec']] : []); }
     if (NOM.includes(e.status || '')) return [[tx('اعتماد خبيراً رئيسياً', 'Set as main expert'), `xaPromote('${e.id}')`, ''], [tx('قبول خبيراً إضافياً', 'Accept as additional expert'), `xaAccount('${e.id}')`, 'sec'], [tx('عرض الطلب', 'View request'), `openExpertProfile('${e.id}')`, 'sec'], [tx('رفض', 'Reject'), `exReject('${e.id}')`, 'sec red']];
     return [[tx('ربط المتسابقين', 'Link competitors'), `xaLink('${e.id}')`, 'sec'], [tx('ترقية إلى معتمد', 'Approve'), `xaPromote('${e.id}')`, 'sec'], [tx('عرض', 'View'), `openExpertProfile('${e.id}')`, 'sec'], [tx('إيقاف', 'Deactivate'), `exStop('${e.id}')`, 'sec red']];
   }
@@ -158,7 +158,7 @@
   pExperts = function () {
     try { sendLogLoad(); } catch (e) {} loginLoad();
     const C = Store.list('competitors'), E = Store.list('experts');
-    const D = allSk().slice().sort((a, b) => a.n.localeCompare(b.n)).map(s => { const L = C.filter(c => c.skill === s.n); let TL = null; try { TL = trListDoc(s.n); } catch (e) {} const appr = TL && Array.isArray(TL.ids) ? TL.ids.length : L.filter(c => activeC(c) && c.stage === 'qualified').length; return { s, n: s.n, ok: isApproved(s.n), appr, active: L.filter(activeC).length, req: E.filter(e => e.skill === s.n && NOM.includes(e.status || '')).length, score: expScore(s.n) }; });
+    const D = (window.grSkList ? grSkList() : allSk()).slice().sort((a, b) => a.n.localeCompare(b.n)).map(s => { const L = C.filter(c => c.skill === s.n); let TL = null; try { TL = trListDoc(s.n); } catch (e) {} const appr = TL && Array.isArray(TL.ids) ? TL.ids.length : L.filter(c => activeC(c) && c.stage === 'qualified').length; return { s, n: s.n, ok: isApproved(s.n), appr, active: L.filter(activeC).length, req: E.filter(e => e.skill === s.n && NOM.includes(e.status || '')).length, score: expScore(s.n) }; });
     const reqs = E.filter(e => NOM.includes(e.status || '')).sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')));
     const scored = D.filter(d => d.score && d.score.total != null).map(d => ({ n: d.n, s: d.s, v: d.score.total, name: curExpert(d.n).name })).sort((a, b) => b.v - a.v);
     const avg = scored.length ? Math.round(scored.reduce((a, x) => a + x.v, 0) / scored.length) : null;

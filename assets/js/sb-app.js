@@ -207,14 +207,19 @@
     const ro = P().role;
     if ((ro === 'expert' || ro === 'assoc' || ro === 'competitor') && typeof offGate === 'function') { const g = offGate(ro, P()); if (g) return shell(g); }
     /* executive management: one read-only page (skill assessment, the skill view and the competitor card) */
-    if (ro === 'viewer') { if (r !== 'portal-view') { location.hash = '#portal-view'; return; }
+    const gSub = r.startsWith('portal-') ? r.slice(7) : '';
+    if (ro === 'viewer') { if (r !== 'portal-view' && !grSubs().includes(gSub)) { location.hash = '#portal-view'; return; }
       if (!P().info_done) return shell(`<section class="blk"><div class="wrap" style="max-width:640px"><div class="ph"><div><h2>${tx('أكمل بياناتك', 'Complete your details')}</h2></div></div><div class="card"><div class="form">
         ${fld(tx('الاسم', 'Name'), `<input id="mi-n" value="${esc(P().name || '')}">`, { req: 1, full: 1 })}${fld(tx('رقم الجوال', 'Mobile'), `<input id="mi-p" dir="ltr" placeholder="05XXXXXXXX" value="${esc(P().phone || '')}">`, { req: 1 })}${fld(tx('الجهة', 'Organisation'), `<input id="mi-o" value="${esc(P().org || '')}">`, { req: 1 })}
         ${fld(tx('البريد الإلكتروني', 'Email'), `<input dir="ltr" disabled value="${esc(P().email || '')}">`, { full: 1 })}</div><button class="btn" id="mi-go" style="margin-top:12px" onclick="ssMyInfo()">${tx('حفظ', 'Save')}</button></div></div></section>`);
-      return shell(`<section class="blk"><div class="wrap"><div class="ph"><div><h2>${esc(P().title || tx('الإدارة التنفيذية', 'Executive management'))}</h2></div></div>${typeof hmHome === 'function' && window.SS_MYSCOPES().includes('kpi') ? `<div style="margin-bottom:20px">${hmHome(true)}</div>` : ''}${typeof vwPage === 'function' ? vwPage() : ''}</div></section>`); }
+      if (gSub !== 'view') return shell(grShell(gSub, '#portal-view', P().title || tx('الإدارة التنفيذية', 'Executive management')));
+      const vHome = `<div class="ph"><div><h2>${esc(P().title || tx('الإدارة التنفيذية', 'Executive management'))}</h2></div></div>${typeof hmHome === 'function' && window.SS_MYSCOPES().includes('kpi') ? `<div style="margin-bottom:20px">${hmHome(true)}</div>` : ''}${typeof vwPage === 'function' ? vwPage() : ''}`;
+      return shell(grSubs().length ? grShell('view', '#portal-view', P().title || tx('الإدارة التنفيذية', 'Executive management'), vHome) : `<section class="blk"><div class="wrap">${vHome}</div></section>`); }
     /* additional expert: his own page only (home, his competitors, his details) */
-    if (ro === 'assoc') { if (r !== 'portal-assoc') { location.hash = '#portal-assoc'; return; }
-      return shell(`<section class="blk"><div class="wrap">${typeof assocPage === 'function' ? assocPage() : ''}</div></section>`); }
+    if (ro === 'assoc') { if (r !== 'portal-assoc' && !grSubs().includes(gSub)) { location.hash = '#portal-assoc'; return; }
+      if (gSub !== 'assoc') return shell(grShell(gSub, '#portal-assoc', tx('صفحتي', 'My page')));
+      const aHome = typeof assocPage === 'function' ? assocPage() : '';
+      return shell(grSubs().length ? grShell('assoc', '#portal-assoc', tx('صفحتي', 'My page'), aHome) : `<section class="blk"><div class="wrap">${aHome}</div></section>`); }
     if (r === 'login') { location.hash = ro === 'competitor' ? '#me-home' : '#portal'; return; }
     if (ro === 'competitor' && r.startsWith('portal')) { location.hash = '#me-home'; return; }
     if (ro !== 'competitor' && (r === 'me' || r.startsWith('me-')) && !(ROLE.admin && state.asComp)) { location.hash = '#portal'; return; }
@@ -223,6 +228,17 @@
       if (!X_PAGES.includes(sub) && !prepOk) { location.hash = '#portal-xhome'; return; } }
     return _render();
   };
+  /* round 35: screens granted to viewer / assoc accounts — the same administrator screens, read-only or with change requests */
+  const GR_SCREENS = [['competitors', 'المتسابقون', 'Competitors'], ['experts', 'الخبراء', 'Experts']];
+  function grSubs() { const g = (P() && P().grants) || {}; return GR_SCREENS.map(x => x[0]).filter(k => g[k] === 'view' || g[k] === 'edit'); }
+  window.grSkList = function () { if (typeof isAdminView === 'function' && isAdminView()) return allSk(); const p = P() || {}; if (p.role === 'expert') return allSk().filter(s => (p.skills || []).includes(s.n)); const g = p.gskills || []; return g.length ? allSk().filter(s => g.includes(s.n)) : allSk(); };
+  function grShell(sub, homeHash, homeLabel, homeInner) {
+    const items = [[homeHash.replace('#portal-', ''), homeLabel]].concat(GR_SCREENS.filter(x => grSubs().includes(x[0])).map(x => [x[0], tx(x[1], x[2])]));
+    const body = homeInner != null ? homeInner : sub === 'competitors' ? (typeof pCompetitors === 'function' ? pCompetitors() : '') : (typeof pExperts === 'function' ? pExperts() : '');
+    const lvl = ((P() && P().grants) || {})[sub];
+    const note = homeInner == null ? `<div class="conn b-blue">${lvl === 'edit' ? tx('صلاحيتك: الاطلاع وطلب التعديل. يصل طلبك إلى الممثل الفني لاعتماده.', 'Your access: view and request changes. Requests go to the Technical Delegate.') : tx('صلاحيتك للاطلاع فقط.', 'You have view-only access.')}</div>` : '';
+    return `<div class="wrap portal"><aside class="side">${items.map(x => `<a href="#portal-${x[0]}" class="${sub === x[0] ? 'on' : ''}">${esc(x[1])}</a>`).join('')}</aside><main>${note}${body}</main></div>`;
+  }
   function shell(inner) {
     document.documentElement.lang = L(); document.documentElement.dir = L() === 'ar' ? 'rtl' : 'ltr';
     $('#hdr').innerHTML = header(route()); $('#app').innerHTML = inner; $('#ftr').innerHTML = footer();
@@ -297,10 +313,27 @@
     if (r === 'viewer') {
       const t = u && u.role === 'viewer' ? (u.title || '') : '', other = t && !TITLES.includes(t), sc = u && u.role === 'viewer' ? (u.scopes || []) : ['kpi', 'comps'];
       return fld(tx('المسمى', 'Title'), `<select id="ue-t" onchange="document.getElementById('ue-to').style.display=this.value==='__o'?'':'none';if(this.value==='مدير الورشة')document.querySelectorAll('.ue-sc').forEach(c=>{c.checked=c.value==='equip'})"><option value="">—</option>${TITLES.map(x => `<option ${t === x ? 'selected' : ''}>${x}</option>`).join('')}<option value="__o" ${other ? 'selected' : ''}>${tx('مسمى آخر', 'Other')}</option></select><input id="ue-to" placeholder="${tx('المسمى', 'Title')}" value="${other ? esc(t) : ''}" style="margin-top:6px;${other ? '' : 'display:none'}">`)
-        + fld(tx('صلاحيات الاطلاع', 'May view'), `<div style="display:flex;gap:16px;flex-wrap:wrap;padding-top:6px">${SCOPES.map(x => `<label style="display:inline-flex;gap:6px;align-items:center;white-space:nowrap"><input type="checkbox" class="ue-sc" value="${x[0]}" ${sc.includes(x[0]) ? 'checked' : ''}> ${tx(x[1], x[2])}</label>`).join('')}</div>`, { full: 1 });
+        + fld(tx('صلاحيات الاطلاع', 'May view'), `<div style="display:flex;gap:16px;flex-wrap:wrap;padding-top:6px">${SCOPES.map(x => `<label style="display:inline-flex;gap:6px;align-items:center;white-space:nowrap"><input type="checkbox" class="ue-sc" value="${x[0]}" ${sc.includes(x[0]) ? 'checked' : ''}> ${tx(x[1], x[2])}</label>`).join('')}</div>`, { full: 1 })
+        + grFields(u && u.role === 'viewer' ? u : null);
     }
+    if (r === 'assoc') return grFields(u && u.role === 'assoc' ? u : null);
     return '';
   }
+  /* round 35: granted screens and skill scope for viewer / assoc accounts */
+  function grFields(u) {
+    const g = (u && u.grants) || {}, gs = (u && u.gskills) || [];
+    const sel = k => `<select id="ug-${k}">${[['', 'لا شيء', 'None'], ['view', 'اطلاع فقط', 'View only'], ['edit', 'اطلاع وطلب تعديل', 'View and request changes']].map(o => `<option value="${o[0]}" ${(g[k] || '') === o[0] ? 'selected' : ''}>${tx(o[1], o[2])}</option>`).join('')}</select>`;
+    return `<div style="grid-column:1/-1;border-top:1px solid #eee;padding-top:12px;font-weight:700">${tx('الشاشات الممنوحة', 'Granted screens')} <span class="stat-l" style="font-weight:400">${tx('تظهر كما يراها الممثل الفني، وطلبات التعديل تصل إليه لاعتمادها', 'Shown as the Technical Delegate sees them; change requests go to him for approval')}</span></div>`
+      + GR_SCREENS.map(x => fld(tx(x[1], x[2]), sel(x[0]))).join('')
+      + fld(tx('نطاق المهارات', 'Skill scope'), `<select id="ug-all" onchange="document.getElementById('ug-sk').style.display=this.value==='some'?'':'none'"><option value="all" ${gs.length ? '' : 'selected'}>${tx('كل المهارات', 'All skills')}</option><option value="some" ${gs.length ? 'selected' : ''}>${tx('مهارات محددة', 'Selected skills')}</option></select><div id="ug-sk" style="margin-top:8px;${gs.length ? '' : 'display:none'}">${skOpts(gs, true, 'ugk')}</div>`, { full: 1 });
+  }
+  function grRead() {
+    if (!document.getElementById('ug-all')) return null; const g = {};
+    GR_SCREENS.forEach(x => { const v = ueVal('ug-' + x[0]); if (v) g[x[0]] = v; });
+    const some = ueVal('ug-all') === 'some', sk = some ? [...document.querySelectorAll('input[name=ugk]:checked')].map(x => x.value) : [];
+    return { g, sk, bad: some && !sk.length };
+  }
+  async function grSave(id, G) { if (!G || !id) return null; const r = await sb.rpc('account_grants', { p_id: id, p_grants: G.g, p_gskills: G.sk }); return r.error ? r.error.message : (r.data || {}).error || null; }
   window.ssUeRole = function (r) { const u = (state.ssU.list || []).find(x => x.id === state.ssUeId); const b = document.getElementById('ue-x'); if (b) b.innerHTML = ueExtra(r, u && u.role === r ? u : null); };
   window.ssUserDlg = function (id) {
     const od = role() === 'od', u = id ? (state.ssU.list || []).find(x => x.id === id) : null; if (id && !u) return;
@@ -330,12 +363,15 @@
     const p = { name, phone, role: r };
     if (r === 'expert') { p.skills = [...document.querySelectorAll('input[name=uek]:checked')].map(x => x.value); if (!p.skills.length) { toast(errMsg('no_skill')); return; } }
     if (r === 'viewer') { const t0 = ueVal('ue-t'); p.title = t0 === '__o' ? ueVal('ue-to') : t0; p.scopes = [...document.querySelectorAll('.ue-sc:checked')].map(x => x.value); if (!p.title) { toast(errMsg('title')); return; } if (!p.scopes.length) { toast(errMsg('scopes')); return; } }
+    const G = (r === 'viewer' || r === 'assoc') ? grRead() : null;
+    if (G && G.bad) { toast(tx('اختر مهارة واحدة على الأقل، أو «كل المهارات».', 'Choose at least one skill, or all skills.')); return; }
     const b = document.getElementById('ue-go');
     if (!u) {
       if (r === 'competitor') { p.cid = ueVal('ue-c'); if (!p.cid) { toast(tx('اختر سجل المتسابق.', 'Choose the competitor record.')); return; } }
       p.email = email; p.send = !!(document.getElementById('ue-send') || {}).checked;
       if (b) b.disabled = true; const res = await sb.rpc('account_create', { p }); const d = res.data || {}; const err = res.error ? res.error.message : d.error;
       if (err) { toast(errMsg(err)); if (b) b.disabled = false; return; }
+      const ge = await grSave(d.id, G); if (ge) toast(errMsg(ge));
       closeModal(); afterAcc(); showPw([{ email: d.email, password: d.password, mailed: d.mailed, name }], tx('أُنشئ الحساب', 'Account created')); return;
     }
     if (!od && email !== (u.email || '').toLowerCase()) {
@@ -344,6 +380,7 @@
     }
     if (b) b.disabled = true; const res = await sb.rpc('account_update', { p_id: id, p }); const d = res.data || {}; const err = res.error ? res.error.message : d.error;
     if (err) { toast(errMsg(err)); if (b) b.disabled = false; return; }
+    const ge = await grSave(id, G); if (ge) { toast(errMsg(ge)); if (b) b.disabled = false; return; }
     closeModal(); afterAcc(); toast(tx('تم الحفظ', 'Saved'));
   };
   function afterAcc() { state.ssU.list = null; if (typeof loadStaff === 'function') loadStaff(); render(); }
@@ -379,7 +416,7 @@
   /* a competitor is offered an account once qualified (or already activated); creating it is the activation */
   const needsAcc = c => !!c.email && (c.activated || (c.stage === 'qualified' && (!c.status || c.status === 'active')));
   const LOG_L = { create: ['إنشاء حساب', 'Account created'], role: ['تغيير الدور', 'Role changed'], skills: ['تغيير المهارات', 'Skills changed'], enable: ['تفعيل', 'Enabled'], disable: ['تعطيل', 'Disabled'], set_password: ['تعيين كلمة مرور مؤقتة', 'Temporary password set'], password_changed: ['غيّر كلمة المرور', 'Changed own password'], reset_password: ['إعادة الكلمة الأولية', 'Reset to initial'], update: ['تعديل بيانات', 'Details updated'], delete: ['حذف حساب', 'Account deleted'], email: ['تغيير البريد', 'Email changed'], staff: ['تعديل صلاحيات الاطلاع', 'Access updated'] };
-  const errMsg = e => ({ exists: tx('يوجد حساب بهذا البريد.', 'An account with this email already exists.'), email: tx('البريد غير صحيح.', 'Invalid email.'), forbidden: tx('لا تملك الصلاحية.', 'Not allowed.'), weak: tx('كلمة المرور ضعيفة: 8 أحرف على الأقل وفيها حرف ورقم ورمز.', 'Weak password: at least 8 characters with a letter, a number and a symbol.'), no_skill: tx('حدّد مهارة الخبير.', 'Choose the expert\'s skill.'), no_record: tx('لا يوجد طلب تسجيل بهذا البريد.', 'No registration found for this email.'), server_not_configured: tx('الخادم غير مهيأ بعد.', 'Server not configured.'), self: tx('لا يمكن تنفيذ ذلك على حسابك.', 'You cannot do this to your own account.'), last_admin: tx('لا يمكن: آخر مدير نظام.', 'Not allowed: this is the last administrator account.'), confirm: tx('البريد المكتوب لا يطابق.', 'The typed email does not match.'), phone: tx('رقم الجوال: 10 أرقام يبدأ بـ 05.', 'Mobile: 10 digits starting with 05.'), name: tx('أدخل الاسم.', 'Enter the name.'), title: tx('اختر المسمى.', 'Choose the title.'), scopes: tx('اختر صلاحية اطلاع واحدة على الأقل.', 'Choose at least one access area.'), not_found: tx('الحساب غير موجود.', 'Account not found.') }[e] || tx('تعذّر تنفيذ العملية', 'The operation failed') + ' (' + e + ')');
+  const errMsg = e => ({ grants_role: tx('الشاشات تُمنح للمستخدمين الإداريين والخبراء الإضافيين فقط.', 'Screens can be granted to administrative users and additional experts only.'), grants: tx('قيمة صلاحية غير صحيحة.', 'Invalid access value.'), gskills: tx('نطاق المهارات غير صحيح.', 'Invalid skill scope.'), exists: tx('يوجد حساب بهذا البريد.', 'An account with this email already exists.'), email: tx('البريد غير صحيح.', 'Invalid email.'), forbidden: tx('لا تملك الصلاحية.', 'Not allowed.'), weak: tx('كلمة المرور ضعيفة: 8 أحرف على الأقل وفيها حرف ورقم ورمز.', 'Weak password: at least 8 characters with a letter, a number and a symbol.'), no_skill: tx('حدّد مهارة الخبير.', 'Choose the expert\'s skill.'), no_record: tx('لا يوجد طلب تسجيل بهذا البريد.', 'No registration found for this email.'), server_not_configured: tx('الخادم غير مهيأ بعد.', 'Server not configured.'), self: tx('لا يمكن تنفيذ ذلك على حسابك.', 'You cannot do this to your own account.'), last_admin: tx('لا يمكن: آخر مدير نظام.', 'Not allowed: this is the last administrator account.'), confirm: tx('البريد المكتوب لا يطابق.', 'The typed email does not match.'), phone: tx('رقم الجوال: 10 أرقام يبدأ بـ 05.', 'Mobile: 10 digits starting with 05.'), name: tx('أدخل الاسم.', 'Enter the name.'), title: tx('اختر المسمى.', 'Choose the title.'), scopes: tx('اختر صلاحية اطلاع واحدة على الأقل.', 'Choose at least one access area.'), not_found: tx('الحساب غير موجود.', 'Account not found.') }[e] || tx('تعذّر تنفيذ العملية', 'The operation failed') + ' (' + e + ')');
 
   window.ssBackup = async function () {
     toast(tx('جارٍ تجهيز النسخة…', 'Preparing backup…'));

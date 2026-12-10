@@ -45,6 +45,14 @@
   const stName = i => tx(COMP_STAGES[i][1], COMP_STAGES[i][2]);
   const ageOf = c => +c.birthYear ? new Date().getFullYear() - (+c.birthYear) : null;
   const datesDoc = n => flowGet(`stgd__${n}`, null) || {};
+  /* الجولة 35: الشاشة نفسها للجميع، والفرق في الأزرار ونطاق المهارات فقط */
+  const me = () => (window.SS_ME && window.SS_ME()) || {};
+  const isTD = () => ROLE.admin && !ROLE.odOnly && !state.asOD && !state.asExpert;
+  const isExp = () => !isAdminView() && (me().role === 'expert' || (ROLE.admin && state.asExpert));
+  const grLvl = () => (!isAdminView() && !isExp() && (me().grants || {}).competitors) || '';
+  const scopeSk = () => { if (isAdminView()) return null; if (isExp()) return viewerSkills(); const g = me().gskills || []; return g.length ? g : null; };
+  const skList = () => { const S = scopeSk(); return S ? allSk().filter(s => S.includes(s.n)) : allSk(); };
+  window.cpScope = c => { const S = scopeSk(); return !S || S.includes(c.skill); };
 
   window.cpSel = function (n) { state.cpSel = state.cpSel === n ? null : n; state.cpOpt = null; state.cpStg = null; render(); };
   window.cpStg = function (i) { state.cpStg = state.cpStg === i ? null : i; render(); };
@@ -62,11 +70,15 @@
     await auditLog(all ? '—' : P.n, `تاريخ ${P.which === 'from' ? 'بداية' : 'نهاية'} مرحلة «${stName(STG.indexOf(P.k))}»: ${P.v || '—'}${all ? ' (كل المهارات)' : ''}`);
     toast(all ? tx('طُبّق على كل المهارات', 'Applied to all skills') : tx('تم الحفظ', 'Saved')); render();
   };
-  window.cpView = function (id) { const c = Store.get('competitors', id); if (!c) return; modal(esc(c.nameAr || dn(c)), `<div style="text-align:start">${xProfile(c).replace(/<button[^>]*state\.xc=null[^>]*>[\s\S]*?<\/button>/, '')}</div>`, `<button class="btn sec" onclick="closeModal()">${tx('إغلاق', 'Close')}</button>`); };
+  window.cpView = function (id) { const c = Store.get('competitors', id); if (!c) return; modal(esc(c.nameAr || dn(c)), `<div style="text-align:start">${xProfile(c, !isAdminView() && !isExp()).replace(/<button[^>]*state\.xc=null[^>]*>[\s\S]*?<\/button>/, '')}</div>`, `<button class="btn sec" onclick="closeModal()">${tx('إغلاق', 'Close')}</button>`); };
 
   function row(c) {
     const on = state.cpOpt === c.id, a = ageOf(c), cur = stIdx(c);
-    const acts = isAdminView() ? [[tx('عرض الملف', 'Profile'), `cpView('${c.id}')`], [tx('ملاحظة', 'Note'), `noteAsk('${c.id}')`], [tx('تعديل', 'Edit'), `openCompetitor('${c.id}')`], [tx('استبعاد', 'Exclude'), `flowManualEx('${c.id}')`, 1], [tx('حذف', 'Delete'), `delPerson('competitors','${c.id}')`, 1]] : [[tx('عرض الملف', 'Profile'), `cpView('${c.id}')`]];
+    const pv = [tx('عرض الملف', 'Profile'), `cpView('${c.id}')`], out = !activeC(c);
+    const acts = isAdminView() ? [pv, [tx('ملاحظة', 'Note'), `noteAsk('${c.id}')`], [tx('تعديل', 'Edit'), `openCompetitor('${c.id}')`]].concat(out ? [] : [[tx('استبعاد', 'Exclude'), `flowManualEx('${c.id}')`, 1]]).concat(isTD() ? [[tx('حذف', 'Delete'), `delPerson('competitors','${c.id}')`, 1]] : [])
+      : isExp() ? [pv, [tx('ملاحظة', 'Note'), `noteAsk('${c.id}')`]].concat(out ? [] : [[tx('استبعاد', 'Exclude'), `exrAsk('${c.id}')`, 1]])
+      : grLvl() === 'edit' ? [pv, [tx('طلب تعديل', 'Request a change'), `grReqComp('${c.id}')`]].concat(out ? [] : [[tx('طلب استبعاد', 'Request exclusion'), `grReqEx('${c.id}')`, 1]])
+      : [pv];
     return `<div class="cp-it"><div class="cp-tr"><span style="display:flex;flex-direction:column;gap:3px;min-width:0"><b style="font-size:14px">${esc(c.nameAr || dn(c))}</b><span class="ex-chip ex-ok" style="align-self:flex-start">${esc(stName(cur))}</span></span>
       <span dir="ltr" style="text-align:end">${esc(c.phone || '—')}</span><span dir="ltr" style="text-align:end;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(c.email || '—')}</span>
       <span>${esc([regN(c.region), c.city].filter(Boolean).join(' · ') || '—')}</span><span>${esc(c.institution || '—')}</span>
@@ -81,11 +93,11 @@
   window.cpFind = function (q) {
     state.cpQ = q; const box = document.getElementById('cp-res'); if (!box) return; const t = String(q || '').trim().toLowerCase();
     if (t.length < 2) { box.innerHTML = ''; return; }
-    const L = Store.list('competitors').filter(c => [c.nameAr, c.nameEn, c.phone, c.email].some(v => String(v || '').toLowerCase().includes(t))).slice(0, 30);
+    const L = Store.list('competitors').filter(window.cpScope).filter(c => [c.nameAr, c.nameEn, c.phone, c.email].some(v => String(v || '').toLowerCase().includes(t))).slice(0, 30);
     box.innerHTML = `<div class="card" style="text-align:start"><h3 style="margin:0 0 10px">${tx('نتائج البحث', 'Search results')} (${L.length})</h3>${L.length ? table(L) : `<p class="stat-l">${tx('لا توجد نتائج.', 'No results.')}</p>`}</div>`;
   };
 
-  function panel(n, A) {
+  function panel(n, A, ALL) {
     const D = datesDoc(n).d || {}, cnt = STG.map((k, i) => A.filter(c => stIdx(c) === i).length);
     let cur = 0; cnt.forEach((v, i) => { if (v > cnt[cur]) cur = i; });
     const sel = state.cpStg == null ? cur : state.cpStg, k = STG[sel], inSt = A.filter(c => stIdx(c) === sel), rg = {};
@@ -95,16 +107,24 @@
       <div class="cp-det"><label>${tx('بداية المرحلة', 'Stage start')}<input type="date" value="${esc((D[k] || {}).from || '')}"${ro} onchange="cpDate('${n}','${k}','from',this.value)"></label><label>${tx('نهاية المرحلة', 'Stage end')}<input type="date" value="${esc((D[k] || {}).to || '')}"${ro} onchange="cpDate('${n}','${k}','to',this.value)"></label>
       <div><span>${tx('عدد المتسابقين في المرحلة', 'Competitors at this stage')}</span><b style="font-size:24px;line-height:1.2;color:var(--ink)">${inSt.length}</b></div>
       <div><span>${tx('حسب المنطقة', 'By region')}</span><div style="display:flex;flex-wrap:wrap;gap:6px">${Object.keys(rg).length ? Object.entries(rg).map(([r, v]) => `<span class="cp-rg" style="background:#fff;border:1px solid var(--line)">${esc(r)} <b>${v}</b></span>`).join('') : '—'}</div></div></div></div>
-      <div class="cp-c"><b>${tx('المتسابقون', 'Competitors')} (${A.length})</b>${A.length ? table(A.slice().sort((a, b) => String(a.nameAr || '').localeCompare(String(b.nameAr || '')))) : `<p class="stat-l">${tx('لا يوجد متسابقون مستمرون.', 'No active competitors.')}</p>`}</div></div>`;
+      <div class="cp-c"><b>${tx('المتسابقون', 'Competitors')} (${A.length})</b>${A.length ? table(A.slice().sort((a, b) => String(a.nameAr || '').localeCompare(String(b.nameAr || '')))) : `<p class="stat-l">${tx('لا يوجد متسابقون مستمرون.', 'No active competitors.')}</p>`}</div>${exBlock(ALL || [])}</div>`;
+  }
+  /* المستبعدون: صف أحمر بسبب الاستبعاد، والحذف للممثل الفني فقط */
+  function exBlock(L) {
+    const X = L.filter(c => !activeC(c)).sort((a, b) => String(b.exAt || '').localeCompare(String(a.exAt || ''))); if (!X.length) return '';
+    return `<div class="cp-c" style="border-color:#f1c7c3"><b style="color:var(--red)">${tx('المستبعدون', 'Excluded')} (${X.length})</b><div style="overflow-x:auto"><div class="cp-tbl" style="min-width:560px">
+      <div class="cp-tr cp-th" style="grid-template-columns:minmax(0,1.4fr) minmax(0,1fr) minmax(0,2fr) auto"><span>${tx('المتسابق', 'Competitor')}</span><span>${tx('المرحلة', 'Stage')}</span><span>${tx('سبب الاستبعاد', 'Reason')}</span><span></span></div>
+      ${X.map(c => `<div class="cp-it" style="background:#fdf1f0"><div class="cp-tr" style="grid-template-columns:minmax(0,1.4fr) minmax(0,1fr) minmax(0,2fr) auto"><b style="font-size:14px;color:var(--red)">${esc(c.nameAr || dn(c))}</b><span>${esc(c.exStage ? stName(Math.max(0, STG.indexOf(c.exStage))) : '—')}</span><span style="color:var(--red)">${esc(c.exReason || '—')}</span>
+        <span style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end"><button type="button" class="btn sm sec" onclick="cpView('${c.id}')">${tx('عرض الملف', 'Profile')}</button>${isTD() ? `<button type="button" class="btn sm sec" style="color:var(--red)" onclick="delPerson('competitors','${c.id}')">${tx('حذف', 'Delete')}</button>` : ''}</span></div></div>`).join('')}</div></div></div>`;
   }
 
   pCompetitors = function () {
     const C = Store.list('competitors');
-    const D = allSk().slice().sort((a, b) => a.n.localeCompare(b.n)).map(s => { const L = C.filter(c => c.skill === s.n), A = L.filter(activeC), R = {}; A.forEach(c => { const r = regN(c.region); if (r) R[r] = (R[r] || 0) + 1; }); return { s, n: s.n, reg: L.length, A, R }; });
+    const D = skList().slice().sort((a, b) => a.n.localeCompare(b.n)).map(s => { const L = C.filter(c => c.skill === s.n), A = L.filter(activeC), R = {}; A.forEach(c => { const r = regN(c.region); if (r) R[r] = (R[r] || 0) + 1; }); return { s, n: s.n, reg: L.length, A, L, R }; });
     const top = `<div class="cp-top"><h2 style="margin:0">${tx('المتسابقون', 'Competitors')}</h2><div class="cp-tools"><label class="cp-search"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true" style="color:var(--muted)"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-3.5-3.5"></path></svg><input type="search" placeholder="${tx('ابحث عن متسابق بالاسم أو الجوال', 'Search by name or mobile')}" aria-label="${tx('بحث عن متسابق', 'Search competitors')}" value="${esc(state.cpQ || '')}" oninput="cpFind(this.value)"></label>${isAdminView() ? `<button type="button" class="btn" onclick="openCompetitor()">+ ${tx('إضافة متسابق', 'Add competitor')}</button>` : ''}</div></div>`;
     const secs = SECO.concat([...new Set(D.map(d => d.s.sec))].filter(k => !SECO.includes(k))).map(k => { const L = D.filter(d => d.s.sec === k); if (!L.length) return '';
       return `<section class="ex-sec"><div class="ex-sh"><h3>${esc(secN(k))}</h3><span class="stat-l">${L.length} ${tx('مهارة', 'skills')} · ${L.reduce((a, d) => a + d.reg, 0)} ${tx('متسابق', 'competitors')}</span></div>${L.map(d => { const on = state.cpSel === d.n, X = curExpert(d.n).name;
-        return `<div><button type="button" class="cp-row${on ? ' on' : ''}" aria-expanded="${on}" aria-controls="cp-det" onclick="cpSel('${d.n}')"><span class="ex-cd">${d.n}</span><span style="display:flex;flex-direction:column;gap:2px;min-width:0"><span style="font-size:15px;font-weight:600">${esc(skN(d.s))}</span>${X ? `<span class="stat-l" style="font-size:12.5px">${esc(X)}</span>` : `<span style="font-size:12px;font-weight:600;color:var(--red)">${tx('بلا خبير', 'No expert')}</span>`}</span><span style="font-size:20px;font-weight:700;text-align:center;line-height:1">${d.reg}<span class="stat-l" style="display:block;font-size:11.5px;margin-top:3px">${tx('مسجل', 'registered')}</span></span><span class="h1" style="display:flex;flex-wrap:wrap;gap:6px">${Object.entries(d.R).map(([r, v]) => `<span class="cp-rg">${esc(r)} <b>${v}</b></span>`).join('')}</span></button>${on ? panel(d.n, d.A) : ''}</div>`; }).join('')}</section>`; }).join('');
+        return `<div><button type="button" class="cp-row${on ? ' on' : ''}" aria-expanded="${on}" aria-controls="cp-det" onclick="cpSel('${d.n}')"><span class="ex-cd">${d.n}</span><span style="display:flex;flex-direction:column;gap:2px;min-width:0"><span style="font-size:15px;font-weight:600">${esc(skN(d.s))}</span>${X ? `<span class="stat-l" style="font-size:12.5px">${esc(X)}</span>` : `<span style="font-size:12px;font-weight:600;color:var(--red)">${tx('بلا خبير', 'No expert')}</span>`}</span><span style="font-size:20px;font-weight:700;text-align:center;line-height:1">${d.reg}<span class="stat-l" style="display:block;font-size:11.5px;margin-top:3px">${tx('مسجل', 'registered')}</span></span><span class="h1" style="display:flex;flex-wrap:wrap;gap:6px">${Object.entries(d.R).map(([r, v]) => `<span class="cp-rg">${esc(r)} <b>${v}</b></span>`).join('')}</span></button>${on ? panel(d.n, d.A, d.L) : ''}</div>`; }).join('')}</section>`; }).join('');
     const out = `<div class="ex">${top}<div id="cp-res"></div>${secs}</div>`;
     if ((state.cpQ || '').trim().length >= 2) setTimeout(() => cpFind(state.cpQ), 0);
     return out;
@@ -143,4 +163,67 @@
     const _cs = cutSubmit;
     cutSubmit = function (n, st) { if (ROLE.admin && !state.asExpert) return _cs(n, st); return cutApply(n, st); };
   }
+
+  /* ---------- الجولة 35: الخبير يرى شاشة المتسابقين نفسها لمهارته ---------- */
+  if (typeof pXComps === 'function') {
+    pXComps = function () { if (state.xc) { const id = state.xc; state.xc = null; setTimeout(() => cpView(id), 0); } return pCompetitors(); };
+  }
+
+  /* ---------- طلبات التعديل: المستخدم الممنوح «بصلاحية تعديل» يرسل طلباً، والممثل الفني يعتمده أو يرفضه ---------- */
+  const REQ_ERR = { forbidden: tx('غير مصرّح', 'Not allowed'), no_change: tx('لا يوجد تغيير', 'Nothing changed'), reason: tx('اكتب السبب', 'Enter the reason'), too_many: tx('لديك طلبات كثيرة بانتظار الاعتماد', 'Too many pending requests'), state: tx('حالة السجل لا تسمح', 'Not possible for this record'), not_found: tx('السجل غير موجود', 'Record not found') };
+  const REQ_F = { comp_edit: [['nameAr', 'الاسم بالعربية', 'Arabic name'], ['nameEn', 'الاسم بالإنجليزية', 'English name'], ['birthDate', 'تاريخ الميلاد', 'Date of birth', 'date'], ['institution', 'الجهة التعليمية', 'Institution'], ['specialization', 'التخصص', 'Field'], ['city', 'المدينة', 'City']],
+    exp_edit: [['nameAr', 'الاسم بالعربية', 'Arabic name'], ['nameEn', 'الاسم بالإنجليزية', 'English name'], ['organization', 'الجهة', 'Organisation'], ['city', 'المدينة', 'City']] };
+  const REQ_L = { comp_edit: tx('تعديل بيانات متسابق', 'Competitor data change'), comp_exclude: tx('استبعاد متسابق', 'Competitor exclusion'), exp_edit: tx('تعديل بيانات خبير', 'Expert data change') };
+  const FLD_L = { nameAr: tx('الاسم بالعربية', 'Arabic name'), nameEn: tx('الاسم بالإنجليزية', 'English name'), birthDate: tx('تاريخ الميلاد', 'Date of birth'), birthYear: tx('سنة الميلاد', 'Year of birth'), institution: tx('الجهة', 'Institution'), organization: tx('الجهة', 'Organisation'), specialization: tx('التخصص', 'Field'), city: tx('المدينة', 'City'), region: tx('المنطقة', 'Region'), reason: tx('سبب الاستبعاد', 'Reason') };
+  const reqNote = `<p class="stat-l" style="margin:10px 0 0">${tx('يصل الطلب إلى الممثل الفني، ولا يُطبَّق إلا بعد اعتماده.', 'The request goes to the Technical Delegate and applies only after approval.')}</p>`;
+  function reqForm(kind, rec) { return `<div class="form">${REQ_F[kind].map(f => fld(tx(f[1], f[2]), `<input id="rq-${f[0]}"${f[3] ? ` type="${f[3]}"` : ''} value="${esc(rec[f[0]] || (f[0] === 'organization' ? rec.institution || rec.org || '' : ''))}">`)).join('')}</div>${reqNote}`; }
+  async function reqSend(p) {
+    const r = await window.SS_RPC('editreq_submit', { p }); const e = r.error ? 'error' : (r.data || {}).error;
+    if (e) { toast(REQ_ERR[e] || tx('تعذّر الإرسال', 'Could not send')); return false; }
+    closeModal(); toast(tx('أُرسل الطلب إلى الممثل الفني', 'Request sent to the Technical Delegate')); return true;
+  }
+  window.grReqComp = function (id) { const c = Store.get('competitors', id); if (!c) return; modal(tx('طلب تعديل بيانات المتسابق', 'Request a competitor change') + ' — ' + esc(c.nameAr || ''), reqForm('comp_edit', c), `<button class="btn sec" onclick="closeModal()">${tx('إلغاء', 'Cancel')}</button><button class="btn" onclick="grReqGo('comp_edit','${id}')">${tx('إرسال الطلب', 'Send request')}</button>`); };
+  window.grReqExp = function (id) { const e = Store.get('experts', id); if (!e) return; modal(tx('طلب تعديل بيانات الخبير', 'Request an expert change') + ' — ' + esc(e.nameAr || ''), reqForm('exp_edit', e), `<button class="btn sec" onclick="closeModal()">${tx('إلغاء', 'Cancel')}</button><button class="btn" onclick="grReqGo('exp_edit','${id}')">${tx('إرسال الطلب', 'Send request')}</button>`); };
+  window.grReqGo = async function (kind, id) {
+    const rec = Store.get(kind === 'exp_edit' ? 'experts' : 'competitors', id) || {}, patch = {};
+    REQ_F[kind].forEach(f => { const el = document.getElementById('rq-' + f[0]); if (!el) return; const v = el.value.trim(); const old = f[0] === 'organization' ? (rec.organization || rec.institution || rec.org || '') : (rec[f[0]] || ''); if (v !== String(old)) patch[f[0] === 'organization' && !rec.organization && rec.institution ? 'institution' : f[0]] = v; });
+    if (patch.birthDate) patch.birthYear = patch.birthDate.slice(0, 4);
+    if (!Object.keys(patch).length) { toast(REQ_ERR.no_change); return; }
+    await reqSend({ kind, id, patch });
+  };
+  window.grReqEx = function (id) { const c = Store.get('competitors', id); if (!c) return; modal(tx('طلب استبعاد متسابق', 'Request an exclusion') + ' — ' + esc(c.nameAr || ''), fld(tx('سبب الاستبعاد', 'Reason'), '<textarea id="rq-reason"></textarea>', { req: 1, full: 1 }) + reqNote, `<button class="btn sec" onclick="closeModal()">${tx('إلغاء', 'Cancel')}</button><button class="btn danger" onclick="grReqExGo('${id}')">${tx('إرسال الطلب', 'Send request')}</button>`); };
+  window.grReqExGo = async function (id) { const t = (document.getElementById('rq-reason') || {}).value; if (!t || !t.trim()) { toast(REQ_ERR.reason); return; } await reqSend({ kind: 'comp_exclude', id, patch: { reason: t.trim() } }); };
+
+  /* صندوق «بانتظار اعتمادك» عند الممثل الفني */
+  const ER = { at: 0, busy: false, list: [] };
+  function erLoad(force) {
+    if (!isTD() || typeof window.SS_RPC !== 'function' || ER.busy || (!force && Date.now() - ER.at < 60000)) return; ER.busy = true;
+    window.SS_RPC('editreq_list', {}).then(r => { ER.busy = false; ER.at = Date.now(); const L = r && !r.error && Array.isArray(r.data) ? r.data : []; const ch = JSON.stringify(L.map(x => x.id + x.status)) !== JSON.stringify(ER.list.map(x => x.id + x.status)); ER.list = L; if (ch) render(); }).catch(() => { ER.busy = false; });
+  }
+  if (typeof admInbox === 'function') {
+    const _ai3 = admInbox;
+    admInbox = function () {
+      const out = _ai3(); if (!isTD()) return out; erLoad();
+      ER.list.filter(r => r.status === 'pending').forEach(r => out.push({ at: r.at, n: r.skill || '', t: `${REQ_L[r.kind] || ''}: ${r.by_name || r.by_email || ''}`, go: `erOpen(${+r.id})` }));
+      return out.sort((a, b) => String(a.at || '9').localeCompare(String(b.at || '9')));
+    };
+  }
+  window.erOpen = function (id) {
+    const r = ER.list.find(x => +x.id === +id); if (!r) return; const col = r.target_col, t = Store.get(col, r.target_id);
+    const rows = Object.keys(r.patch || {}).map(k => `<tr><td>${esc(FLD_L[k] || k)}</td><td>${esc((r.before || {})[k] != null ? r.before[k] : (t ? t[k] || '' : ''))}</td><td><b>${esc(r.patch[k])}</b></td></tr>`).join('');
+    modal(esc(REQ_L[r.kind] || ''), `<p style="margin:0 0 10px">${tx('من', 'From')}: <b>${esc(r.by_name || '')}</b> <span class="stat-l" dir="ltr">${esc(r.by_email || '')}</span> · ${esc(r.skill || '')} · ${esc(t ? (t.nameAr || '') : tx('السجل غير موجود', 'Record not found'))}</p>
+      <div class="tbl-wrap"><table class="bq-tbl"><thead><tr><th>${tx('البيان', 'Field')}</th><th>${tx('الحالي', 'Current')}</th><th>${tx('المطلوب', 'Requested')}</th></tr></thead><tbody>${rows}</tbody></table></div>`,
+      `<button class="btn sec" onclick="closeModal()">${tx('إغلاق', 'Close')}</button><button class="btn sec" style="color:var(--red)" onclick="erDecide(${+id},false)">${tx('رفض', 'Reject')}</button>${t ? `<button class="btn" onclick="erDecide(${+id},true)">${tx('اعتماد وتطبيق', 'Approve and apply')}</button>` : ''}`);
+  };
+  window.erDecide = async function (id, ok) {
+    const r = ER.list.find(x => +x.id === +id); if (!r || !isTD()) return;
+    if (ok) {
+      const t = Store.get(r.target_col, r.target_id); if (!t) { toast(REQ_ERR.not_found); return; }
+      if (r.kind === 'comp_exclude') { if (!activeC(t)) { toast(REQ_ERR.state); return; } await cExclude(t, t.stage, r.patch.reason); await auditLog(t.skill, `استبعاد ${t.nameAr} (بطلب من ${r.by_name || r.by_email}): ${r.patch.reason}`); }
+      else { const rec = Object.assign({}, t, r.patch); delete rec.id; await Store.put(r.target_col, r.target_id, rec); await auditLog(t.skill || '—', `${REQ_L[r.kind]} ${t.nameAr || ''} (بطلب من ${r.by_name || r.by_email})`); }
+    }
+    const m = await window.SS_RPC('editreq_mark', { p_id: +id, p_status: ok ? 'approved' : 'rejected' }); const e = m.error ? 'error' : (m.data || {}).error;
+    closeModal(); if (e) { toast(REQ_ERR[e] || tx('تعذّر الحفظ', 'Could not save')); } else toast(ok ? tx('اعتُمد الطلب وطُبّق', 'Approved and applied') : tx('رُفض الطلب', 'Rejected'));
+    erLoad(true); render();
+  };
 })();
