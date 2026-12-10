@@ -51,21 +51,28 @@
 
   /* ---------- تقييم الخبير: خمسة مؤشرات بأوزان، ويُستبعد المؤشر الذي لا بيانات كافية له ---------- */
   const frac = v => { const m = String(v || '').match(/(\d+)\s*\/\s*(\d+)/); return m ? [+m[1], +m[2]] : null; };
+  /* الجولة 37: تقييم الخبير من الأكاديمية (مصدر واحد)، ومرحلة التصفيات أرقام للمتابعة لا تدخل في التقييم */
+  const ASK = { at: 0, busy: false, m: {} };
+  function askLoad() {
+    if (ASK.busy || Date.now() - ASK.at < 60000 || typeof window.SS_RPC !== 'function') return; ASK.busy = true;
+    window.SS_RPC('acad_skill_get', {}).then(r => { ASK.busy = false; ASK.at = Date.now(); const m = {}; (r && !r.error && Array.isArray(r.data) ? r.data : []).forEach(x => { m[x.skill] = x; }); const ch = JSON.stringify(m) !== JSON.stringify(ASK.m); ASK.m = m; if (ch) render(); }).catch(() => { ASK.busy = false; });
+  }
+  window.acadSkillOf = n => { askLoad(); return ASK.m[n] || null; };
+  const pc0 = v => v == null ? null : Math.round(+v);
   function expScore(n) {
     if (!isApproved(n)) return null;
-    let k; try { k = skKpi(n); } catch (e) { return null; }
-    const K = kpiSet(), get = key => (k.E.find(x => x.k === key) || {}).v;
-    const I = [];
-    const lead = frac(get('lead')); I.push({ t: tx('الالتزام بموعد الإرسال', 'On-time invitations'), w: 20, v: lead && lead[1] >= 2 ? Math.round(lead[0] / lead[1] * 100) : null });
-    const held = frac(get('held')); I.push({ t: tx('انعقاد الورش', 'Workshops held'), w: 25, v: held && held[1] >= 2 ? Math.round(held[0] / held[1] * 100) : null });
-    const att = String(get('att') || '').match(/(\d+)%/); I.push({ t: tx('حضور المتسابقين', 'Attendance'), w: 20, v: att && held && held[1] >= 2 ? +att[1] : null });
-    const gd = String(get('grade') || '').match(/(\d+)/); let gv = null;
-    if (gd) { const d = +gd[1], ok = +K.gradeOk || 3, wn = Math.max(ok + 1, +K.gradeWarn || 7); gv = d <= ok ? 100 : d <= wn ? Math.round(100 - 40 * (d - ok) / (wn - ok)) : Math.max(0, Math.round(60 - 60 * (d - wn) / wn)); }
-    I.unshift({ t: tx('سرعة رصد الدرجات', 'Scoring speed'), w: 25, v: gv });
-    let pc = null; try { pc = xpPct(xpDoc(n)); } catch (e) {} I.push({ t: tx('اكتمال ملف الخبير', 'Profile completeness'), w: 10, v: pc == null ? null : Math.round(pc) });
-    const has = I.filter(x => x.v != null), wt = has.reduce((a, x) => a + x.w, 0);
-    const total = wt >= 50 ? Math.round(has.reduce((a, x) => a + x.v * x.w, 0) / wt) : null;
-    return { total, I };
+    const S = window.acadSkillOf(n), I = [];
+    if (S) {
+      I.push({ t: tx('المراجعة خلال 3 أيام', 'Reviewed within 3 days'), w: 50, v: pc0(S.on_v) });
+      I.push({ t: tx('جودة التغذية الراجعة', 'Feedback quality'), w: 50, v: pc0(S.fb_v) });
+      I.push({ t: tx('اللقاءات المنعقدة', 'Sessions held'), raw: String(S.ses_n || 0) });
+      I.push({ t: tx('ساعات اللقاءات', 'Session hours'), raw: String(Math.round((+S.ses_h || 0) * 10) / 10) });
+    } else I.push({ t: tx('الأكاديمية', 'Academy'), raw: tx('غير متاحة بعد', 'Not yet') });
+    let k = null; try { k = skKpi(n); } catch (e) {}
+    const get = key => k ? (k.E.find(x => x.k === key) || {}).v : null;
+    I.push({ t: tx('ورش التصفيات المنعقدة', 'Selection workshops held'), raw: get('held') || '—' });
+    const att = String(get('att') || '').match(/(\d+)%/); I.push({ t: tx('حضور ورش التصفيات', 'Selection workshop attendance'), raw: att ? att[1] + '%' : '—' });
+    return { total: S ? pc0(S.exp_idx) : null, I };
   }
 
   /* ---------- آخر دخول للخبراء (حسابات النظام) ---------- */
@@ -147,7 +154,7 @@
     const extraCard = `<div class="ex-c"><b>${tx('الخبراء الإضافيون والمرشحون', 'Additional experts and nominees')}</b>${cur.length ? cur.map(e => { const on = state.exOpt === e.id; return `<div style="display:flex;flex-direction:column;gap:6px"><button type="button" class="ex-it" aria-expanded="${on}" onclick="exOpt('${e.id}')"><span>${esc(e.nameAr || dn(e))}</span><span class="ex-chip ${NOM.includes(e.status || '') ? 'ex-new' : 'ex-ok'}">${NOM.includes(e.status || '') ? tx('طلب جديد', 'New request') : tx('خبير إضافي', 'Additional')}</span></button>${on ? actBtns(e) : ''}</div>`; }).join('') : `<span class="stat-l" style="font-size:14px">${tx('لا يوجد', 'None')}</span>`}
 </div>`;
     const kpiCard = `<div class="ex-c"><b>${tx('تقييم الخبير', 'Expert rating')}</b><span style="font-size:32px;font-weight:700;line-height:1.1;color:${sc && sc.total != null ? col(sc.total) : 'var(--muted)'}">${sc && sc.total != null ? sc.total + '%' : '—'}</span>
-      ${sc ? `<div style="display:flex;flex-direction:column;gap:7px">${sc.I.map(k => `<div class="ex-kp"><span>${k.t}</span><i>${k.v != null ? `<i style="width:${k.v}%;background:${col(k.v)}"></i>` : ''}</i><b style="text-align:end">${k.v != null ? k.v + '%' : '—'}</b></div>`).join('')}</div>` : ''}</div>`;
+      ${sc ? `<div style="display:flex;flex-direction:column;gap:7px">${sc.I.map(k => `<div class="ex-kp"><span>${k.t}</span><i${k.raw != null ? ' style="visibility:hidden"' : ''}>${k.v != null ? `<i style="width:${k.v}%;background:${col(k.v)}"></i>` : ''}</i><b style="text-align:end">${k.raw != null ? esc(k.raw) : k.v != null ? k.v + '%' : '—'}</b></div>`).join('')}</div>` : ''}</div>`;
     const meetCard = `<div class="ex-c w2"><div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap"><b style="font-size:14px;color:var(--muted)">${tx('اللقاءات القادمة', 'Upcoming meetings')}</b><span style="display:flex;gap:14px">${ACAD_PAGES[n] ? `<button type="button" class="ex-lnk" onclick="exMeets('${n}')">${tx('جدول اللقاءات', 'Meetings')} (${(A.S || []).length})</button><a class="ex-lnk" href="${ACAD_PAGES[n]}#acad">${tx('أكاديمية المهارة', 'Skill academy')}</a>` : ''}</span></div>
       ${!ACAD_PAGES[n] ? `<span class="stat-l" style="font-size:14px">${tx('لا توجد أكاديمية لهذه المهارة بعد.', 'No academy for this skill yet.')}</span>` : A.busy && !A.S ? `<span class="stat-l">…</span>` : up.length ? up.map((s, i) => { const q = dParts(s.t); return `<div class="ex-mt"><div class="d"><b>${q.dd}</b><span class="stat-l" style="font-size:11px">${esc(q.mo)}</span></div><div style="display:flex;flex-direction:column;gap:2px;min-width:0"><span style="font-size:14px;font-weight:600">${s.onsite ? tx('لقاء حضوري', 'On-site meeting') : tx('لقاء عن بُعد', 'Remote meeting')}${s.who ? ' · ' + esc(s.who) : ''}</span><span class="stat-l" style="font-size:12.5px">${esc(q.day)} · ${esc(q.time)}</span></div>${s.link ? `<a class="btn sm${i ? ' sec' : ''}" href="${esc(s.link)}" target="_blank" rel="noopener">${i ? tx('الرابط', 'Link') : tx('دخول اللقاء', 'Join')}</a>` : '<span></span>'}</div>`; }).join('') : `<span class="stat-l" style="font-size:14px">${tx('لا توجد لقاءات مجدولة', 'No meetings scheduled')}</span>`}</div>`;
     const side = `<div class="ex-side"><a class="ex-mini" href="#portal-competitors" onclick="state.flowSkill='${n}';state.cpSel='${n}';state.cpStg=null"><b style="font-size:14px;color:var(--muted)">${tx('متسابقو الخبير المعتمدون', 'Approved competitors')}</b><span style="font-size:26px;font-weight:700;line-height:1.1">${d.appr}</span></a>
