@@ -2,7 +2,7 @@
    - صفحة واحدة: المؤشرات (المعتمدون، الطلبات الجديدة مع جدول قرار سريع، متوسط الأداء مع الأعلى والأقل)،
      ثم المجالات الستة ومهاراتها، والضغط على المهارة يفتح لوحتها.
    - تحل محل التبويبات السبعة القديمة (تقييم المهارات، الإضافيون، ملفات الخبراء، المعتمدون، طلبات جديدة، المهام، متابعة الأداء).
-   - «التدريب والتقييم» تُزال من القائمة: إتاحة الجواز في بطاقة المتسابق، ومواعيد التدريب الذاتي في الإعدادات › إعدادات التدريب.
+   - «التدريب والتقييم» تُزال من القائمة: إتاحة الجواز في بطاقة المتسابق.
    الدوال القديمة تبقى في الكود (لا حذف للبيانات)، وكل إجراء يمر بالمسارات الرسمية الموجودة. */
 (function () {
   if (typeof pExperts !== 'function' || typeof SKILLS === 'undefined') return;
@@ -252,12 +252,11 @@
     };
   }
 
-  /* ---------- الإعدادات: مواعيد التدريب الذاتي، وربط Google Drive ---------- */
+  /* ---------- الإعدادات: ربط Google Drive ---------- */
   if (typeof ADM_PAGES === 'object' && ADM_PAGES.settings) {
     const _set = ADM_PAGES.settings;
     ADM_PAGES.settings = function () {
       let h = _set(); const cur = (state.admTab || {}).settings || 'reg';
-      if (cur === 'train' && typeof spAdmin === 'function') { try { const s = spAdmin(), end = '</tbody></table></div></div>', i = s.indexOf(end); if (i > 0) h += `<div style="margin-top:16px">${s.slice(0, i + end.length)}</div>`; } catch (e) {} }
       if (cur === 'roles' && typeof window.ssDriveBar === 'function') h += `<div class="card" style="margin-top:16px;text-align:start"><h3>Google Drive</h3>${window.ssDriveBar()}</div>`;
       return h;
     };

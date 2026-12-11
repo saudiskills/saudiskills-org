@@ -3228,7 +3228,6 @@ function xHomeDates(n) {
   const rng = (a, b) => fmtDate(a) + (b && b !== a ? ' – ' + fmtDate(b) : '');
   const r = flowGet('reg', { from: '', to: '' }); const rf = d10(r.from), rt = d10(r.to);
   if ((rf || rt) && (rt || rf) >= t) up.push([rf || rt, tx('التسجيل في المسابقة', 'Registration'), rng(rf || rt, rt)]);
-  (spSetG().weeks || []).forEach(w => { if (w.to >= t) up.push([w.from, tx(`التدريب الذاتي – الأسبوع ${w.k}`, `Self-training – week ${w.k}`), rng(w.from, w.to)]); });
   evList().forEach(e => { if ((e.end || e.start) >= t) up.push([e.start, tx(e.ar, e.en), e.month ? new Date(e.start + 'T12:00:00').toLocaleDateString(L() === 'ar' ? 'ar-SA-u-ca-gregory-nu-latn' : 'en-GB', { month: 'long', year: 'numeric' }) : rng(e.start, e.end)]); });
   WS_ST.forEach(st => (wkDoc(n, st).list || []).filter(w => w.status === 'published' && (w.to || w.from) >= t).forEach(w => up.push([w.from, tx('ورشة: ', 'Workshop: ') + w.name, `${rng(w.from, w.to)}${w.time ? ' · ' + w.time : ''}`])));
   const kt = ktDoc(n); if (kt.status === 'published' && kt.from && d10(kt.from) >= t) up.push([d10(kt.from), tx('الاختبار المعرفي', 'Knowledge test'), dtFmt(kt.from)]);
@@ -5067,104 +5066,6 @@ ADM_PAGES.parts = admParts;
 const _pageRegNom = pageRegister;
 pageRegister = function () { let h = _pageRegNom(); const d = state.regDone; if (d && d.kind === 'exp' && d.noms) h = h.replace(/(<div style="display:flex;gap:8px;justify-content:center;margin-top:16px)/, `<p style="text-align:center;margin-top:10px">${tx(`وسُجّل ${d.noms} من المتسابقين، ويتابع كل منهم طلبه من صفحة «متابعة الطلب».`, `${d.noms} competitor(s) were also registered.`)}</p>$1`); return h; };
 
-/* ===== التدريب الذاتي للمرشحين (رمضان والعيد) — 30 نوفمبر 2026 ===== */
-const SP_DEF = { open: '2027-02-13', pause: { from: '2027-02-28', to: '2027-03-15' }, weeks: [
-  { k: 1, ph: 1, from: '2027-02-14', to: '2027-02-20' }, { k: 2, ph: 1, from: '2027-02-21', to: '2027-02-27' },
-  { k: 3, ph: 2, from: '2027-03-16', to: '2027-03-20' }, { k: 4, ph: 2, from: '2027-03-21', to: '2027-03-26' }] };
-function spSetG() { const d = flowGet('spset', null); return d && d.weeks ? d : SP_DEF; }
-function spDoc(n) { return flowGet(`sp__${n}`, { items: [], status: 'draft' }); }
-function spCur(n) { state.spD = state.spD || {}; if (!state.spD[n]) state.spD[n] = JSON.parse(JSON.stringify(spDoc(n))); return state.spD[n]; }
-async function spSave(n) { const d = Object.assign({}, spCur(n)); delete d.id; await Store.put('flow', `sp__${n}`, d); state.spD[n] = null; }
-const spsId = (cid, iid) => `sps__${cid}__${iid}`; const spsGet = (cid, iid) => Store.get('flow', spsId(cid, iid)) || null;
-async function spsPut(cid, iid, p) { const r = Object.assign({}, spsGet(cid, iid) || { cid, iid }, p); delete r.id; await Store.put('flow', spsId(cid, iid), r); }
-function spSt(cid, it) { const r = spsGet(cid, it.id) || {}; if (r.rev === 'ok') return { k: 'done', l: tx('مقبول', 'Accepted'), c: 'b-green', r }; if (r.rev === 'fix') return { k: 'fix', l: tx('يحتاج تعديل', 'Needs changes'), c: 'b-amber', r }; if (r.file || r.note) return { k: 'wait', l: tx('بانتظار مراجعة الخبير', 'Awaiting review'), c: 'b-amber', r }; return { k: 'none', l: tx('لم يُسلّم', 'Not submitted'), c: '', r }; }
-function spNow() { const t = window.__today || todayISO(), S = spSetG(); if (t >= S.pause.from && t <= S.pause.to) return { pause: true, t }; return { w: S.weeks.find(w => t >= w.from && t <= w.to) || null, t }; }
-function spWkLbl(w) { return `${tx('الأسبوع', 'Week')} ${w.k} · ${tx(w.ph === 1 ? 'المرحلة الأولى' : 'المرحلة الثانية', w.ph === 1 ? 'Phase 1' : 'Phase 2')} · ${fmtDate(w.from)} – ${fmtDate(w.to)}`; }
-function spSecName(s, j) { const x = s.s[+j] || s.s[0]; return L() === 'ar' ? x[1] : x[0]; }
-function spLate(n, c) { const d = spDoc(n), t = window.__today || todayISO(); const past = spSetG().weeks.filter(w => w.to < t); if (past.length < 2) return false; return past.slice(-2).every(w => d.items.filter(it => +it.wk === w.k).some(it => spSt(c.id, it).k === 'none')); }
-function spRate(n, wk) { const d = spDoc(n), T = trainees(n), I = d.items.filter(it => +it.wk === wk); if (!T.length || !I.length) return null; let a = 0; T.forEach(c => I.forEach(it => { if (spSt(c.id, it).k !== 'none') a++; })); return Math.round(a / (T.length * I.length) * 100); }
-async function spSeed(n) {
-  const s = skill(n); if (!(await confirmBox(tx('إنشاء مهام افتراضية للأسابيع الأربعة من محاور الوصف الفني؟ يمكنك تعديلها بالكامل قبل الاعتماد.', 'Create default tasks from the Technical Description?')))) return;
-  const ord = s.s.map((x, j) => [j, x[2]]).sort((a, b) => b[1] - a[1]).map(x => x[0]); const at = i => ord[i % ord.length]; const I = [];
-  const add = (wk, sec, title, mins, cr) => I.push({ id: rid(), wk, sec, title, mins, criteria: cr });
-  add(1, at(0), 'تمرين تأسيسي: ' + spSecName(s, at(0)), 120, 'إنجاز التمرين كاملاً ورفع الناتج'); add(1, at(1), 'تمرين تأسيسي: ' + spSecName(s, at(1)), 120, 'إنجاز التمرين كاملاً ورفع الناتج');
-  add(2, at(2), 'تمرين تأسيسي: ' + spSecName(s, at(2)), 120, 'إنجاز التمرين كاملاً ورفع الناتج'); add(2, at(0), 'تمرين متدرج: ' + spSecName(s, at(0)), 120, 'دقة التنفيذ وفق معيار المحور');
-  add(3, at(1), 'تمرين متدرج: ' + spSecName(s, at(1)), 120, 'دقة التنفيذ وفق معيار المحور'); add(3, at(3), 'تمرين متدرج: ' + spSecName(s, at(3)), 120, 'دقة التنفيذ وفق معيار المحور');
-  add(4, at(0), 'محاكاة مصغرة بوقت محدد تجمع المحاور ذات الوزن الأعلى', 180, 'التنفيذ ضمن الوقت المحدد ووفق معايير المحاور');
-  const d = spCur(n); d.items = I; d.status = 'draft'; await spSave(n); render();
-}
-async function spE(n, i, k, v) { const d = spCur(n); d.items[i][k] = v; await spSave(n); render(); }
-async function spAdd(n, wk) { const d = spCur(n); d.items.push({ id: rid(), wk, sec: 0, title: '', mins: 120, criteria: '' }); await spSave(n); render(); }
-async function spDel(n, i) { const d = spCur(n); d.items.splice(i, 1); await spSave(n); render(); }
-async function spApprove(n) { const d = spCur(n); if (!d.items.length || d.items.some(it => !String(it.title || '').trim())) { toast(tx('أكمل عناوين المهام أولاً', 'Complete the task titles first')); return; } if (!(await confirmBox(tx('اعتماد مهام التدريب الذاتي؟ تظهر للمتسابقين المرشحين من تاريخ الفتح.', 'Approve the self-training tasks?')))) return; d.status = 'approved'; d.approvedAt = todayISO(); await spSave(n); await auditLog(n, 'اعتماد مهام التدريب الذاتي'); render(); }
-async function spReopen(n) { const d = spCur(n); d.status = 'draft'; await spSave(n); await auditLog(n, 'إعادة فتح مهام التدريب الذاتي للتعديل'); render(); }
-async function spRev(cid, iid, v) { if (v === 'fix') { modal(tx('ملاحظة للمتسابق', 'Note to the competitor'), fld(tx('الملاحظة', 'Note'), '<textarea id="sp-rn"></textarea>', { req: 1, full: 1 }), `<button class="btn sec" onclick="closeModal()">${tx('إلغاء', 'Cancel')}</button><button class="btn" onclick="spRevGo('${cid}','${iid}')">${tx('إرسال', 'Send')}</button>`); return; } await spsPut(cid, iid, { rev: 'ok', revNote: '', revAt: todayISO() }); render(); }
-async function spRevGo(cid, iid) { const v = document.getElementById('sp-rn').value.trim(); if (!v) { toast(tx('اكتب الملاحظة', 'Enter a note')); return; } closeModal(); await spsPut(cid, iid, { rev: 'fix', revNote: v, revAt: todayISO() }); render(); }
-async function spSubmit(cid, iid) { const f = document.getElementById('spf-' + iid), nt = document.getElementById('spn-' + iid); const p = { note: nt ? nt.value.trim() : '', at: new Date().toISOString(), rev: '', revNote: '' };
-  if (f && f.files[0]) { try { p.file = await upAsset(f.files[0]); } catch (e) { toast(tx('تعذّر رفع الملف', 'Upload failed')); return; } } else if (!p.note && !(spsGet(cid, iid) || {}).file) { toast(tx('ارفع ملفاً أو اكتب وصفاً لما أنجزته', 'Attach a file or describe your work')); return; }
-  await spsPut(cid, iid, p); toast(tx('تم التسليم', 'Submitted')); render(); }
-function spWeeksHtml(n, rowFn) { const d = spDoc(n), S = spSetG(), now = spNow(); let h = ''; S.weeks.forEach((w, wi) => { if (wi === 2) h += `<div class="card" style="margin-top:12px;border-style:dashed;text-align:center"><b>${tx('توقف التدريب الذاتي', 'Self-training pause')}</b> <span class="stat-l">${fmtDate(S.pause.from)} – ${fmtDate(S.pause.to)} · ${tx('العشر الأواخر من رمضان وأسبوع العيد', 'Last ten days of Ramadan and Eid week')}</span></div>`;
-  const cur = now.w && now.w.k === w.k; const I = d.items.map((it, i) => [it, i]).filter(x => +x[0].wk === w.k); h += `<div class="wk" style="${cur ? 'border-color:var(--green)' : ''}"><div class="wk-h"><b>${spWkLbl(w)}</b>${cur ? `<span class="badge b-green">${tx('الأسبوع الحالي', 'Current week')}</span>` : ''}</div>${I.map(x => rowFn(x[0], x[1], w)).join('') || `<p class="stat-l" style="margin:8px 0 0">${tx('لا توجد مهام.', 'No tasks.')}</p>`}</div>`; }); return h; }
-function spExpert(n) {
-  const s = skill(n), d = spCur(n), ed = d.status !== 'approved' && Store.canWrite && !state.trRO; const T = trainees(n);
-  const st = d.status === 'approved' ? `<span class="badge b-green">${tx('معتمد', 'Approved')} ${d.approvedAt ? fmtDate(d.approvedAt) : ''}</span>` : `<span class="badge">${tx('مسودة — لا تظهر للمتسابقين', 'Draft — hidden from competitors')}</span>`;
-  const row = (it, i) => ed ? `<div class="wsc" style="margin-top:8px"><div class="qrow" style="grid-template-columns:minmax(0,2.4fr) minmax(0,1.4fr) 80px 34px;padding:0"><input class="sel-status" placeholder="${tx('عنوان المهمة', 'Task title')}" value="${esc(it.title || '')}" onchange="spE('${n}',${i},'title',this.value)"><select class="sel-status" onchange="spE('${n}',${i},'sec',this.value)">${s.s.map((x, j) => `<option value="${j}" ${+it.sec === j ? 'selected' : ''}>${j + 1}. ${esc(L() === 'ar' ? x[1] : x[0])}</option>`).join('')}</select><input class="sel-status" type="number" min="15" step="15" title="${tx('المدة بالدقائق', 'Minutes')}" value="${esc(it.mins || '')}" onchange="spE('${n}',${i},'mins',this.value)"><button class="btn sec sm" onclick="spDel('${n}',${i})">×</button></div><input class="sel-status" style="width:100%;margin-top:6px" placeholder="${tx('معيار القبول', 'Acceptance criterion')}" value="${esc(it.criteria || '')}" onchange="spE('${n}',${i},'criteria',this.value)"></div>`
-    : `<div class="wsc" style="margin-top:8px"><div class="wk-h"><b>${esc(it.title || '')}</b><span class="stat-l">${esc(it.mins || 0)} ${tx('دقيقة', 'min')} · ${+it.sec + 1}. ${esc(spSecName(s, it.sec))}</span></div>${it.criteria ? `<div class="stat-l">${tx('معيار القبول:', 'Criterion:')} ${esc(it.criteria)}</div>` : ''}</div>`;
-  let h = `<div class="card"><div class="wk-h"><div>${st} <span class="stat-l">${d.items.length} ${tx('مهمة', 'tasks')} · ${tx('يُفتح للمرشحين', 'Opens to nominees')} ${fmtDate(spSetG().open)}</span></div><div style="display:flex;gap:8px;flex-wrap:wrap">${ed && !d.items.length ? `<button class="btn" onclick="spSeed('${n}')">${tx('إنشاء مهام من الوصف الفني', 'Create tasks from the Technical Description')}</button>` : ''}${ed && d.items.length ? `<button class="btn" onclick="spApprove('${n}')">${tx('اعتماد ونشر للمتسابقين', 'Approve and publish')}</button>` : ''}${d.status === 'approved' && Store.canWrite && !state.trRO ? `<button class="btn sec" onclick="spReopen('${n}')">${tx('فتح للتعديل', 'Reopen for editing')}</button>` : ''}</div></div>
-    <p class="stat-l" style="margin:8px 0 0">${tx('حمل خفيف يناسب رمضان: جلستان إلى ثلاث أسبوعياً، وكل مهمة مرتبطة بمحور من الوصف الفني. الغرض المتابعة لا التصفية.', 'A light workload during Ramadan, linked to the Technical Description sections; the aim is to monitor progress, not to eliminate competitors.')}</p></div>`;
-  h += spWeeksHtml(n, (it, i) => row(it, i));
-  if (ed) spSetG().weeks.forEach(w => { h = h.replace(`<b>${spWkLbl(w)}</b>`, `<b>${spWkLbl(w)}</b><button class="btn sec sm" onclick="spAdd('${n}',${w.k})">+ ${tx('مهمة', 'Task')}</button>`); });
-  if (d.status === 'approved') {
-    const subs = []; T.forEach(c => d.items.forEach(it => { const x = spSt(c.id, it); if (x.k !== 'none') subs.push([c, it, x]); }));
-    h += `<div class="card" style="margin-top:16px"><h3>${tx('مراجعة التسليمات', 'Review submissions')}</h3>${subs.length ? `<div class="tbl-wrap"><table class="bq-tbl"><thead><tr><th>${tx('المتسابق', 'Competitor')}</th><th>${tx('المهمة', 'Task')}</th><th>${tx('التسليم', 'Submission')}</th><th>${tx('الحالة', 'Status')}</th><th></th></tr></thead><tbody>${subs.map(([c, it, x]) => `<tr><td>${esc(c.nameAr || '')}</td><td>${tx('أ', 'W')}${it.wk} · ${esc(it.title || '')}</td><td>${x.r.file ? fileLink(x.r.file) : ''} ${x.r.note ? `<div class="stat-l">${esc(x.r.note)}</div>` : ''}</td><td><span class="badge ${x.c}">${x.l}</span>${x.r.revNote ? `<div class="stat-l">${esc(x.r.revNote)}</div>` : ''}</td><td style="white-space:nowrap">${Store.canWrite && !state.trRO ? `<button class="btn sm" onclick="spRev('${c.id}','${it.id}','ok')">${tx('قبول', 'Accept')}</button> <button class="btn sec sm" onclick="spRev('${c.id}','${it.id}','fix')">${tx('ملاحظة', 'Note')}</button>` : ''}</td></tr>`).join('')}</tbody></table></div>` : `<p class="stat-l">${tx('لا توجد تسليمات بعد.', 'No submissions yet.')}</p>`}</div>`;
-  }
-  return h;
-}
-function spComp(c) {
-  const n = c.skill, s = skill(n), d = spDoc(n), S = spSetG(), now = spNow(), pv = ROLE.admin;
-  if (c.stage !== 'qualified' && !pv) return `<div class="card">${emptyBox(tx('التدريب الذاتي للمرشحين فقط', 'For nominated competitors only'), `<p class="stat-l">${tx('يظهر بعد إعلان المرشحين.', 'Appears after nominees are announced.')}</p>`)}</div>`;
-  if (now.t < S.open && !pv) return `<div class="card">${emptyBox(tx('يبدأ التدريب الذاتي قريباً', 'Self-training starts soon'), `<p class="stat-l">${tx(`يُفتح في ${fmtDate(S.open)}.`, `Opens on ${fmtDate(S.open)}.`)}</p>`)}</div>`;
-  if (d.status !== 'approved') return `<div class="card">${emptyBox(tx('لم يعتمد خبير المهارة المهام بعد', 'Tasks not yet approved by the expert'), '')}</div>`;
-  const tot = d.items.length, done = d.items.filter(it => spSt(c.id, it).k !== 'none').length;
-  let h = `<div class="card"><div class="wk-h"><b>${tx('التدريب الذاتي', 'Self-training')}</b><span class="stat-l">${done} / ${tot} ${tx('مهمة سُلّمت', 'tasks submitted')}</span></div><div class="sbar" style="margin-top:6px"><i style="width:${tot ? done / tot * 100 : 0}%"></i></div>${now.pause ? `<p style="margin:10px 0 0"><b>${tx('التدريب الذاتي متوقف حتى', 'Paused until')} ${fmtDate(S.pause.to)}.</b> ${tx('كل عام وأنتم بخير.', '')}</p>` : ''}</div>`;
-  h += spWeeksHtml(n, (it, i, w) => { const x = spSt(c.id, it); const open = (now.w && now.w.k >= w.k) || (now.t > w.to) || pv; const can = open && x.k !== 'done';
-    return `<div class="wsc" style="margin-top:8px"><div class="wk-h"><b>${esc(it.title || '')}</b><span><span class="badge ${x.c}">${x.l}</span> <span class="stat-l">${esc(it.mins || 0)} ${tx('دقيقة', 'min')}</span></span></div><div class="stat-l">${+it.sec + 1}. ${esc(spSecName(s, it.sec))}${it.criteria ? ' · ' + tx('معيار القبول:', 'Criterion:') + ' ' + esc(it.criteria) : ''}</div>${x.r.revNote ? `<div class="stat-l" style="color:#ea5b1f">${tx('ملاحظة الخبير:', 'Expert note:')} ${esc(x.r.revNote)}</div>` : ''}${x.r.file ? `<div class="stat-l">${fileLink(x.r.file)}</div>` : ''}${can ? `<div class="toolbar" style="margin-top:6px"><input type="file" id="spf-${it.id}"><input class="sel-status" style="flex:1;min-width:160px" id="spn-${it.id}" placeholder="${tx('وصف مختصر لما أنجزته', 'Short description of your work')}" value="${esc(x.r.note || '')}"><button class="btn sm" onclick="spSubmit('${c.id}','${it.id}')">${tx(x.k === 'none' ? 'تسليم' : 'إعادة التسليم', x.k === 'none' ? 'Submit' : 'Resubmit')}</button></div>` : ''}</div>`; });
-  return h;
-}
-async function spSetSave(k, v, wi) { const S = JSON.parse(JSON.stringify(spSetG())); if (k === 'open') S.open = v; else if (k === 'pf') S.pause.from = v; else if (k === 'pt') S.pause.to = v; else S.weeks[wi][k] = v; delete S.id; await Store.put('flow', 'spset', S); await auditLog('—', 'تعديل مواعيد التدريب الذاتي'); render(); }
-function spAdmin() {
-  const S = spSetG(); const rows = allSk().map(s => { const n = s.n, d = spDoc(n), T = trainees(n); return { s, d, T, r: S.weeks.map(w => spRate(n, w.k)), late: T.filter(c => spLate(n, c)) }; });
-  return `<div class="card"><h3>${tx('مواعيد التدريب الذاتي', 'Self-training dates')}</h3><p class="stat-l">${tx('التواريخ تقريبية حسب تقويم أم القرى، وتُضبط بعد إعلان رؤية الهلال.', 'Dates follow the Umm al-Qura calendar and are adjusted after the moon sighting.')}</p><div class="tbl-wrap"><table class="bq-tbl"><tbody>
-    <tr><td>${tx('الفتح للمرشحين', 'Opens to nominees')}</td><td><input type="date" value="${esc(S.open)}" onchange="spSetSave('open',this.value)"></td><td></td></tr>
-    ${S.weeks.map((w, wi) => `<tr><td>${tx('الأسبوع', 'Week')} ${w.k} (${tx(w.ph === 1 ? 'المرحلة الأولى' : 'المرحلة الثانية', 'Phase ' + w.ph)})</td><td><input type="date" value="${esc(w.from)}" onchange="spSetSave('from',this.value,${wi})"></td><td><input type="date" value="${esc(w.to)}" onchange="spSetSave('to',this.value,${wi})"></td></tr>`).join('')}
-    <tr><td>${tx('التوقف (العشر الأواخر وأسبوع العيد)', 'Pause')}</td><td><input type="date" value="${esc(S.pause.from)}" onchange="spSetSave('pf',this.value)"></td><td><input type="date" value="${esc(S.pause.to)}" onchange="spSetSave('pt',this.value)"></td></tr></tbody></table></div></div>
-  <div class="card" style="margin-top:16px"><h3>${tx('المتابعة حسب المهارة', 'Follow-up by skill')}</h3><div class="tbl-wrap"><table class="bq-tbl"><thead><tr><th>${tx('المهارة', 'Skill')}</th><th>${tx('المهام', 'Tasks')}</th><th>${tx('المرشحون', 'Nominees')}</th>${S.weeks.map(w => `<th>${tx('تسليم أ', 'W')}${w.k}</th>`).join('')}<th>${tx('متأخرون أسبوعين', '2 weeks late')}</th></tr></thead><tbody>${rows.map(x => `<tr><td>${x.s.n} ${skCell(x.s)}</td><td>${x.d.status === 'approved' ? `<span class="badge b-green">${tx('معتمدة', 'Approved')}</span>` : x.d.items.length ? `<span class="badge b-amber">${tx('مسودة', 'Draft')}</span>` : `<span class="badge">${tx('لم تُعد', 'None')}</span>`}</td><td class="num">${x.T.length}</td>${x.r.map(v => `<td class="num">${v == null ? '—' : v + '%'}</td>`).join('')}<td>${x.late.length ? `<span class="badge b-red">${x.late.length}</span> <span class="stat-l">${x.late.map(c => esc(c.nameAr || '')).join('، ')}</span>` : '—'}</td></tr>`).join('')}</tbody></table></div></div>`;
-}
-const _pXTrainSP = pXTrain;
-pXTrain = function () {
-  if (state.xtTab !== 'self') return _pXTrainSP().replace(/(<button class="[^"]*" onclick="state\.xtTab='ann';render\(\)">[^<]*<\/button>)/, `$1<button class="" onclick="state.xtTab='self';render()">${tx('التدريب الذاتي', 'Self-training')}</button>`);
-  state.xtTab = 'ann'; let h = _pXTrainSP(); state.xtTab = 'self';
-  const k = h.indexOf('<div class="xs-tabs">'); const e = h.indexOf('</div>', k) + 6; const tabs = h.slice(k, e).replace(/ class="on"/g, ' class=""').replace(/(<button class="[^"]*" onclick="state\.xtTab='ann';render\(\)">[^<]*<\/button>)/, `$1<button class="on" onclick="state.xtTab='self';render()">${tx('التدريب الذاتي', 'Self-training')}</button>`);
-  const sk = viewerSkills(); const n = state.flowSkill || sk[0]; return h.slice(0, k) + tabs + spExpert(n);
-};
-const _meTrainSP = meTrain;
-meTrain = function (c) {
-  const h = _meTrainSP(c); if (cpPct(cpDoc(c.id)) < 100) return h; const on = state.meTab === 'self';
-  const btn = `<button class="${on ? 'on' : ''}" onclick="state.meTab='self';render()">${tx('التدريب الذاتي', 'Self-training')}</button>`;
-  if (!on) return h.replace(/(<div class="xs-tabs">[\s\S]*?)(<\/div>)/, `$1${btn}$2`);
-  return `<div class="xs-tabs"><button onclick="state.meTab='prog';render()">${tx('البرنامج', 'Programme')}</button><button onclick="state.meTab='me';render()">${tx('تقدمي', 'My progress')}</button>${btn}</div>` + spComp(c);
-};
-const _admTrainingSP = admTraining;
-admTraining = function () {
-  state.admTab = state.admTab || {}; if (state.admTab.training !== 'self') return _admTrainingSP().replace(/(<div class="xs-tabs">[\s\S]*?)(<\/div>)/, `$1<button class="" onclick="state.admTab.training='self';render()">${tx('التدريب الذاتي', 'Self-training')}</button>$2`);
-  let h = ''; const n = state.trSel || '05'; state.flowSkill = n;
-  const tabs = `<div class="xs-tabs"><button onclick="state.admTab.training='hours';render()">${tx('ساعات التدريب', 'Training hours')}</button><button onclick="state.admTab.training='prog';render()">${tx('البرامج التدريبية', 'Programmes')}</button><button class="on">${tx('التدريب الذاتي', 'Self-training')}</button></div>`;
-  const sel = `<div class="card" style="margin-top:16px"><div class="toolbar"><b>${tx('مهام مهارة', 'Skill tasks')}</b><select class="sel-status" onchange="state.trSel=this.value;state.spD={};render()">${allSk().map(s => `<option value="${s.n}" ${n === s.n ? 'selected' : ''}>${s.n} — ${esc(skName(s))}${spDoc(s.n).status === 'approved' ? ' ✓' : ''}</option>`).join('')}</select></div></div>`;
-  state.trRO = true; try { h = spExpert(n); } finally { state.trRO = false; }
-  return admHead(tx('التدريب والتقييم', 'Training & evaluation'), tx('ساعات التدريب الفعلية، والبرامج التدريبية واعتمادها، والتقييم النهائي ونتائجه.', 'Hours, programmes and final evaluation.')) + tabs + spAdmin() + sel + h;
-};
-if (typeof ADM_PAGES === 'object') ADM_PAGES.training = admTraining;
-
 /* ===== التسجيل: المنطقة والمدينة إلزاميتان للمتسابق والخبير، وتبسيط شاشة التأكيد — 6 ديسمبر 2026 ===== */
 const CITIES = {
   west: ['مكة المكرمة', 'جدة', 'المدينة المنورة', 'الطائف', 'ينبع', 'رابغ', 'القنفذة', 'الليث', 'العلا', 'بدر'],
@@ -5413,4 +5314,5 @@ render();
 <script src="assets/js/home-admin.js"></script>
 <script src="assets/js/experts-admin.js"></script>
 <script src="assets/js/comps-admin.js"></script>
+<script src="assets/js/comp-stage.js"></script>
 </body></html>

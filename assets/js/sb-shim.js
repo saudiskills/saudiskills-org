@@ -14,6 +14,10 @@
     if (!AUTH.session) return;
     const { data, error } = await sb.from('profiles').select('*').eq('id', AUTH.session.user.id).maybeSingle();
     if (!error) AUTH.profile = data || null;
+    /* an account that no longer exists (competitor 30 days after exclusion): sign out as after a failed sign-in */
+    if (!AUTH.profile) {
+      try { const g = await sb.rpc('my_gone'); if (g && g.data === true) { try { sessionStorage.setItem('ss_gone', '1'); } catch (e) {} AUTH.session = null; await sb.auth.signOut({ scope: 'local' }); } } catch (e) {}
+    }
   }
   const authReady = (async () => {
     if (!sb) { AUTH.ready = true; AUTH.err = 'config'; return; }

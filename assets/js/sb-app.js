@@ -39,6 +39,7 @@
 
   /* ---------- identity mapping for existing screens ---------- */
   ROLE.admin = false;
+  A.whenReady.then(() => { try { if (sessionStorage.getItem('ss_gone')) { sessionStorage.removeItem('ss_gone'); setTimeout(() => toast(tx('البريد أو الرقم السري غير صحيح.', 'Incorrect email or password.')), 300); } } catch (e) {} });
   A.whenReady.then(() => { ROLE.known = true; if (A.session) ROLE.email = A.session.user.email; ROLE.admin = role() === 'admin' || role() === 'od'; if (role() === 'od') ROLE.odOnly = true; scheduleRender(); });
 
   const _viewerSkills = viewerSkills;
@@ -524,8 +525,8 @@
     modal(tx('سجل الصلاحيات', 'Access log'), `<div class="tbl-wrap" style="max-height:60vh;overflow:auto"><table class="bq-tbl"><tbody>${(S.log || []).map(x => `<tr><td class="num">${fmtDT(x.at)}</td><td dir="ltr">${esc(x.by_email || '')}</td><td>${esc(LOG_L[x.action] ? tx(LOG_L[x.action][0], LOG_L[x.action][1]) : x.action || '')}${x.detail && x.detail.role ? ' · ' + rl(x.detail.role) : ''}</td><td dir="ltr">${esc(x.target_email || '')}</td></tr>`).join('') || `<tr><td>${tx('لا توجد عمليات بعد', 'No activity yet')}</td></tr>`}</tbody></table></div>`,
       `<button class="btn" onclick="closeModal()">${tx('إغلاق', 'Close')}</button>`);
   };
-  /* a competitor is offered an account once qualified (or already activated); creating it is the activation */
-  const needsAcc = c => !!c.email && (c.activated || (c.stage === 'qualified' && (!c.status || c.status === 'active')));
+  /* a competitor is offered an account once he passes the knowledge test; for a qualified competitor creating it is the activation */
+  const needsAcc = c => !!c.email && (c.activated || ((!c.status || c.status === 'active') && (c.stage === 'qualified' || (['special', 'practical'].includes(c.stage) && c.res && c.res.knowledge && c.res.knowledge.r === 'pass'))));
   const LOG_L = { create: ['إنشاء حساب', 'Account created'], role: ['تغيير الدور', 'Role changed'], skills: ['تغيير المهارات', 'Skills changed'], enable: ['تفعيل', 'Enabled'], disable: ['تعطيل', 'Disabled'], set_password: ['تعيين كلمة مرور مؤقتة', 'Temporary password set'], password_changed: ['غيّر كلمة المرور', 'Changed own password'], reset_password: ['إعادة الكلمة الأولية', 'Reset to initial'], update: ['تعديل بيانات', 'Details updated'], delete: ['حذف حساب', 'Account deleted'], email: ['تغيير البريد', 'Email changed'], staff: ['تعديل صلاحيات الاطلاع', 'Access updated'] };
   const errMsg = e => ({ grants_role: tx('الشاشات تُمنح للمستخدمين الإداريين والخبراء الإضافيين فقط.', 'Screens can be granted to administrative users and additional experts only.'), grants: tx('قيمة صلاحية غير صحيحة.', 'Invalid access value.'), gskills: tx('نطاق المهارات غير صحيح.', 'Invalid skill scope.'), exists: tx('يوجد حساب بهذا البريد.', 'An account with this email already exists.'), email: tx('البريد غير صحيح.', 'Invalid email.'), forbidden: tx('لا تملك الصلاحية.', 'Not allowed.'), weak: tx('كلمة المرور ضعيفة: 8 أحرف على الأقل وفيها حرف ورقم ورمز.', 'Weak password: at least 8 characters with a letter, a number and a symbol.'), no_skill: tx('حدّد مهارة الخبير.', 'Choose the expert\'s skill.'), no_record: tx('لا يوجد طلب تسجيل بهذا البريد.', 'No registration found for this email.'), server_not_configured: tx('الخادم غير مهيأ بعد.', 'Server not configured.'), self: tx('لا يمكن تنفيذ ذلك على حسابك.', 'You cannot do this to your own account.'), last_admin: tx('لا يمكن: آخر مدير نظام.', 'Not allowed: this is the last administrator account.'), confirm: tx('البريد المكتوب لا يطابق.', 'The typed email does not match.'), phone: tx('رقم الجوال: 10 أرقام يبدأ بـ 05.', 'Mobile: 10 digits starting with 05.'), name: tx('أدخل الاسم.', 'Enter the name.'), title: tx('اختر المسمى.', 'Choose the title.'), scopes: tx('اختر صلاحية اطلاع واحدة على الأقل.', 'Choose at least one access area.'), not_found: tx('الحساب غير موجود.', 'Account not found.') }[e] || tx('تعذّر تنفيذ العملية', 'The operation failed') + ' (' + e + ')');
 
@@ -563,7 +564,7 @@
   window.ssCreateFrom = async function (k, id, quiet) {
     const x = Store.get(k === 'e' ? 'experts' : 'competitors', id); if (!x) return null;
     const res = await createUser({ email: x.email, name: x.nameAr || '', role: k === 'e' ? 'expert' : 'competitor', skills: [x.skill], cid: k === 'c' ? x.id : null, send: state.ssSend !== false });
-    if (res.ok && k === 'c' && !x.activated) {
+    if (res.ok && k === 'c' && !x.activated && x.stage === 'qualified') {
       try {
         const rec = Object.assign({}, x, { activated: true, actAt: todayISO() }); delete rec.id; await Store.put('competitors', id, rec);
         const r0 = Store.get('flow', `act__${id}`);

@@ -107,7 +107,7 @@
       <div class="cp-det"><label>${tx('بداية المرحلة', 'Stage start')}<input type="date" value="${esc((D[k] || {}).from || '')}"${ro} onchange="cpDate('${n}','${k}','from',this.value)"></label><label>${tx('نهاية المرحلة', 'Stage end')}<input type="date" value="${esc((D[k] || {}).to || '')}"${ro} onchange="cpDate('${n}','${k}','to',this.value)"></label>
       <div><span>${tx('عدد المتسابقين في المرحلة', 'Competitors at this stage')}</span><b style="font-size:24px;line-height:1.2;color:var(--ink)">${inSt.length}</b></div>
       <div><span>${tx('حسب المنطقة', 'By region')}</span><div style="display:flex;flex-wrap:wrap;gap:6px">${Object.keys(rg).length ? Object.entries(rg).map(([r, v]) => `<span class="cp-rg" style="background:#fff;border:1px solid var(--line)">${esc(r)} <b>${v}</b></span>`).join('') : '—'}</div></div></div></div>
-      <div class="cp-c"><b>${tx('المتسابقون', 'Competitors')} (${A.length})</b>${A.length ? table(A.slice().sort((a, b) => String(a.nameAr || '').localeCompare(String(b.nameAr || '')))) : `<p class="stat-l">${tx('لا يوجد متسابقون مستمرون.', 'No active competitors.')}</p>`}</div>${exBlock(ALL || [])}</div>`;
+      <div class="cp-c"><b>${tx('المتسابقون', 'Competitors')} (${A.length})</b>${A.length ? table(A.slice().sort((a, b) => String(a.nameAr || '').localeCompare(String(b.nameAr || '')))) : `<p class="stat-l">${tx('لا يوجد متسابقون مستمرون.', 'No active competitors.')}</p>`}</div>${typeof window.csTdBar === 'function' ? window.csTdBar(n, A) : ''}${(isAdminView() || isExp()) && typeof window.csScoreCard === 'function' ? window.csScoreCard(n) : ''}${exBlock(ALL || [])}</div>`;
   }
   /* المستبعدون: صف أحمر بسبب الاستبعاد، والحذف للممثل الفني فقط */
   function exBlock(L) {

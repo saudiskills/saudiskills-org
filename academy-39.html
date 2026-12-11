@@ -904,6 +904,8 @@ const ACAD = { SKILL: '39', EXP: {}, EMPTY: {}, KEYS: {}, FT: [], CN: [], CIDS: 
     const role = st.role; ACAD.PROLE = { competitor: 'comp', expert: 'exp', admin: 'td', od: 'td', viewer: 'ex' }[role];
     ACAD.staff = ['expert', 'admin', 'od'].includes(role);
     ACAD.KV = st.kv || {}; sanitizeKV(); ACAD.OPEN = st.open || null; ACAD.TLAT = st.tl_at || null; ACAD.SKILLS = st.skills || [ACAD.SKILL];
+    /* المتسابق قبل الاعتماد النهائي: الدروس والأمثلة و«تحقق من فهمك» والتمارين الآلية فقط (والخادم يرفض غيرها) */
+    if (st.lvl === 'pre') { ACAD.PRE = true; const ps = document.createElement('style'); ps.textContent = '#final,#tp,.ptest,.xc.rv,.prg,nav a[data-g=final]{display:none!important}'; document.head.appendChild(ps); }
     ACAD.CIDS = (st.comps || []).map(x => x.cid); ACAD.CN = (st.comps || []).map((x, i) => esc(x.name || ('متسابق ' + (i + 1))));
     ACAD.EXN = esc(st.expert || '');
     (st.struct || []).forEach(x => ACAD.ST[x.code] = { auto: x.auto || [], rev: x.rev || [], ph: x.ph });
@@ -1245,12 +1247,12 @@ function manual(ph,c){const m=document.querySelector('#gman');m.hidden=false;m.i
   document.querySelector('#gmb').onclick=()=>{const sc=+document.querySelector('#gms').value;if(!(document.querySelector('#gms').value!==''&&sc>=0&&sc<=100)){document.querySelector('#gms').style.borderColor='#b3392f';return}LSs('ptr_'+c+'_'+ph,{sc,pass:sc>=get('thr',80),t:Date.now()});m.hidden=true;drawGrade();applyGating()}}
 gsel.onchange=drawGrade;
 /* ---------------- academy dashboard (TD/OD) ---------------- */
-const W={sim:40,pt:25,rv:15,au:10,sc:10},WN={sim:'المحاكاة والاختبار النهائي على مشاريع المسابقات',pt:'اختبارات المراحل',rv:'تمارين المراجعة',au:'دقة التمارين الآلية من المحاولة الأولى',sc:'الالتزام بالجدول'};
+const W={sim:40,pt:30,rv:20,au:5,sc:5},WN={sim:'المحاكاة والاختبار النهائي على مشاريع المسابقات',pt:'اختبارات المراحل',rv:'تمارين المراجعة',au:'التمارين الآلية',sc:'الالتزام بالجدول'};
 const avg=a=>a.length?a.reduce((x,y)=>x+y,0)/a.length:null;
 function compData(c){const pt=TESTPH.map(ph=>ptR(c,ph)).filter(Boolean).map(r=>r.sc);
   const sim=FT.map((t,i)=>get('ftr_'+c+'_'+i,null)).filter(Boolean).map(r=>r.sc);
   const rv=REVL.map(r=>rvX(c,r)).filter(x=>x&&x.sc!=null).map(x=>x.sc);
-  const st=Object.values(ACAD.ST).flatMap(S=>S.auto).map(k=>get('ex_'+c+'_'+k,null)).filter(x=>x&&x.ok);const au=st.length?st.filter(x=>x.n===1).length/st.length*100:null;
+  const ax=Object.values(ACAD.ST).flatMap(S=>S.auto).map(k=>get('ex_'+c+'_'+k,null));const au=ax.length&&ax.some(x=>x)?ax.reduce((t,x)=>t+(x&&x.ok?(x.n>=4?.25:x.n===3?.5:x.n===2?.75:1):0),0)/ax.length*100:null;
   const dn0=LES.filter(l=>lessonDone(l,c)).length;const sc=ACAD.schedule(dn0,LES.length);
   const V={sim:avg(sim),pt:avg(pt),rv:avg(rv),au,sc};let tw=0,tv=0;Object.keys(W).forEach(k=>{if(V[k]!=null){tw+=W[k];tv+=W[k]*V[k]}});
   const done=dn0;
