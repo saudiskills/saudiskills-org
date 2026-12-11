@@ -46,18 +46,11 @@
   const skN = s => tx(s.ar, s.en);
   const secN = k => (SECTORS[k] ? tx(SECTORS[k].ar, SECTORS[k].en) : tx('أخرى', 'Other'));
   const col = v => v >= 85 ? 'var(--ok)' : v >= 70 ? 'var(--amber)' : 'var(--red)';
-  const isApproved = n => Store.list('experts').some(e => e.skill === n && e.status === 'approved') || !!flowGet(`xprof__${n}`, null);
+  const isApproved = n => !!curExpert(n).e;   /* round 47: the approved expert record only */
   const daysWord = d => d === 0 ? tx('اليوم', 'today') : d === 1 ? tx('منذ يوم', '1 day ago') : d === 2 ? tx('منذ يومين', '2 days ago') : tx(`منذ ${d} ${d <= 10 ? 'أيام' : 'يوماً'}`, `${d} days ago`);
 
   /* ---------- تقييم الخبير: خمسة مؤشرات بأوزان، ويُستبعد المؤشر الذي لا بيانات كافية له ---------- */
   const frac = v => { const m = String(v || '').match(/(\d+)\s*\/\s*(\d+)/); return m ? [+m[1], +m[2]] : null; };
-  /* الجولة 37: تقييم الخبير من الأكاديمية (مصدر واحد)، ومرحلة التصفيات أرقام للمتابعة لا تدخل في التقييم */
-  const ASK = { at: 0, busy: false, m: {} };
-  function askLoad() {
-    if (ASK.busy || Date.now() - ASK.at < 60000 || typeof window.SS_RPC !== 'function') return; ASK.busy = true;
-    window.SS_RPC('acad_skill_get', {}).then(r => { ASK.busy = false; ASK.at = Date.now(); const m = {}; (r && !r.error && Array.isArray(r.data) ? r.data : []).forEach(x => { m[x.skill] = x; }); const ch = JSON.stringify(m) !== JSON.stringify(ASK.m); ASK.m = m; if (ch) render(); }).catch(() => { ASK.busy = false; });
-  }
-  window.acadSkillOf = n => { askLoad(); return ASK.m[n] || null; };
   const pc0 = v => v == null ? null : Math.round(+v);
   /* الجولة 39: منظومة القياس المعتمدة. الخبير لا يرى تقييمه؛ يظهر للممثلين ومن تُمنح له شاشة الخبراء */
   const fracN = str => { const m = String(str || '').match(/(\d+)\s*\/\s*(\d+)/); return m && +m[2] ? { v: +m[1] / +m[2] * 100, raw: `${m[1]}/${m[2]}` } : null; };
@@ -74,11 +67,12 @@
       if (rt != null) { tot++; if (rt - sent <= W) ok++; } else if (now - sent > W) tot++; });
     return tot ? { v: ok / tot * 100, raw: `${ok}/${tot}` } : null;
   }
-  /* الأكثر عقداً للقاءات: للمتابعة فقط، لا يدخل في الدرجة */
+  /* الأكثر عقداً للقاءات: للمتابعة فقط، لا يدخل في الدرجة — الجولة 47: اللقاءات المنعقدة من بيانات الأكاديمية (acad_state) */
   function sesTop() {
-    const L = allSk().map(s => { const S = window.acadSkillOf(s.n); return S && +S.ses_n > 0 ? [s.n, +S.ses_n] : null; }).filter(Boolean).sort((a, b) => b[1] - a[1]).slice(0, 3);
+    const now = Date.now();
+    const L = (window.grSkList ? grSkList() : allSk()).filter(s => ACAD_PAGES[s.n]).map(s => { acadLoad(s.n); const k = ((ACD[s.n] || {}).S || []).filter(x => x.t <= now).length; return k > 0 ? [s.n, k] : null; }).filter(Boolean).sort((a, b) => b[1] - a[1]).slice(0, 3);
     if (!L.length) return '';
-    return `<div class="stat-l" style="margin-top:6px">${tx('الأكثر عقداً للقاءات', 'Most sessions held')}: ${L.map(([n, c]) => { const e = typeof curExpert === 'function' ? curExpert(n) : null; return `<b>${esc(e && e.nameAr ? String(e.nameAr).split(' ').slice(0, 2).join(' ') : n)}</b> <span class="num">${c}</span>`; }).join(' · ')}</div>`;
+    return `<div class="stat-l" style="margin-top:6px">${tx('الأكثر عقداً للقاءات', 'Most sessions held')}: ${L.map(([n, c]) => { const e = typeof curExpert === 'function' ? curExpert(n) : null; return `<b>${esc(e && e.name ? String(e.name).split(' ').slice(0, 2).join(' ') : n)}</b> <span class="num">${c}</span>`; }).join(' · ')}</div>`;
   }
   /* الجولة 46ب: تقييم الخبير من الخادم (acad_eval) بالمعايير المعتمدة؛ الرقم يفتح تفاصيله في أكاديمية المهارة */
   const EXS = { at: 0, busy: false, m: {} };
@@ -186,7 +180,7 @@
   pExperts = function () {
     try { sendLogLoad(); } catch (e) {} loginLoad();
     const C = Store.list('competitors'), E = Store.list('experts');
-    const D = (window.grSkList ? grSkList() : allSk()).slice().sort((a, b) => a.n.localeCompare(b.n)).map(s => { const L = C.filter(c => c.skill === s.n); let TL = null; try { TL = trListDoc(s.n); } catch (e) {} const appr = TL && Array.isArray(TL.ids) ? TL.ids.length : L.filter(c => activeC(c) && c.stage === 'qualified').length; return { s, n: s.n, ok: isApproved(s.n), appr, active: L.filter(activeC).length, req: E.filter(e => e.skill === s.n && NOM.includes(e.status || '')).length, score: expScore(s.n) }; });
+    const D = (window.grSkList ? grSkList() : allSk()).slice().sort((a, b) => a.n.localeCompare(b.n)).map(s => { const L = C.filter(c => c.skill === s.n); let TL = null; try { TL = trListDoc(s.n); } catch (e) {} const appr = TL && Array.isArray(TL.ids) ? TL.ids.filter(id => { const c = Store.get('competitors', id); return c && activeC(c); }).length : L.filter(c => activeC(c) && c.stage === 'qualified').length; return { s, n: s.n, ok: isApproved(s.n), appr, active: L.filter(activeC).length, req: E.filter(e => e.skill === s.n && NOM.includes(e.status || '')).length, score: expScore(s.n) }; });
     const reqs = E.filter(e => NOM.includes(e.status || '')).sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')));
     const scored = D.filter(d => d.score && d.score.total != null).map(d => ({ n: d.n, s: d.s, v: d.score.total, name: curExpert(d.n).name })).sort((a, b) => b.v - a.v);
     const avg = scored.length ? Math.round(scored.reduce((a, x) => a + x.v, 0) / scored.length) : null;
@@ -200,7 +194,7 @@
     if ((X === 'top' || X === 'low') && scored.length) { const L = X === 'top' ? scored.slice(0, 5) : scored.slice(-5).reverse(); drop = `<div class="card" style="text-align:start"><h3 style="margin:0 0 10px;color:${X === 'top' ? 'var(--ok)' : 'var(--red)'}">${X === 'top' ? tx('الأعلى أداءً', 'Highest rated') : tx('الأقل أداءً', 'Lowest rated')}</h3><div class="tbl-wrap"><table class="bq-tbl" style="width:100%"><thead><tr><th>${tx('الخبير', 'Expert')}</th><th>${tx('المهارة', 'Skill')}</th></tr></thead><tbody>${L.map(x => `<tr><td><b>${esc(x.name || '—')}</b></td><td>${x.n} ${esc(skN(x.s))}</td></tr>`).join('')}</tbody></table></div></div>`; }
     const secs = SECO.concat([...new Set(D.map(d => d.s.sec))].filter(k => !SECO.includes(k))).map(k => { const L = D.filter(d => (d.s.sec || '') === k || (k === 'other' && !d.s.sec)); if (!L.length) return '';
       return `<section class="ex-sec"><div class="ex-sh"><h3>${esc(secN(k))}</h3><span class="stat-l">${L.length} ${tx('مهارة', 'skills')} · ${tx('بخبير معتمد', 'with approved expert')} ${L.filter(d => d.ok).length}</span></div>${L.map(d => { const on = state.exSel === d.n, X2 = d.ok ? curExpert(d.n).name : ''; const t = d.score && d.score.total;
-        return `<div><button type="button" class="ex-row${on ? ' on' : ''}" aria-expanded="${on}" aria-controls="ex-det" onclick="exSel('${d.n}')"><span class="ex-cd">${d.n}</span><span style="font-size:15px;font-weight:600">${esc(skN(d.s))}</span><span class="h1">${d.ok ? `<span style="font-size:14px">${esc(X2 || tx('خبير معتمد', 'Approved expert'))}</span>` : `<span class="ex-chip ex-no">${tx('بلا خبير', 'No expert')}</span>`}</span><span style="font-size:14px;font-weight:700;color:${t != null ? col(t) : 'var(--muted)'}${t != null ? ';cursor:pointer' : ''}"${t != null ? ` role="link" onclick="exEvalGo('${d.n}',event)"` : ''}>${t != null ? t + '%' : '—'}</span><span class="stat-l h1" style="font-size:14px">${d.active} ${tx('متسابق', 'competitors')}</span><span style="justify-self:end">${d.req ? `<span class="ex-chip ex-new">${tx('طلبات', 'Requests')} ${d.req}</span>` : ''}</span></button>${on ? panel(d) : ''}</div>`; }).join('')}</section>`; }).join('');
+        return `<div><button type="button" class="ex-row${on ? ' on' : ''}" aria-expanded="${on}" aria-controls="ex-det" onclick="exSel('${d.n}')"><span class="ex-cd">${d.n}</span><span style="font-size:15px;font-weight:600">${esc(skN(d.s))}</span><span class="h1">${d.ok ? `<span style="font-size:14px">${esc(X2 || tx('خبير معتمد', 'Approved expert'))}</span>` : `<span class="ex-chip ex-no">${tx('بلا خبير', 'No expert')}</span>`}</span><span style="font-size:14px;font-weight:700;color:${t != null ? col(t) : 'var(--muted)'}${t != null ? ';cursor:pointer' : ''}"${t != null ? ` role="link" onclick="exEvalGo('${d.n}',event)"` : ''}>${t != null ? t + '%' : '—'}</span><span class="stat-l h1" style="font-size:14px">${d.active} ${tx('مستمر', 'active')}</span><span style="justify-self:end">${d.req ? `<span class="ex-chip ex-new">${tx('طلبات', 'Requests')} ${d.req}</span>` : ''}</span></button>${on ? panel(d) : ''}</div>`; }).join('')}</section>`; }).join('');
     return admHead(tx('الخبراء', 'Experts'), '') + `<div class="ex">${kpi}${drop}${secs}</div>`;
   };
 

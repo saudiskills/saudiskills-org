@@ -462,39 +462,6 @@ body.r-exp #edt{display:block}
 <section class="v" id="expert"><div class="wrap">
 <div class="sn"><a href="#todo">الرئيسية</a><a href="#ecmp">المتسابقون</a><a href="#rev">أكاديمية المهارات السعودية</a><a href="#fmark">التقييم النهائي</a></div><div class="sn sn2"><a href="#fmark">تصحيح الاختبار النهائي</a><a href="#tp">تحليل مشروع الاختبار</a><a href="#expert">تحليل نتائج المشاركات</a></div>
 
-<p style="color:var(--mute);margin-bottom:18px">شاشة للخبير فقط، لا تظهر للمتسابق. تُقرأ فيها نتيجة آخر مشاركة لتحديد المراحل التي تحتاج ساعات أكثر.</p>
-<h2>خط الأساس</h2>
-<div class="kp">
- <div><b>21.12</b><span>الدرجة من 100 · الترتيب 13 من 14</span></div>
- <div><b>68.32</b><span>درجة الذهبية في المسابقة نفسها</span></div>
- <div><b>48.15</b><span>أقل درجة نالت شهادة التميز</span></div>
- <div><b>50.1</b><span>درجة ضاعت في بنود لم تُنفَّذ أصلاً</span></div>
-</div>
-<div class="scale" aria-label="موقع الدرجة من المستهدفات">
- <div class="tr"></div><div class="fill" style="width:21.12%"></div>
- <div class="mk" style="inset-inline-start:21.12%"><b>21</b><span>خط الأساس</span></div>
- <div class="mk t" style="inset-inline-start:50%"><b>50</b><span>نهاية البرنامج المكثف</span></div>
- <div class="mk" style="inset-inline-start:68.32%"><b>68</b><span>الذهبية</span></div>
- <div class="mk t" style="inset-inline-start:85%"><b>85</b><span>هدف الجاهزية</span></div>
-</div>
-<div class="note">أكثر من نصف الدرجات (50.1 من 78.88 ضائعة) ذهب في بنود «لم تُنفَّذ»، لا في بنود نُفّذت خطأً. الأولوية الأولى إذن: إكمال كل المخرجات المطلوبة وتسليمها، ثم رفع الدقة.</div>
-
-<div class="split">
-<div><h3>أين ضاعت الدرجات حسب اليوم</h3>
-<table class="cr"><tbody id="crit"></tbody></table>
-<p class="lg"><span><i style="background:var(--navy)"></i>محققة</span><span><i style="background:var(--mute)"></i>نُفّذت خطأً</span><span><i style="background:repeating-linear-gradient(135deg,var(--hair) 0 3px,var(--soft) 3px 6px)"></i>لم تُنفَّذ</span></p></div>
-<div><h3>مكونات مؤشر الجاهزية</h3>
-<table><thead><tr><th>المكون</th><th>الوزن</th><th>خط الأساس</th></tr></thead><tbody>
-<tr><td>درجة المشروع الكامل بظروف المسابقة</td><td class="num">50%</td><td class="num">21.1%</td></tr>
-<tr><td>تغطية الكفايات (بنود فرعية بلغت 70%)</td><td class="num">20%</td><td class="num">5 / 42</td></tr>
-<tr><td>الإكمال في الوقت (درجات البنود المنفَّذة)</td><td class="num">15%</td><td class="num">49.9%</td></tr>
-<tr><td>الثبات بين المحاولات</td><td class="num">15%</td><td>يحتاج محاولتين</td></tr>
-</tbody></table>
-<p style="font-size:14px;color:var(--mute);margin-top:8px">يُحدَّث المؤشر بعد كل محاكاة يصححها الخبير بمخطط الدرجات نفسه.</p></div>
-</div>
-
-
-<!-- ===== 2 competence map ===== -->
 <style>
 .ws td:nth-child(2){width:38%}.ws .l{font:700 15px var(--n);color:var(--bad);direction:ltr;text-align:end}
 .ws tr.hi td:first-child{box-shadow:inset 4px 0 0 var(--lime)}[dir=rtl] .ws tr.hi td:first-child{box-shadow:inset -4px 0 0 var(--lime)}
@@ -503,12 +470,37 @@ summary span{font:600 13px var(--n);color:var(--mute);direction:ltr}
 details table{font-size:14px}details td{padding:6px 14px}td.st{font:600 12px var(--d);white-space:nowrap}td.st.o{color:var(--navy)}td.st.x{color:var(--bad)}td.st.n{color:var(--mute)}
 .cm{color:var(--mute);font-size:13px}
 </style>
-
-<h2 style="margin-top:36px">المحاور مرتبة بالدرجات الضائعة</h2>
-<p style="color:var(--mute)">المحاور كما وردت في تقرير النتيجة.</p>
-<table class="ws"><thead><tr><th>المحور</th><th>التحصيل</th><th>المحقق / الأقصى</th><th>الضائع</th></tr></thead><tbody id="ws"></tbody></table>
-<h3 style="margin-top:28px">تفصيل نموذج التصحيح: 265 بنداً في 42 بنداً فرعياً</h3>
-<div id="subs"></div>
+<p style="color:var(--mute);margin-bottom:18px">شاشة للخبير فقط، لا تظهر للمتسابق. تُقرأ فيها نتيجة آخر مشاركة لتحديد المراحل التي تحتاج ساعات أكثر.</p>
+<h2>خط الأساس: المسابقة العالمية شنغهاي 2026</h2>
+<div class="kp">
+ <div><b>6.92</b><span>الدرجة من 100</span></div>
+ <div><b>654</b><span>الدرجة المعيارية · الترتيب 30 من 33</span></div>
+ <div><b>700</b><span>الدرجة المعيارية لشهادة التميز</span></div>
+ <div><b>841</b><span>الدرجة المعيارية للذهبية</span></div>
+</div>
+<div class="scale" aria-label="موقع الدرجة من المستهدفات">
+ <div class="tr"></div><div class="fill" style="width:6.92%"></div>
+ <div class="mk" style="inset-inline-start:6.92%"><b>7</b><span>خط الأساس</span></div>
+ <div class="mk t" style="inset-inline-start:50%"><b>50</b><span>نهاية البرنامج المكثف</span></div>
+ <div class="mk t" style="inset-inline-start:85%"><b>85</b><span>هدف الجاهزية</span></div>
+</div>
+<div class="note">لم تبلغ أي وحدة 16% من درجتها. أكبر الضياع في التصنيع الميكانيكي 24.45 وتحدي التصميم الميكانيكي 24.10 والتجميعات ورسومات التصنيع 23.40، وأعلى الوحدات الهندسة العكسية بـ 3.87 من 25. وفي معايير المهنة جاء المعياران الأكبر وزناً في أدنى تحصيل: النمذجة ثلاثية الأبعاد 1.30 من 29.40، والرسم الفني والقياس 1.45 من 28.75. الأولوية: نمذجة القطع والصاج (المرحلة 2) ورسومات التصنيع (المرحلة 5) وحزم التصميم (المرحلة 4)، ثم التصميم والتحليل (المرحلة 6).</div>
+<div class="split">
+<div><h3>أين ضاعت الدرجات حسب الوحدة</h3>
+<table class="ws"><thead><tr><th>الوحدة</th><th>التحصيل</th><th>المحقق / الأقصى</th><th>الضائع</th></tr></thead><tbody><tr><td>A · التصنيع الميكانيكي</td><td><div class="bar"><i class="g" style="width:2.2%"></i></div></td><td class="num">0.55 / 25.00</td><td class="num l">24.45</td></tr><tr><td>B · تحدي التصميم الميكانيكي</td><td><div class="bar"><i class="g" style="width:3.6%"></i></div></td><td class="num">0.90 / 25.00</td><td class="num l">24.10</td></tr><tr><td>C · التجميعات ورسومات التصنيع</td><td><div class="bar"><i class="g" style="width:6.4%"></i></div></td><td class="num">1.60 / 25.00</td><td class="num l">23.40</td></tr><tr><td>D · الهندسة العكسية من نموذج حقيقي</td><td><div class="bar"><i class="g" style="width:15.5%"></i></div></td><td class="num">3.87 / 25.00</td><td class="num l">21.13</td></tr></tbody></table></div>
+<div><h3>الأداء حسب معايير المهنة (WSOS)</h3>
+<table><thead><tr><th>المعيار</th><th>المحقق / الأقصى</th><th>النسبة</th></tr></thead><tbody><tr><td>1 · تنظيم العمل وإدارته</td><td class="num">0.20 / 9.85</td><td class="num">2%</td></tr><tr><td>2 · المواد والبرمجيات والأجهزة</td><td class="num">0.77 / 5.00</td><td class="num">15%</td></tr><tr><td>3 · النمذجة ثلاثية الأبعاد</td><td class="num">1.30 / 29.40</td><td class="num">4%</td></tr><tr><td>4 · الصور الواقعية والتحريك</td><td class="num">0.20 / 10.50</td><td class="num">2%</td></tr><tr><td>5 · الهندسة العكسية من نماذج حقيقية</td><td class="num">3.00 / 16.50</td><td class="num">18%</td></tr><tr><td>6 · الرسم الفني والقياس</td><td class="num">1.45 / 28.75</td><td class="num">5%</td></tr></tbody></table>
+<h3 style="margin-top:22px">مكونات مؤشر الجاهزية</h3>
+<table><thead><tr><th>المكون</th><th>الوزن</th><th>خط الأساس</th></tr></thead><tbody>
+<tr><td>درجة المشروع الكامل بظروف المسابقة</td><td class="num">50%</td><td class="num">6.9%</td></tr>
+<tr><td>تغطية الكفايات (بنود فرعية بلغت 70%)</td><td class="num">20%</td><td>يُحسب بعد أول محاكاة</td></tr>
+<tr><td>الإكمال في الوقت</td><td class="num">15%</td><td>يُحسب بعد أول محاكاة</td></tr>
+<tr><td>الثبات بين المحاولات</td><td class="num">15%</td><td>يحتاج محاولتين</td></tr>
+</tbody></table></div>
+</div>
+<h3>مراحل البرنامج التي تعالج الدرجات الضائعة</h3>
+<table class="ta"><thead><tr><th>الوحدة</th><th class="num">الضائع</th><th>المراحل ودرجاتها في مخطط شنغهاي 2026</th></tr></thead><tbody><tr><td>A · التصنيع الميكانيكي</td><td class="num l">24.45</td><td><a class="pl" href="#ph5">5</a> رسومات التصنيع (8.70)، <a class="pl" href="#ph4">4</a> حزم التصميم (8.60)، <a class="pl" href="#ph2">2</a> نمذجة القطع (5.20)، <a class="pl" href="#ph7">7</a> الإخراج والتحريك (2.50)</td></tr><tr><td>B · تحدي التصميم الميكانيكي</td><td class="num l">24.10</td><td><a class="pl" href="#ph6">6</a> التصميم والتحليل (21.20)، <a class="pl" href="#ph7">7</a> الإخراج والتحريك (3.80)</td></tr><tr><td>C · التجميعات ورسومات التصنيع</td><td class="num l">23.40</td><td><a class="pl" href="#ph2">2</a> نمذجة القطع (9.00)، <a class="pl" href="#ph5">5</a> رسومات التصنيع (7.50)، <a class="pl" href="#ph7">7</a> الإخراج والتحريك (4.50)، <a class="pl" href="#ph3">3</a> التجميع (4.00)</td></tr><tr><td>D · الهندسة العكسية من نموذج حقيقي</td><td class="num l">21.13</td><td><a class="pl" href="#ph8">8</a> الهندسة العكسية (22.70)، <a class="pl" href="#ph7">7</a> الإخراج والتحريك (2.30)</td></tr></tbody></table>
+<div hidden><table><tbody id="crit"></tbody></table><table><tbody id="ws"></tbody></table><div id="subs"></div></div>
 </div></section>
 
 <section class="v" id="asm"><div class="wrap">
@@ -727,7 +719,7 @@ const ACAD = { SKILL: new URLSearchParams(location.search).get('s') || '05', EXP
   const fail = msg => { $('#acadLoading').outerHTML = `<div class="acad-err"><p>${msg}</p><p><a class="btn pri" href="/#portal">الانتقال إلى البوابة</a></p></div>`; };
   const cid = c => ACAD.CIDS[c];
   /* readiness snapshot for the portal (participation list): staff only, server checks the skill */
-  ACAD.putSkill = p => { if (!ACAD.staff) return; rpc('acad_skill_put', { p_skill: ACAD.SKILL, p }).catch(() => {}); };
+  ACAD.putSkill = () => {};   /* round 47: the skill summary (acad_skill) is no longer read by the portal; acad_ready stays (participations read it) */
   ACAD.putReady = rows => { if (!ACAD.staff || !rows.length) return; rpc('acad_ready_put', { p_skill: ACAD.SKILL, p_rows: rows }).catch(() => {}); };
 
   /* ---------- مفاتيح النموذج ← مفاتيح الخادم ---------- */

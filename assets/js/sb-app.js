@@ -45,14 +45,14 @@
   const _viewerSkills = viewerSkills;
   viewerSkills = function () { if (role() === 'expert') return (P().skills || []).slice(); if (role() === 'admin' || role() === 'od') return _viewerSkills(); return []; };
   isODUser = function () { return role() === 'od'; };
-  if (typeof meComp === 'function') meComp = function () { if (role() === 'competitor') return Store.get('competitors', P().cid) || null; if (ROLE.admin && state.asComp) return Store.get('competitors', state.asComp); const q = state.track || {}; return q.done ? trackFind(q.email, q.last4) : null; };
+  if (typeof meComp === 'function') meComp = function () { if (role() === 'competitor') { const c = Store.get('competitors', P().cid) || null; return c && c.status === 'past' ? null : c; }   /* round 47: a past participant has no competition screens */ if (ROLE.admin && state.asComp) return Store.get('competitors', state.asComp); const q = state.track || {}; return q.done ? trackFind(q.email, q.last4) : null; };
 
   /* public "track my application" goes through a database function (visitors cannot list competitors) */
   const TC = {};
   trackFind = function (email, last4) {
     email = (email || '').trim().toLowerCase(); last4 = (last4 || '').trim(); if (!email || !/^\d{4}$/.test(last4)) return null;
     const k = email + '|' + last4; if (k in TC) return TC[k];
-    TC[k] = null; window.SS_TRACK(email, last4).then(r => { TC[k] = r || null; scheduleRender(); });
+    TC[k] = null; window.SS_TRACK(email, last4).then(r => { TC[k] = r && r.status !== 'past' ? r : null; scheduleRender(); });
     return null;
   };
 
@@ -482,18 +482,46 @@
       if (r === 'competitor') { p.cid = ueVal('ue-c'); if (!p.cid) { toast(tx('اختر سجل المتسابق.', 'Choose the competitor record.')); return; } }
       p.email = email; p.send = !!(document.getElementById('ue-send') || {}).checked;
       if (b) b.disabled = true; const res = await sb.rpc('account_create', { p }); const d = res.data || {}; const err = res.error ? res.error.message : d.error;
+      if (err === 'expert_exists') { if (b) b.disabled = false; xConflict({ p, G }, d.conflicts || []); return; }
       if (err) { toast(errMsg(err)); if (b) b.disabled = false; return; }
       const ge = await grSave(d.id, G); if (ge) toast(errMsg(ge));
-      closeModal(); afterAcc(); showPw([{ email: d.email, password: d.password, mailed: d.mailed, name }], tx('أُنشئ الحساب', 'Account created')); return;
+      await xFinish(d.xrec); closeModal(); afterAcc(); showPw([{ email: d.email, password: d.password, mailed: d.mailed, name }], tx('أُنشئ الحساب', 'Account created')); return;
     }
     if (!od && email !== (u.email || '').toLowerCase()) {
       if (!(await confirmBox(tx(`تغيير بريد الدخول إلى ${email}؟ يدخل صاحبه بالبريد الجديد من الآن.`, `Change the sign-in email to ${email}?`)))) return;
       p.email = email;
     }
     if (b) b.disabled = true; const res = await sb.rpc('account_update', { p_id: id, p }); const d = res.data || {}; const err = res.error ? res.error.message : d.error;
+    if (err === 'expert_exists') { if (b) b.disabled = false; xConflict({ p, G, id }, d.conflicts || []); return; }
     if (err) { toast(errMsg(err)); if (b) b.disabled = false; return; }
     const ge = await grSave(id, G); if (ge) { toast(errMsg(ge)); if (b) b.disabled = false; return; }
-    closeModal(); afterAcc(); toast(tx('تم الحفظ', 'Saved'));
+    await xFinish(d.xrec); closeModal(); afterAcc(); toast(tx('تم الحفظ', 'Saved'));
+  };
+  /* round 47: an expert account brings its expert record (made by account_create / account_update).
+     A skill that already has an approved expert asks the administrator: replace him, or add the person as an additional expert;
+     the existing flows then finish it (xaPromoteGo = «تعيين خبير معتمد», xaReserve = acceptance as additional expert). */
+  function xMerge(x) {
+    if (!x) return; const put = (c, id, data) => { const a = Store.data[c] || (Store.data[c] = []); const i = a.findIndex(y => y.id === id); const v = Object.assign({ id }, data); if (i >= 0) a[i] = v; else a.push(v); };
+    (x.approved || []).forEach(r => { put('experts', r.id, r.data); if (r.xprof) put('flow', 'xprof__' + r.skill, r.xprof); });
+    (x.pending || []).forEach(r => put('experts', r.id, r.data));
+  }
+  async function xFinish(x) {
+    xMerge(x);
+    for (const r of (x && x.pending) || []) { if (r.mode === 'replace' && typeof xaPromoteGo === 'function') await xaPromoteGo(r.id); else if (r.mode === 'extra' && typeof xaReserve === 'function') await xaReserve(r.id); }
+  }
+  function xConflict(ctx, C) {
+    state.ssXc = Object.assign({ C }, ctx);
+    modal(tx('للمهارة خبير معتمد', 'This skill has an approved expert'), `<div class="xc-info" style="margin:0">${C.map(c => `<div><span>${tx('المهارة', 'Skill')}</span><b>${esc(c.skill)} ${esc(skName(skill(c.skill)) || '')}</b></div><div><span>${tx('الخبير المعتمد الحالي', 'Current approved expert')}</span><b>${esc(c.name || c.email || '—')}</b></div>`).join('')}<div><span>${tx('الحساب الجديد', 'New account')}</span><b>${esc(ctx.p.name || '')}</b></div></div>`,
+      `<button class="btn sec" onclick="closeModal()">${tx('إلغاء', 'Cancel')}</button><button class="btn sec" id="xc-x" onclick="ssXcGo('extra')">${tx('خبير إضافي', 'Additional expert')}</button><button class="btn" id="xc-r" onclick="ssXcGo('replace')">${tx('يحل محل الخبير الحالي', 'Replaces the current expert')}</button>`);
+  }
+  window.ssXcGo = async function (mode) {
+    const X = state.ssXc; if (!X) return; const dis = v => ['xc-x', 'xc-r'].forEach(i => { const b = document.getElementById(i); if (b) b.disabled = v; }); dis(true);
+    const cs = X.C.map(c => c.skill), p = Object.assign({}, X.p, { xmode: mode });
+    if (mode === 'extra') { const rest = (p.skills || []).filter(n => !cs.includes(n)); p.xskills = cs; if (rest.length) p.skills = rest; else { p.role = 'assoc'; delete p.skills; } }
+    const res = X.id ? await sb.rpc('account_update', { p_id: X.id, p }) : await sb.rpc('account_create', { p }); const d = res.data || {}; const err = res.error ? res.error.message : d.error;
+    if (err) { toast(errMsg(err)); dis(false); return; }
+    state.ssXc = null; await xFinish(d.xrec); closeModal(); afterAcc();
+    if (X.id) toast(tx('تم الحفظ', 'Saved')); else showPw([{ email: d.email, password: d.password, mailed: d.mailed, name: p.name }], tx('أُنشئ الحساب', 'Account created'));
   };
   function afterAcc() { state.ssU.list = null; if (typeof loadStaff === 'function') loadStaff(); render(); }
   window.ssUePw = function (id) {

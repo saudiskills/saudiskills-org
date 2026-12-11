@@ -44,7 +44,7 @@
   })();
 
     const stIdx = c => Math.max(0, STG.indexOf(c.stage));
-  const hasExp = n => Store.list('experts').some(e => e.skill === n && e.status === 'approved') || !!flowGet(`xprof__${n}`, null);
+  const hasExp = n => !!curExpert(n).e;   /* round 47: the approved expert record only */
   const skName = s => tx(s.ar, s.en);
   const secName = s => (SECTORS[s.sec] ? tx(SECTORS[s.sec].ar, SECTORS[s.sec].en) : '');
   const stName = i => tx(COMP_STAGES[i][1], COMP_STAGES[i][2]);
@@ -53,7 +53,7 @@
 
   function skData() {
     const C = Store.list('competitors');
-    return allSk().slice().sort((a, b) => a.n.localeCompare(b.n)).map(s => {
+    return (window.grSkList ? grSkList() : allSk()).slice().sort((a, b) => a.n.localeCompare(b.n)).map(s => {
       const L = C.filter(c => c.skill === s.n), A = L.filter(activeC), st = STG.map(() => 0);
       A.forEach(c => { st[stIdx(c)]++; });
       let far = -1; st.forEach((v, i) => { if (v) far = i; });

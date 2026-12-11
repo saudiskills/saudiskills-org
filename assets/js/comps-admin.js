@@ -79,7 +79,7 @@
       : isExp() ? [pv, [tx('ملاحظة', 'Note'), `noteAsk('${c.id}')`]].concat(out ? [] : [[tx('استبعاد', 'Exclude'), `exrAsk('${c.id}')`, 1]])
       : grLvl() === 'edit' ? [pv, [tx('طلب تعديل', 'Request a change'), `grReqComp('${c.id}')`]].concat(out ? [] : [[tx('طلب استبعاد', 'Request exclusion'), `grReqEx('${c.id}')`, 1]])
       : [pv];
-    return `<div class="cp-it"><div class="cp-tr"><span style="display:flex;flex-direction:column;gap:3px;min-width:0"><b style="font-size:14px">${esc(c.nameAr || dn(c))}</b><span class="ex-chip ex-ok" style="align-self:flex-start">${esc(stName(cur))}</span></span>
+    return `<div class="cp-it"><div class="cp-tr"><span style="display:flex;flex-direction:column;gap:3px;min-width:0"><b style="font-size:14px">${esc(c.nameAr || dn(c))}</b>${c.status === 'past' ? `<span class="ex-chip ex-mut" style="align-self:flex-start">${esc(lbl(COMP_STATUS, 'past'))}</span>` : `<span class="ex-chip ex-ok" style="align-self:flex-start">${esc(stName(cur))}</span>`}</span>
       <span dir="ltr" style="text-align:end">${esc(c.phone || '—')}</span><span dir="ltr" style="text-align:end;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(c.email || '—')}</span>
       <span>${esc([regN(c.region), c.city].filter(Boolean).join(' · ') || '—')}</span><span>${esc(c.institution || '—')}</span>
       <span>${+c.birthYear ? `${esc(c.birthYear)} <span class="stat-l">· ${a} ${tx('سنة', 'y')}</span>` : '—'}</span>
@@ -93,7 +93,7 @@
   window.cpFind = function (q) {
     state.cpQ = q; const box = document.getElementById('cp-res'); if (!box) return; const t = String(q || '').trim().toLowerCase();
     if (t.length < 2) { box.innerHTML = ''; return; }
-    const L = Store.list('competitors').filter(window.cpScope).filter(c => [c.nameAr, c.nameEn, c.phone, c.email].some(v => String(v || '').toLowerCase().includes(t))).slice(0, 30);
+    const L = Store.list('competitors', true).filter(window.cpScope).filter(c => [c.nameAr, c.nameEn, c.phone, c.email].some(v => String(v || '').toLowerCase().includes(t))).slice(0, 30);
     box.innerHTML = `<div class="card" style="text-align:start"><h3 style="margin:0 0 10px">${tx('نتائج البحث', 'Search results')} (${L.length})</h3>${L.length ? table(L) : `<p class="stat-l">${tx('لا توجد نتائج.', 'No results.')}</p>`}</div>`;
   };
 

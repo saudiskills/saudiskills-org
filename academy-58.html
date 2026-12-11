@@ -600,7 +600,7 @@ body.r-exp #edt{display:block}
 <article class="ftc"><header><div><h3>المسابقة العالمية – النسخة الخاصة 2022</h3><span dir="ltr">WorldSkills Competition 2022 Special Edition</span></div><span class="hh">67<small>بنداً</small></span></header><table class="ta"><thead><tr><th>الوحدة</th><th>الاسم</th><th>الدرجة</th></tr></thead><tbody><tr><td class="num">A</td><td>إعداد مشروع نمذجة معلومات البناء</td><td class="num">10</td></tr><tr><td class="num">B</td><td>نمذجة المبنى والتعاون</td><td class="num">20</td></tr><tr><td class="num">C</td><td>تنسيق النماذج</td><td class="num">10</td></tr><tr><td class="num">D</td><td>النمذجة التصحيحية</td><td class="num">5</td></tr><tr><td class="num">E</td><td>نمذجة معلومات الأصول</td><td class="num">10</td></tr><tr><td class="num">F</td><td>التوثيق وتصدير الملفات</td><td class="num">20</td></tr><tr><td class="num">G</td><td>تحليل البيانات والأتمتة</td><td class="num">10</td></tr><tr><td class="num">H</td><td>الجداول والكميات</td><td class="num">10</td></tr><tr><td class="num">I</td><td>تنفيذ الموقع</td><td class="num">5</td></tr></tbody></table><footer><span class="btn">ملفات المسابقة</span><label class="btn">إرفاق الحل<input type="file" multiple hidden></label><span class="st"></span></footer></article></div>
 </div></section>
 <section class="v" id="fmark"><div class="wrap">
-<div class="sn"><a href="#todo">الرئيسية</a><a href="#ecmp">المتسابقون</a><a href="#rev">أكاديمية المهارات السعودية</a><a href="#fmark">التقييم النهائي</a></div><div class="sn sn2"><a href="#fmark">تصحيح الاختبار النهائي</a><a href="#tp">تحليل مشروع الاختبار</a><a href="#expert">تحليل معايير التقييم</a></div>
+<div class="sn"><a href="#todo">الرئيسية</a><a href="#ecmp">المتسابقون</a><a href="#rev">أكاديمية المهارات السعودية</a><a href="#fmark">التقييم النهائي</a></div><div class="sn sn2"><a href="#fmark">تصحيح الاختبار النهائي</a><a href="#tp">تحليل مشروع الاختبار</a><a href="#expert">تحليل نتائج المشاركات</a></div>
 <h2>تصحيح الاختبار النهائي</h2>
 <div class="mh">
  <label>الاختبار <select id="ft"><option value="0">المسابقة العالمية شنغهاي 2026</option><option value="1">المسابقة العالمية ليون 2024</option><option value="2">المسابقة العالمية – النسخة الخاصة 2022</option></select></label>
@@ -698,7 +698,7 @@ const ACAD = { SKILL: '58', EXP: {}, EMPTY: {}, KEYS: {}, FT: [], CN: [], CIDS: 
   const fail = msg => { $('#acadLoading').outerHTML = `<div class="acad-err"><p>${msg}</p><p><a class="btn pri" href="/#portal">الانتقال إلى البوابة</a></p></div>`; };
   const cid = c => ACAD.CIDS[c];
   /* readiness snapshot for the portal (participation list): staff only, server checks the skill */
-  ACAD.putSkill = p => { if (!ACAD.staff) return; rpc('acad_skill_put', { p_skill: ACAD.SKILL, p }).catch(() => {}); };
+  ACAD.putSkill = () => {};   /* round 47: the skill summary (acad_skill) is no longer read by the portal; acad_ready stays (participations read it) */
   ACAD.putReady = rows => { if (!ACAD.staff || !rows.length) return; rpc('acad_ready_put', { p_skill: ACAD.SKILL, p_rows: rows }).catch(() => {}); };
 
   /* ---------- مفاتيح النموذج ← مفاتيح الخادم ---------- */
@@ -1337,7 +1337,7 @@ function taskPanel(){const P=pending().filter(x=>dd(x.t)>5);const ak=ELOG.filter
 function drawEcmp(){document.querySelector('#ecl').innerHTML=CIX.map(learnCard).join('')}
 let ATAB='ses';
 function acadRefresh(){const p=document.querySelector('#apane');if(!p)return;
-  drawMain('#asum');document.querySelector('#atask').innerHTML=taskPanel();p.innerHTML=ATAB==='ses'?sesPane(true):ATAB==='res'?resPane():ATAB==='ana'?'<div class="hub"><a href="#expert"><b>تحليل معايير التقييم</b><span>تكوين الوحدات ومعايير المهنة في مخطط التقييم.</span></a><a href="#tp"><b>تحليل مشروع الاختبار</b><span>أين الدرجات في مشاريع المسابقات.</span></a></div>':ATAB==='prog'?progPane():logPane();
+  drawMain('#asum');document.querySelector('#atask').innerHTML=taskPanel();p.innerHTML=ATAB==='ses'?sesPane(true):ATAB==='res'?resPane():ATAB==='ana'?'<div class="hub"><a href="#expert"><b>تحليل نتائج المشاركات</b><span>نتائج المشاركات السابقة ونقاط القوة والضعف.</span></a><a href="#tp"><b>تحليل مشروع الاختبار</b><span>أين الدرجات في مشاريع المسابقات.</span></a></div>':ATAB==='prog'?progPane():logPane();
   if(ATAB==='res'){document.querySelector('#rft').onchange=document.querySelector('#rfc').onchange=drawRes;drawRes()}
   if(ATAB==='log')p.querySelectorAll('button[data-i]').forEach(b=>b.onclick=()=>showEdit(+b.dataset.i))}
 document.querySelector('#atabs').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;ATAB=b.dataset.t;document.querySelectorAll('#atabs button').forEach(x=>x.classList.toggle('on',x===b));acadRefresh()});

@@ -684,7 +684,7 @@ const ACAD = { SKILL: '17', EXP: {}, EMPTY: {}, KEYS: {}, FT: [], CN: [], CIDS: 
   const fail = msg => { $('#acadLoading').outerHTML = `<div class="acad-err"><p>${msg}</p><p><a class="btn pri" href="/#portal">الانتقال إلى البوابة</a></p></div>`; };
   const cid = c => ACAD.CIDS[c];
   /* readiness snapshot for the portal (participation list): staff only, server checks the skill */
-  ACAD.putSkill = p => { if (!ACAD.staff) return; rpc('acad_skill_put', { p_skill: ACAD.SKILL, p }).catch(() => {}); };
+  ACAD.putSkill = () => {};   /* round 47: the skill summary (acad_skill) is no longer read by the portal; acad_ready stays (participations read it) */
   ACAD.putReady = rows => { if (!ACAD.staff || !rows.length) return; rpc('acad_ready_put', { p_skill: ACAD.SKILL, p_rows: rows }).catch(() => {}); };
 
   /* ---------- مفاتيح النموذج ← مفاتيح الخادم ---------- */
