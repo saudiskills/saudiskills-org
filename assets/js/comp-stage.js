@@ -42,7 +42,7 @@
     const pr = (c.exStage || '') === 'practical', d = CR.d;
     if (pr && (!d || d.lvl !== 'out')) return `<section class="blk"><div class="wrap" style="max-width:640px"></div></section>`;
     const s = skill(c.skill), nm = s ? skNameL(s) : c.skill, sc = pr && d.score != null;
-    const msg = sc ? tx(`لم تجتز الاختبار العملي في مهارة ${nm} بدرجة ${f2(d.score)}. نشكر لك مشاركتك، ونتمنى لك التوفيق في المشاركات القادمة.`, `You did not pass the practical test in ${nm}, with a score of ${f2(d.score)}. Thank you for taking part; we wish you success in future competitions.`)
+    const msg = (c.exStage || '') === 'program' ? tx('نعتذر عن عدم إمكانية استكمال برنامجك مع المهارات السعودية، ونتمنى لك التوفيق الدائم.', 'We regret that you cannot continue your programme with Saudi Skills, and we wish you every success.') : sc ? tx(`لم تجتز الاختبار العملي في مهارة ${nm} بدرجة ${f2(d.score)}. نشكر لك مشاركتك، ونتمنى لك التوفيق في المشاركات القادمة.`, `You did not pass the practical test in ${nm}, with a score of ${f2(d.score)}. Thank you for taking part; we wish you success in future competitions.`)
       : tx(`لم تجتز مرحلة ${stN(c.exStage)} في مهارة ${nm}. نشكر لك مشاركتك، ونتمنى لك التوفيق في المشاركات القادمة.`, `You did not pass the ${stN(c.exStage)} stage in ${nm}. Thank you for taking part; we wish you success in future competitions.`);
     return `<section class="blk"><div class="wrap" style="max-width:640px"><div class="card" style="text-align:center;padding:28px 24px"><p style="margin:0;font-size:17px;line-height:1.9">${esc(msg)}</p></div></div></section>`;
   }
