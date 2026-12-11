@@ -111,4 +111,70 @@
         <span style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><b style="font-size:16px">${f2(t)}</b>${L2 ? `<span class="ex-chip ${L2[0]}">${L2[1]}</span>` : ''}</span>
         ${cell(x.pr, !x.prDone)}${cell(x.ac, x.ac == null)}${cell(x.kt, x.kt == null)}${cell(x.at, x.at == null)}</div></div>`; }).join('')}</div></div></div>`;
   };
+
+  /* ---------- الجولة 46: تقييم واحد من الخادم ----------
+     «تقييم المهارات»: جدول مختصر لكل المهارات (المهارة والخبير من 100) وزر يفتح الشاشة الرئيسية لأكاديمية المهارة.
+     لا تُعرض أرقام تدريب الخبير أو المتسابق في موضع آخر من البوابة؛ وللخبير رقمه مرة واحدة في «الرئيسية». */
+  const ACP = { '05': '/academy.html', '17': '/academy-17.html', '39': '/academy-39.html', '58': '/academy-58.html' };
+  const EV = { at: 0, busy: false, m: null };
+  function evLoad() {
+    if (EV.busy || typeof window.SS_RPC !== 'function' || (EV.at && Date.now() - EV.at < 60000)) return; EV.busy = true;
+    window.SS_RPC('acad_eval_all', {}).then(r => { EV.busy = false; EV.at = Date.now(); const m = {}; (r && !r.error && Array.isArray(r.data) ? r.data : []).forEach(x => { m[x.skill_no] = x; }); const ch = JSON.stringify(m) !== JSON.stringify(EV.m); EV.m = m; if (ch) render(); }).catch(() => { EV.busy = false; EV.at = Date.now(); EV.m = EV.m || {}; });
+  }
+  const numChip = v => v == null ? '<span class="stat-l">—</span>' : `<span style="display:inline-flex;align-items:center;gap:8px"><b>${f2(v)}</b><span class="ex-chip ${lvl(+v)[0]}">${lvl(+v)[1]}</span></span>`;
+  window.csEvalTable = function () {
+    const ro = role(); if (!['admin', 'od', 'viewer', 'assoc'].includes(ro) && !(ROLE.admin && !state.asUser)) return '';
+    evLoad(); if (!EV.m) return '';
+    if (!Object.keys(EV.m).length && !['admin', 'od'].includes(ro)) return '';
+    const L = (window.grSkList ? grSkList() : allSk()).slice().sort((a, b) => a.n.localeCompare(b.n)), h = ['admin', 'od'].includes(ro) ? '#acad' : '#exec';
+    return `<div class="card" style="text-align:start"><h3 style="margin:0 0 10px">${tx('تقييم المهارات', 'Skill assessment')}</h3><div class="tbl-wrap"><table class="bq-tbl ev-tbl" style="width:100%"><thead><tr><th>${tx('المهارة', 'Skill')}</th><th>${tx('المهارة من 100', 'Skill /100')}</th><th>${tx('الخبير من 100', 'Expert /100')}</th><th></th></tr></thead><tbody>
+      ${L.map(s => { const x = EV.m[s.n], a = ACP[s.n] && x; return `<tr><td><b>${s.n}</b> ${typeof skCell === 'function' ? skCell(s) : esc(skName(s))}</td><td class="num">${a ? numChip(x.skill) : '<span class="stat-l">—</span>'}</td><td class="num">${a ? numChip(x.expert) : '<span class="stat-l">—</span>'}</td><td>${a ? `<a class="btn sm sec" href="${ACP[s.n]}${h}">${tx('أكاديمية المهارة', 'Skill academy')}</a>` : ''}</td></tr>`; }).join('')}</tbody></table></div></div>`;
+  };
+  if (typeof skKpiPage === 'function') skKpiPage = function () { return window.csEvalTable() || ''; };
+  if (typeof compMeasure === 'function') compMeasure = function () { return ''; };
+  /* المشاركات: ترتيب المرشحين بمؤشر الجاهزية من الخادم (لا يُعرض الرقم في البوابة) */
+  const RD = {};
+  function rdLoad(n) {
+    const x = RD[n] = RD[n] || { at: 0, busy: false, m: {} };
+    if (x.busy || typeof window.SS_RPC !== 'function' || (x.at && Date.now() - x.at < 60000)) return x; x.busy = true;
+    window.SS_RPC('comp_scores', { p_skill: n }).then(r => { x.busy = false; x.at = Date.now(); const m = {}; (r && !r.error && Array.isArray(r.data) ? r.data : []).forEach(o => { if (o.rd && o.rd.total != null) m[o.cid] = +o.rd.total; }); const ch = JSON.stringify(m) !== JSON.stringify(x.m); x.m = m; if (ch) render(); }).catch(() => { x.busy = false; x.at = Date.now(); });
+    return x;
+  }
+  if (typeof candScores === 'function') candScores = function (n, cid) { const v = rdLoad(n).m[cid]; return { tr: null, fp: null, fin: v == null ? null : v, at: null }; };
+  /* الخبير: رقمه من 100 مرة واحدة في «الرئيسية»، ومكوناته في نافذة */
+  const XE = {};
+  function xeLoad(n) {
+    const x = XE[n] = XE[n] || { at: 0, busy: false, d: null };
+    if (!ACP[n] || x.busy || typeof window.SS_RPC !== 'function' || (x.at && Date.now() - x.at < 60000)) return x; x.busy = true;
+    window.SS_RPC('acad_eval', { p_skill: n }).then(r => { x.busy = false; x.at = Date.now(); const d = r && !r.error && r.data && r.data.ok ? r.data.expert : null; const ch = JSON.stringify(d) !== JSON.stringify(x.d); x.d = d; if (ch) render(); }).catch(() => { x.busy = false; x.at = Date.now(); });
+    return x;
+  }
+  window.csExpOpen = function (n) {
+    const d = (XE[n] || {}).d; if (!d) return;
+    const row = (l, v, mx) => `<tr><td>${l}</td><td class="num"><b>${f2(v)} / ${mx}</b></td></tr>`;
+    modal(tx('النتيجة', 'Result'), `<div class="tbl-wrap"><table class="bq-tbl" style="width:100%"><tbody>${row(tx('تقدم المتسابقين', 'Competitors’ progress'), d.prog, 40)}${row(tx('انضباط التصحيح', 'Marking discipline'), d.mark, 30)}${row(tx('الجلسات والمتابعة', 'Sessions and follow-up'), d.ses, 30)}
+      <tr><td><b>${tx('المجموع', 'Total')}</b></td><td class="num"><b style="font-size:17px">${f2(d.total)} / 100</b></td></tr></tbody></table></div>`, `<button class="btn" onclick="closeModal()">${tx('إغلاق', 'Close')}</button>`);
+  };
+  if (typeof pXHome === 'function') {
+    const _xh = pXHome;
+    pXHome = function () {
+      const h = _xh(); if (role() !== 'expert' && !(ROLE.admin && state.asExpert)) return h;
+      const n = state.flowSkill; const d = n ? xeLoad(n).d : null; if (!d || d.total == null) return h;
+      const card = `<div class="xk" style="margin-bottom:16px"><div class="card" role="button" tabindex="0" style="cursor:pointer" onclick="csExpOpen('${n}')" onkeydown="if(event.key==='Enter')csExpOpen('${n}')"><div class="stat">${f2(d.total)}</div><div class="stat-l">${tx('النتيجة من 100', 'Result out of 100')}</div></div></div>`;
+      const k = h.indexOf('<div class="grid g2"'); return k >= 0 ? h.slice(0, k) + card + h.slice(k) : h + card;
+    };
+  }
+  /* مجاميع التصفيات القديمة (80/20) وأرقام التدريب لا تُعرض في البوابة: الرقم الوحيد للتصفيات جدول «المتسابقون» */
+  if (typeof xProfile === 'function') {
+    const _xpf = xProfile;
+    xProfile = function (c, ro) { return _xpf(c, ro).replace(/<div class="xc-kpi">[\s\S]*?(?=<div class="card" style="margin-top:16px"><h3>)/, '').replace(/<span class="badge b-amber">(?:الترتيب|Rank) [^<]*<\/span>/, ''); };
+  }
+  if (typeof xaCard === 'function') {
+    const _xac = xaCard;
+    xaCard = function (n, c, R, key) { return _xac(n, c, R, key).replace(/<div class="xl"><span>(?:المجموع|Score)<\/span><b>[^<]*<\/b><\/div>/, '').replace(/\s*<div class="xl"><span>(?:الترتيب|Rank)<\/span><b>[^<]*<\/b><\/div><div class="xl" style="border:0"><span>(?:إنجاز المهام|Tasks done)<\/span><b>[^<]*<\/b><\/div>/, ''); };
+  }
+  if (typeof xaStat === 'function') {
+    const _xas = xaStat;
+    xaStat = function (n, L, ids) { const r = _xas(n, L, ids); r.E = r.E.filter(x => x.t !== tx('متوسط مجموعهم', 'Their average score')); return r; };
+  }
 })();
