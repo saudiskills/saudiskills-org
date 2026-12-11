@@ -3,6 +3,7 @@
    - المتسابق: «التدريب» في حسابه يفتح أكاديمية مهارته.
    - الخبير: «التدريب» في قائمته يصبح «أكاديمية المهارات السعودية» لمهارته (وعند تعدد مهاراته يختار المهارة).
    - مدير النظام والممثل الرسمي: عنصر «أكاديمية المهارات السعودية» بعد «التدريب والتقييم»، يختار المهارة.
+   - الإدارة التنفيذية: لوحة الإدارة العليا لكل مهارة لها أكاديمية أعلى صفحتها.
    لا تُغيَّر أي شاشة أخرى. الصلاحية الفعلية يتحقق منها الخادم في كل صفحة (acad_state). */
 (function () {
   const LABEL = 'أكاديمية المهارات السعودية';
@@ -87,6 +88,16 @@
   /* مدير النظام والممثل الرسمي: عنصر «أكاديمية المهارات السعودية» بعد «التدريب والتقييم» يفتح الأكاديمية */
   if (typeof PORTAL !== 'undefined' && Array.isArray(PORTAL) && !PORTAL.some(x => x[0] === 'academy')) {
     const i = PORTAL.findIndex(x => x[0] === 'training'); PORTAL.splice(i < 0 ? PORTAL.length : i + 1, 0, ['academy', LABEL, 'Saudi Skills Academy']);
+  }
+  /* الإدارة التنفيذية: لوحة كل مهارة لها أكاديمية */
+  if (typeof vwPage === 'function') {
+    const _vw = vwPage;
+    vwPage = function () {
+      /* مدير الورشة ومن لا يملك «الرئيسية» لا تظهر له لوحات الأكاديمية */
+      if (typeof window.SS_SCOPE === 'function' && !window.SS_SCOPE('kpi')) return _vw();
+      const L = mySkills().length ? mySkills() : SK; const many = L.length > 1;
+      return L.map(sk => (many ? `<h3 style="margin:14px 0 0">${LABEL} · المهارة ${esc(sk)} · ${esc(NAMES[sk] || '')}</h3>` : '') + frame(sk, H.exec, 'acadExec' + sk)).join('') + _vw();
+    };
   }
   window.addEventListener('message', e => {
     if (e.origin !== location.origin || !e.data || typeof e.data.acadH !== 'number') return;

@@ -967,6 +967,8 @@ const ACAD = { SKILL: new URLSearchParams(location.search).get('s') || '05', EXP
       const f = e.target.closest('[data-acadfile]'); if (f) { e.preventDefault(); ACAD.openFile(f.dataset.acadfile); }
       const av = e.target.closest('[data-attv]'); if (av) { e.preventDefault(); const a = ACAD.KV['att|' + av.dataset.attv]; const box = $('#emc'); if (!a || !box) return;
         box.innerHTML = `<h3>التحضير الحضوري</h3><p><b>البرنامج التدريبي:</b> ${esc(a.prog)}</p><p><b>مهام التنفيذ:</b> ${esc(a.tasks)}</p><div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px">${(a.imgs || []).filter(u => /^data:image\/jpeg;base64,/.test(u)).map(u => `<img src="${u}" alt="" style="width:100%;border-radius:8px">`).join('')}</div>`; $('#emdl').hidden = false; } });
+    /* الجولة 46ب: رابط من البوابة إلى تفاصيل خبير أو متسابق في الشاشة الرئيسية للمهارة */
+    if (/^#eval-[\w-]{1,80}$/.test(location.hash)) { if (ACAD.PROLE !== 'comp') ACAD.EVAL = location.hash.slice(6); history.replaceState(null, '', '#' + ({ comp: 'program', exp: 'todo', td: 'acad', ex: 'exec' }[ACAD.PROLE])); }
     if (!location.hash || location.hash === '#') history.replaceState(null, '', '#' + ({ comp: 'program', exp: 'todo', td: 'acad', ex: 'exec' }[ACAD.PROLE]));
     ['#mc', '#rvc', '#fc', '#sc_c'].forEach(q => { const el = $(q); if (el) el.innerHTML = ACAD.CN.map(n => `<option>${esc(n)}</option>`).join(''); });
     $('#acadLoading').remove(); $('#acadRoot').hidden = false;
@@ -1316,7 +1318,12 @@ async function drawMain(sel){const box=document.querySelector(sel);if(!box)retur
   box.classList.remove('kpis');if(!E||!E.ok){box.innerHTML='';return}MAINE=E;const S=E.skill||{},X=E.expert||{};
   box.innerHTML=`<div class="kpis mainev"><button type="button" class="kpi mk" data-m="skill"><b>${n2(S.total)}</b><span>المهارة ${E.skill_no} ${lvP(S.total)}</span></button><button type="button" class="kpi mk" data-m="exp"><b>${n2(X.total)}</b><span>الخبير · ${EXN} ${lvP(X.total)}</span></button></div>
   <div style="overflow-x:auto"><table class="gt mainc"><thead><tr><th>المتسابق</th><th>النتيجة من 100</th><th>المستوى</th></tr></thead><tbody>${E.comps.map((x,i)=>`<tr><td>${ACAD.esc(x.name)}</td><td><button type="button" class="mk mlink" data-m="c${i}">${n2(x.total)}</button></td><td>${lvP(x.total)}</td></tr>`).join('')||'<tr><td colspan="3">—</td></tr>'}</tbody></table></div>`;
-  box.querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>mainPop(b.dataset.m))}
+  box.querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>mainPop(b.dataset.m));if(ACAD.EVAL){const k=ACAD.EVAL;ACAD.EVAL=null;evalOpen(k)}}
+async function evalOpen(k){const E=MAINE;if(!E)return;if(k==='x')return mainPop('exp');const m=/^([cp])-([\w.-]+)$/.exec(k);if(!m)return;
+  if(m[1]==='c'){const i=E.comps.findIndex(x=>x.cid===m[2]);if(i>=0)return mainPop('c'+i)}
+  let L=null;try{const r=await ACAD.sb.rpc('comp_scores',{p_skill:ACAD.SKILL});L=r&&!r.error?r.data:null}catch(e){}const x=(L||[]).find(y=>y.cid===m[2]);if(!x)return;
+  const row=(l,v,mx,na)=>`<tr><td>${l}</td><td class="num">${na?'<b>لم يُحتسب بعد</b>':`<b>${n2(v)}</b> / ${mx}`}</td></tr>`;
+  document.querySelector('#emc').innerHTML=`<h3>${ACAD.esc(x.name)}</h3><table class="gt mainpop"><tbody>${row('الاختبار العملي',x.pr,60,!x.prDone)}${row('الأكاديمية',x.ac,25)}${row('الاختبار المعرفي',x.kt,10)}${row('الحضور',x.at,5)}<tr><td><b>المجموع</b></td><td class="num"><b>${n2(x.total)}</b> / 100</td></tr></tbody></table>`;document.querySelector('#emdl').hidden=false}
 function drawExec(){drawMain('#exmain')}
 
 addEventListener('keydown',ev=>{if(ev.key==='Escape')document.querySelector('#xdr').hidden=true});
