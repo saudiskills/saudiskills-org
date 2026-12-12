@@ -7,6 +7,8 @@
   const role = () => (A.ok() ? P().role : null);
   const PVU = () => (A.ok() && P().role === 'admin' && state.asUser) ? state.asUser : null;
   const PRF = () => PVU() || P();
+  /* round 49: the OD, expert and competitor previews of «معاينة مؤقتة» are read-only like the other previews */
+  const PVX = () => !!(A.ok() && P().role === 'admin' && (state.asOD || state.asExpert || state.asComp));
   const ROLE_L = { admin: ['مدير النظام', 'Administrator'], od: ['الممثل الرسمي', 'Official Delegate'], expert: ['خبير', 'Expert'], competitor: ['متسابق', 'Competitor'], viewer: ['الإدارة التنفيذية', 'Executive management'], assoc: ['خبير إضافي', 'Additional expert'] };
   window.SS_ROLE = () => (A.ok() ? P().role : null);
   window.SS_SCOPE = sc => !A.ok() || P().role !== 'viewer' || (P().scopes || ['kpi', 'comps']).includes(sc);
@@ -276,7 +278,7 @@
   }
   const _sPut = Store.put.bind(Store), _sDel = Store.del.bind(Store);
   Store.put = async function (c, id, obj) {
-    if (PVU()) { if (c === 'audit') return id; toast(tx('معاينة فقط', 'Preview only')); throw new Error('preview'); }
+    if (PVU() || PVX()) { if (c === 'audit') return id; toast(tx('معاينة فقط', 'Preview only')); throw new Error('preview'); }
     if (!ROLE.grSub) return _sPut(c, id, obj);
     if (c === 'audit') return id; /* the TD's approval writes the audit line */
     if (!ROLE.grEdit) { toast(tx('صلاحيتك للاطلاع فقط.', 'You have view-only access.')); throw new Error('view_only'); }
@@ -285,10 +287,13 @@
     GQ.set(c + '|' + id, { screen: ROLE.grSub, col: c, id, data: body }); scheduleRender(); return id;
   };
   Store.del = async function (c, id) {
-    if (PVU()) { toast(tx('معاينة فقط', 'Preview only')); throw new Error('preview'); }
+    if (PVU() || PVX()) { toast(tx('معاينة فقط', 'Preview only')); throw new Error('preview'); }
     if (!ROLE.grSub) return _sDel(c, id);
     toast(tx('الحذف لمدير النظام فقط.', 'Deletion is for the administrator only.')); throw new Error('forbidden');
   };
+  /* round 49: calls that write are refused in the previews too (reads go through) */
+  const PV_WRITE_RPC = ['assoc_save', 'assoc_sync', 'editreq_mark', 'editreq_submit', 'equip_mark', 'equip_note', 'equip_save', 'part_pick', 'part_rm', 'trlist_exclude_rest', 'ws_checkin', 'ws_code', 'ws_invite'];
+  if (typeof window.SS_RPC === 'function') { const _rpcPv = window.SS_RPC; window.SS_RPC = async function (name, args) { if ((PVU() || PVX()) && PV_WRITE_RPC.includes(name)) { toast(tx('معاينة فقط', 'Preview only')); return { error: { message: 'preview' } }; } return _rpcPv(name, args); }; }
   window.grDiscard = function () { GQ.clear(); location.reload(); };
   window.grSend = async function () {
     const b = document.getElementById('gq-go'); if (b) b.disabled = true; let ok = 0; const bad = [];
@@ -628,13 +633,17 @@
   window.ssDriveConnect = function () {
     if (!gCid()) { toast(tx('لم يُضبط ربط Google Drive بعد.', 'Google Drive is not connected yet.')); return; }
     if (DRV.st && DRV.st.secret === false) { toast(tx('أضف السر google_client_secret في Supabase Vault أولاً.', 'Add google_client_secret to Supabase Vault first.')); return; }
-    const red = location.origin + '/'; try { sessionStorage.setItem('ss_drive', '1'); } catch (e) {}
-    location.href = 'https://accounts.google.com/o/oauth2/v2/auth?response_type=code&access_type=offline&prompt=consent&include_granted_scopes=false&state=ssdrive&scope=' + encodeURIComponent('https://www.googleapis.com/auth/drive.file') + '&client_id=' + encodeURIComponent(gCid()) + '&redirect_uri=' + encodeURIComponent(red);
+    /* round 49: a random state kept in this tab and compared on return (OAuth CSRF) */
+    const red = location.origin + '/'; const rnd = new Uint8Array(16); crypto.getRandomValues(rnd); const stt = 'ssdrive.' + Array.from(rnd, b => b.toString(16).padStart(2, '0')).join('');
+    try { sessionStorage.setItem('ss_drive', stt); } catch (e) { toast(tx('لم يكتمل الربط مع Google.', 'The Google connection was not completed.')); return; }
+    location.href = 'https://accounts.google.com/o/oauth2/v2/auth?response_type=code&access_type=offline&prompt=consent&include_granted_scopes=false&state=' + encodeURIComponent(stt) + '&scope=' + encodeURIComponent('https://www.googleapis.com/auth/drive.file') + '&client_id=' + encodeURIComponent(gCid()) + '&redirect_uri=' + encodeURIComponent(red);
   };
-  (function () { let q; try { q = new URLSearchParams(location.search); } catch (e) { return; } if (q.get('state') !== 'ssdrive') return; const code = q.get('code'), gerr = q.get('error');
+  (function () { let q; try { q = new URLSearchParams(location.search); } catch (e) { return; } const stq = q.get('state') || ''; if (!/^ssdrive(\.|$)/.test(stq)) return; const code = q.get('code'), gerr = q.get('error');
+    let mine = ''; try { mine = sessionStorage.getItem('ss_drive') || ''; sessionStorage.removeItem('ss_drive'); } catch (e) {}
+    const stOk = !!mine && mine.length > 20 && mine === stq;
     try { history.replaceState(null, '', location.pathname + '#portal-settings'); } catch (e) {}
     A.whenReady.then(async () => { state.admTab = state.admTab || {}; state.admTab.settings = 'roles';
-      if (gerr || !code) { toast(tx('لم يكتمل الربط مع Google.', 'The Google connection was not completed.')); return; } if (role() !== 'admin') return;
+      if (gerr || !code || !stOk) { toast(tx('لم يكتمل الربط مع Google.', 'The Google connection was not completed.')); return; } if (role() !== 'admin') return;
       const r = await sb.rpc('drive_connect', { p_code: code, p_cid: gCid(), p_redirect: location.origin + '/' }); const v = r.error ? r.error.message : r.data; DRV.st = null;
       toast(v === 'ok' ? tx('تم ربط Google Drive الأمانة.', 'Secretariat Google Drive connected.') : v === 'nosecret' ? tx('أضف السر google_client_secret في Supabase Vault أولاً.', 'Add google_client_secret to Supabase Vault first.') : v === 'norefresh' ? tx('لم يمنح Google إذناً دائماً. أعد الربط.', 'Google did not grant persistent access. Please reconnect.') : tx('تعذّر الربط: ', 'Could not connect: ') + v); render(); });
   })();

@@ -2,7 +2,7 @@
 do $$
 declare a uuid; r jsonb; v jsonb; uid uuid; uid2 uuid; out text := ''; q int;
 begin
-  select id into a from public.profiles where email = 'alsaddah@gmail.com';
+  select id into a from public.profiles where email = 'admin@example.invalid';
   perform set_config('request.jwt.claims', json_build_object('sub', a, 'role', 'authenticated')::text, true);
   select count(*) into q from net.http_request_queue;
   -- create an expert without e-mail
@@ -25,7 +25,7 @@ begin
   out := out || ' W=' || coalesce(r->>'ok', r->>'error') || '/' || coalesce(r->>'mailed', '?') || '/' || ((select count(*) from net.http_request_queue) - q);
   -- guards
   r := public.account_delete(uid, 'wrong@example.com'); out := out || ' D1=' || coalesce(r->>'error', 'ok');
-  r := public.account_delete(a, 'alsaddah@gmail.com'); out := out || ' D2=' || coalesce(r->>'error', 'ok');
+  r := public.account_delete(a, 'admin@example.invalid'); out := out || ' D2=' || coalesce(r->>'error', 'ok');
   r := public.account_update(a, jsonb_build_object('active', false)); out := out || ' S=' || coalesce(r->>'error', 'ok');
   r := public.account_delete(uid, 'r27.new@example.com'); out := out || ' D3=' || coalesce(r->>'ok', r->>'error') || '/' || (select count(*) from auth.users where id = uid);
   -- list

@@ -421,7 +421,7 @@ body.edit .ls [data-eid]{outline:1px dashed #da2572;outline-offset:2px;cursor:te
 .efig{position:relative}.ebtn{display:none;position:absolute;top:6px;inset-inline-start:6px;font:600 12px var(--d);background:#da2572;color:#fff;border:0;border-radius:6px;padding:4px 10px;cursor:pointer;z-index:2}
 body.edit .ebtn{display:inline-block}.ekey{display:none;font:600 12px var(--d);background:#da2572;color:#fff;border:0;border-radius:6px;padding:4px 10px;cursor:pointer;margin:6px 16px}body.edit .ekey{display:inline-block}
 #edt{position:fixed;bottom:18px;inset-inline-start:18px;z-index:50;display:none;font:700 14px var(--d);border-radius:22px;padding:9px 18px;border:0;background:#da2572;color:#fff;box-shadow:0 4px 14px rgba(0,0,0,.18);cursor:pointer}
-body.r-exp #edt{display:block}
+body.r-exp #edt{display:block} body.r-od #ms,body.r-od #fms,body.r-od #gmb,body.r-od #rva,body.r-od #rvr{display:none!important}
 .cmp2{display:grid;grid-template-columns:1fr 1fr;gap:12px}@media(max-width:760px){.cmp2{grid-template-columns:1fr}}.cmp2>div{border:1px solid var(--hair);border-radius:8px;padding:10px;max-height:60vh;overflow:auto;font-size:14px;line-height:1.9}
 .cmp2 h4{margin:0 0 6px;font:700 14px var(--d)}.cmp2 svg,.cmp2 img{max-width:100%;height:auto}
 .mres td.num{font-family:var(--n);text-align:center}.mres .trt td{font:800 15px var(--d);background:var(--soft)}
@@ -685,7 +685,7 @@ const ACAD = { SKILL: '17', EXP: {}, EMPTY: {}, KEYS: {}, FT: [], CN: [], CIDS: 
   const cid = c => ACAD.CIDS[c];
   /* readiness snapshot for the portal (participation list): staff only, server checks the skill */
   ACAD.putSkill = () => {};   /* round 47: the skill summary (acad_skill) is no longer read by the portal; acad_ready stays (participations read it) */
-  ACAD.putReady = rows => { if (!ACAD.staff || !rows.length) return; rpc('acad_ready_put', { p_skill: ACAD.SKILL, p_rows: rows }).catch(() => {}); };
+  ACAD.putReady = rows => { if (!ACAD.staff || ACAD.PROLE !== 'td' || ACAD.OD || !rows.length) return;   /* round 49: the server takes readiness numbers from the administrator only */ rpc('acad_ready_put', { p_skill: ACAD.SKILL, p_rows: rows }).catch(() => {}); };
 
   /* ---------- مفاتيح النموذج ← مفاتيح الخادم ---------- */
   function sk(k) {
@@ -703,7 +703,7 @@ const ACAD = { SKILL: '17', EXP: {}, EMPTY: {}, KEYS: {}, FT: [], CN: [], CIDS: 
   ACAD.set = (k, v) => {
     const s = sk(k); if (s === undefined) { ACAD.LOCAL[k] = v; return; } if (s === null) return;
     const old = ACAD.KV[s]; if (v == null) delete ACAD.KV[s]; else ACAD.KV[s] = v;
-    if (ACAD.PROLE === 'ex') return;
+    if (ACAD.PROLE === 'ex' || ACAD.OD) return;
     if (/^(mk|ftm)\|/.test(s)) { clearTimeout(deb[s]); deb[s] = setTimeout(() => send(s, v, old), 600); return; }
     send(s, v, old);
   };
@@ -772,7 +772,7 @@ const ACAD = { SKILL: '17', EXP: {}, EMPTY: {}, KEYS: {}, FT: [], CN: [], CIDS: 
   };
 
   /* ---------- تعديل الخبير لجواب أو سماحية ---------- */
-  ACAD.setKey = (k, nf) => { ACAD.KEYS[k] = nf; rpc('acad_key_set', { p_skill: ACAD.SKILL, p_k: k, p_spec: nf }).then(r => { if (r && r.error) toast('تعذّر حفظ الجواب.'); }); };
+  ACAD.setKey = (k, nf) => { if (ACAD.OD) return; ACAD.KEYS[k] = nf; rpc('acad_key_set', { p_skill: ACAD.SKILL, p_k: k, p_spec: nf }).then(r => { if (r && r.error) toast('تعذّر حفظ الجواب.'); }); };
 
   /* ---------- الجلسات والتحضير ---------- */
   ACAD.sessions = () => Object.entries(ACAD.KV).filter(([k]) => k.startsWith('ses|')).map(([k, v]) => ({ id: k.slice(4), c: ACAD.CIDS.indexOf(v.cid), t: +v.t, m: +v.m, k: v.k, l: v.l || '', code: v.code || '' })).filter(x => x.c >= 0);
@@ -893,6 +893,7 @@ const ACAD = { SKILL: '17', EXP: {}, EMPTY: {}, KEYS: {}, FT: [], CN: [], CIDS: 
     if (!st || !st.ok) return fail('لا تتوفر لك الأكاديمية في هذه المهارة. تُفتح للمتسابق بعد اعتماد قائمة التدريب، وللخبير المعتمد في المهارة.');
     const role = st.role; ACAD.PROLE = { competitor: 'comp', expert: 'exp', admin: 'td', od: 'td', viewer: 'ex' }[role];
     ACAD.staff = ['expert', 'admin', 'od'].includes(role);
+    ACAD.OD = role === 'od'; if (ACAD.OD) document.body.classList.add('r-od');   /* round 49: answers and marks are the expert's; the OD views */
     ACAD.KV = st.kv || {}; sanitizeKV(); ACAD.OPEN = st.open || null; ACAD.TLAT = st.tl_at || null; ACAD.SKILLS = st.skills || [ACAD.SKILL];
     /* المتسابق قبل الاعتماد النهائي: الدروس والأمثلة و«تحقق من فهمك» والتمارين الآلية فقط (والخادم يرفض غيرها) */
     if (st.lvl === 'pre') { ACAD.PRE = true; const ps = document.createElement('style'); ps.textContent = '#final,#tp,.ptest,.xc.rv,.prg,nav a[data-g=final]{display:none!important}'; document.head.appendChild(ps); }

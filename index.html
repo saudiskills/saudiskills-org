@@ -399,8 +399,8 @@ const Store = {
   },
   add(c, obj) { return this.put(c, rid(), obj); },
   async del(c, id) {
-    if (this.mode === 'db') { try { await this.db.collection(c).doc(id).delete(); } catch (e) { toast(tx('تعذّر الحذف.', 'Could not delete.')); } }
-    else { this.data[c] = this.data[c].filter(x => x.id !== id); this.saveLocal(c); scheduleRender(); }
+    if (this.mode === 'db') { try { return await this.db.collection(c).doc(id).delete(); } catch (e) { toast(tx('تعذّر الحذف.', 'Could not delete.')); throw e; } }   /* round 49: errors reach the caller; returns the rows deleted */
+    else { this.data[c] = this.data[c].filter(x => x.id !== id); this.saveLocal(c); scheduleRender(); return 1; }
   }
 };
 
@@ -749,10 +749,11 @@ async function submitExp(ev, pub, id) {
 /* ===== البوابة ===== */
 const PORTAL = [['overview','نظرة عامة','Overview'],['experts','الخبراء','Experts'],['competitors','المتسابقون','Competitors'],['tasks','المهام','Tasks'],['performance','متابعة الأداء','Performance'],['equipment','القالب الوطني للتجهيزات','National equipment template'],['plans','منشئ خطة المسابقة','Competition plan builder'],['req','متطلبات المهارات','Skill requirements'],['flow','متابعة المتسابقين','Competitor progress'],['regctl','فتح التسجيل وإغلاقه','Registration window'],['xtasksadm','مهام الخبراء','Expert tasks'],['trdash','ساعات التدريب','Training hours'],['team','قائمة المنتخب','National team list'],['xhome','الرئيسية','Home'],['xprofile','بياناتي','My details'],['xcomps','المتسابقون','Competitors'],['xfinal','التقييم النهائي','Final evaluation'],['xstages','التصفيات','Selection stages'],['xtrain','التدريب','Training'],['xprep','الاستعداد للمسابقة الوطنية','National competition preparation']];
 function pagePortal(sub) {
+  if (['tasks', 'performance', 'plans', 'xfinal'].includes(sub)) sub = 'overview';   /* round 49: retired screens (owner decision 7) */
   const counts = { experts: Store.list('experts').length, competitors: Store.list('competitors').length, tasks: Store.list('tasks').filter(t => t.status !== 'done').length, plans: Store.list('plans').length, req: Store.list('boq').filter(b => b.status === 'open' || b.status === 'submitted').length || null };
   let body = '';
-  if (sub === 'experts') body = pExperts(); else if (sub === 'competitors') body = pCompetitors(); else if (sub === 'tasks') body = pTasks();
-  else if (sub === 'performance') body = (typeof pPerformance === 'function' ? pPerformance() : ''); else if (sub === 'equipment') body = (typeof pEquipment === 'function' ? pEquipment() : ''); else if (sub === 'plans') body = (typeof pPlans === 'function' ? pPlans() : ''); else if (sub === 'req') body = (typeof pReq === 'function' ? pReq() : ''); else if (sub === 'flow') body = (typeof pFlow === 'function' ? pFlow() : ''); else if (sub === 'xhome') body = (typeof pXHome === 'function' ? pXHome() : ''); else if (sub === 'xcomps') body = (typeof pXComps === 'function' ? pXComps() : ''); else if (sub === 'xstages') body = (typeof pXStages === 'function' ? pXStages() : ''); else if (sub === 'xtrain') body = (typeof pXTrain === 'function' ? pXTrain() : ''); else if (sub === 'xprofile') body = (typeof pXProfile === 'function' ? pXProfile() : ''); else if (sub === 'xprep') body = (typeof pXPrep === 'function' ? pXPrep() : ''); else if (sub === 'xtasksadm') body = (typeof pXTasksAdm === 'function' ? pXTasksAdm() : ''); else if (sub === 'xfinal') body = (typeof pXFinal === 'function' ? pXFinal() : ''); else if (sub === 'trdash') body = (typeof pTrDash === 'function' ? pTrDash() : ''); else if (sub === 'team') body = (typeof pTeam === 'function' ? pTeam() : ''); else if (['training','national','parts','files','settings','xfiles','xboq','xparts'].includes(sub)) body = (typeof ADM_PAGES === 'object' && ADM_PAGES[sub] ? ADM_PAGES[sub]() : ''); else if (sub === 'train') body = (typeof pTrain === 'function' ? pTrain() : ''); else if (sub === 'progress') body = (typeof pProgress === 'function' ? pProgress() : ''); else if (sub === 'announce') body = (typeof pAnnounce === 'function' ? pAnnounce() : ''); else if (sub === 'regctl') body = (typeof pRegCtl === 'function' ? pRegCtl() : ''); else body = pOverview();
+  if (sub === 'experts') body = pExperts(); else if (sub === 'competitors') body = pCompetitors();
+  else if (sub === 'equipment') body = (typeof pEquipment === 'function' ? pEquipment() : ''); else if (sub === 'req') body = (typeof pReq === 'function' ? pReq() : ''); else if (sub === 'flow') body = (typeof pFlow === 'function' ? pFlow() : ''); else if (sub === 'xhome') body = (typeof pXHome === 'function' ? pXHome() : ''); else if (sub === 'xcomps') body = (typeof pXComps === 'function' ? pXComps() : ''); else if (sub === 'xstages') body = (typeof pXStages === 'function' ? pXStages() : ''); else if (sub === 'xtrain') body = (typeof pXTrain === 'function' ? pXTrain() : ''); else if (sub === 'xprofile') body = (typeof pXProfile === 'function' ? pXProfile() : ''); else if (sub === 'xprep') body = (typeof pXPrep === 'function' ? pXPrep() : ''); else if (sub === 'xtasksadm') body = (typeof pXTasksAdm === 'function' ? pXTasksAdm() : ''); else if (sub === 'trdash') body = (typeof pTrDash === 'function' ? pTrDash() : ''); else if (sub === 'team') body = (typeof pTeam === 'function' ? pTeam() : ''); else if (['training','national','parts','files','settings','xfiles','xboq','xparts'].includes(sub)) body = (typeof ADM_PAGES === 'object' && ADM_PAGES[sub] ? ADM_PAGES[sub]() : ''); else if (sub === 'train') body = (typeof pTrain === 'function' ? pTrain() : ''); else if (sub === 'progress') body = (typeof pProgress === 'function' ? pProgress() : ''); else if (sub === 'announce') body = (typeof pAnnounce === 'function' ? pAnnounce() : ''); else if (sub === 'regctl') body = (typeof pRegCtl === 'function' ? pRegCtl() : ''); else body = pOverview();
   const conn = Store.mode === 'db' ? (Store.err ? `<div class="conn b-amber">${tx('تعذّر الوصول إلى قاعدة البيانات حاليًا، وقد تكون البيانات المعروضة غير محدّثة.','The database cannot be reached right now; data shown may be out of date.')}</div>` : (!Store.canWrite ? `<div class="conn b-blue">${tx('صلاحيتك للاطلاع فقط.','You have view-only access.')}</div>` : ''))
     : Store.mode === 'local' ? `<div class="conn b-amber">${tx('وضع العرض المحلي: تُحفظ البيانات في هذا المتصفح فقط.','Local mode: data is saved in this browser only.')}</div>` : `<div class="conn b-blue">${tx('جارٍ تحميل البيانات…','Loading data…')}</div>`;
   return `<div class="wrap portal">
@@ -822,18 +823,6 @@ function pCompetitors() {
 function emptyBox(t, d) { return `<div class="card empty"><b>${t}</b>${d}</div>`; }
 function setQ(sec, k, v) { state.q[sec] = state.q[sec] || {}; state.q[sec][k] = v; render(); }
 
-function pTasks() {
-  const q = state.q.task || {};
-  let list = Store.list('tasks').filter(t => (!q.type || t.assigneeType === q.type) && (!q.person || t.assignee === q.person) && (!q.status || t.status === q.status) && (!q.skill || t.skill === q.skill) && (!q.over || isOverdue(t)));
-  list.sort((a, b) => (a.status === 'done') - (b.status === 'done') || (a.due || '9').localeCompare(b.due || '9'));
-  const people = q.type === 'expert' ? Store.list('experts') : q.type === 'competitor' ? Store.list('competitors') : [];
-  return `<div class="ph"><div><h2>${tx('المهام','Tasks')}</h2><p>${tx('مهام الخبراء والمتسابقين والأمانة العامة، لكل مهمة مسؤول وموعد وحالة.','Tasks for experts, competitors and the Secretariat, each with an owner, due date and status.')}</p></div>${Store.canWrite ? `<button class="btn" onclick="openTask()">+ ${tx('إضافة مهمة','Add task')}</button>` : ''}</div>
-  ${filterBar('task', [`<select onchange="state.q.task=Object.assign(state.q.task||{},{type:this.value,person:''});render()"><option value="">${tx('كل المسؤولين','All owners')}</option><option value="expert" ${q.type === 'expert' ? 'selected' : ''}>${tx('الخبراء','Experts')}</option><option value="competitor" ${q.type === 'competitor' ? 'selected' : ''}>${tx('المتسابقون','Competitors')}</option><option value="secretariat" ${q.type === 'secretariat' ? 'selected' : ''}>${tx('الأمانة العامة','Secretariat')}</option></select>`,
-    people.length ? `<select onchange="setQ('task','person',this.value)"><option value="">${tx('كل الأشخاص','Everyone')}</option>${people.map(p => `<option value="${p.id}" ${q.person === p.id ? 'selected' : ''}>${dn(p)}</option>`).join('')}</select>` : '',
-    `<select onchange="setQ('task','skill',this.value)">${skillOpts(q.skill, 1)}</select>`, `<select onchange="setQ('task','status',this.value)"><option value="">${tx('كل الحالات','All statuses')}</option>${opt(TASK_STATUS, q.status)}</select>`,
-    `<label class="chk" style="align-items:center"><input type="checkbox" ${q.over ? 'checked' : ''} onchange="setQ('task','over',this.checked)" style="margin:0"> ${tx('المتأخرة فقط','Overdue only')}</label>`])}
-  ${list.length ? taskTable(list) : emptyBox(tx('لا توجد مهام','No tasks'), tx('أضف مهمة وحدد المسؤول عنها وموعد إنجازها.','Add a task with an owner and due date.'))}`;
-}
 function taskTable(list, compact) {
   return `<div class="tbl-wrap"><table><thead><tr><th>${tx('المهمة','Task')}</th>${compact ? '' : `<th>${tx('المسؤول','Owner')}</th>`}<th>${tx('المهارة','Skill')}</th><th>${tx('الموعد','Due')}</th><th>${tx('الحالة','Status')}</th>${compact ? '' : '<th></th>'}</tr></thead><tbody>
   ${list.map(t => `<tr><td><b>${esc(t.title)}</b>${t.desc ? `<div class="stat-l">${esc(t.desc)}</div>` : ''}</td>${compact ? '' : `<td>${esc(personName(t.assigneeType, t.assignee))}<div class="stat-l">${t.assigneeType === 'expert' ? tx('خبير','Expert') : t.assigneeType === 'competitor' ? tx('متسابق','Competitor') : tx('الأمانة العامة','Secretariat')}</div></td>`}<td>${t.skill || '—'}</td><td>${fmtDate(t.due)} ${isOverdue(t) ? `<span class="badge b-red">${tx('متأخرة','Overdue')}</span>` : ''}</td>
@@ -842,43 +831,6 @@ function taskTable(list, compact) {
 }
 async function setTaskStatus(id, v) { const t = Store.get('tasks', id); if (!t || t.status === v) return; await Store.put('tasks', id, Object.assign({}, t, { status: v })); }
 
-function pPerformance() {
-  const C = Store.list('competitors').filter(c => c.status !== 'withdrawn' && c.status !== 'ineligible');
-  const q = state.q.perf || {};
-  const sel = state.perfComp && Store.get('competitors', state.perfComp);
-  const list = C.filter(c => !q.skill || c.skill === q.skill);
-  let detail = '';
-  if (sel) {
-    const s = skill(sel.skill); const ev = Store.list('evals').filter(e => e.competitor === sel.id).sort((a, b) => (a.date || '').localeCompare(b.date || ''));
-    const le = ev[ev.length - 1];
-    detail = `<div class="card" style="margin-bottom:16px"><div class="ph" style="margin-bottom:8px"><div><h2 style="font-size:19px">${dn(sel)}</h2><p>${sel.skill} — ${esc(skName(s))}</p></div><div style="display:flex;gap:8px">${Store.canWrite ? `<button class="btn" onclick="openEval('${sel.id}')">+ ${tx('تسجيل تقييم','Record assessment')}</button>` : ''}<button class="btn sec" onclick="state.perfComp=null;render()">${tx('إغلاق','Close')}</button></div></div>
-      ${ev.length ? `${chartSvg(ev)}
-      ${le && s ? `<h3 style="margin:16px 0 4px">${tx('آخر تقييم حسب أقسام المعيار','Latest assessment by standard section')} <span class="stat-l">(${fmtDate(le.date)})</span></h3>${s.s.map((x, i) => { const v = (le.scores || [])[i]; return `<div class="bar-row"><div><b>${esc(L() === 'ar' ? x[1] : x[0])}</b><small>${tx('الوزن','Weight')} ${x[2]}%</small></div><div class="bar"><i style="width:${v || 0}%;background:${v >= 80 ? 'var(--green)' : v >= 60 ? 'var(--amber)' : 'var(--red)'}"></i></div><div class="pct">${v != null && v !== '' ? v + '%' : '—'}</div></div>`; }).join('')}` : ''}
-      <h3 style="margin:16px 0 8px">${tx('سجل التقييمات','Assessment log')}</h3>
-      <div class="tbl-wrap"><table><thead><tr><th>${tx('التاريخ','Date')}</th><th>${tx('النوع','Type')}</th><th>${tx('النتيجة الموزونة','Weighted score')}</th><th>${tx('الإنجاز ضمن الوقت','Within time')}</th><th>${tx('المقيّم','Assessor')}</th><th>${tx('ملاحظات','Notes')}</th><th></th></tr></thead><tbody>
-      ${ev.slice().reverse().map(e => `<tr><td>${fmtDate(e.date)}</td><td>${esc(lbl(EVAL_TYPES, e.type))}</td><td><b>${e.total}%</b> ${levelBadge(e.total)}</td><td>${e.onTime === 'yes' ? tx('نعم','Yes') : e.onTime === 'partial' ? tx('جزئيًا','Partly') : e.onTime === 'no' ? tx('لا','No') : '—'}</td><td>${esc(personName('expert', e.assessor))}</td><td>${esc(e.notes || '')}</td><td>${Store.canWrite ? `<button class="btn sec sm" onclick="delEval('${e.id}')">${tx('حذف','Delete')}</button>` : ''}</td></tr>`).join('')}
-      </tbody></table></div>` : emptyBox(tx('لا توجد تقييمات','No assessments'), tx('ابدأ باختبار تشخيصي لتحديد الفجوات ووضع الخطة الفردية.','Start with a diagnostic test to identify gaps and set an individual training plan.'))}</div>`;
-  }
-  return `<div class="ph"><div><h2>${tx('متابعة الأداء','Performance tracking')}</h2><p>${tx('تقييمات المتسابقين حسب أقسام المعيار المهني، والنتيجة الموزونة بأوزان كل قسم.','Competitor assessments by standard section, weighted by each section\'s share.')}</p></div></div>
-  ${detail}
-  ${filterBar('perf', [`<select onchange="setQ('perf','skill',this.value)">${skillOpts(q.skill, 1)}</select>`])}
-  ${list.length ? `<div class="tbl-wrap"><table><thead><tr><th>${tx('المتسابق','Competitor')}</th><th>${tx('المهارة','Skill')}</th><th>${tx('عدد التقييمات','Assessments')}</th><th>${tx('أول تقييم','First')}</th><th>${tx('آخر تقييم','Latest')}</th><th>${tx('التغير','Change')}</th><th>${tx('مستوى الجاهزية','Readiness')}</th></tr></thead><tbody>
-  ${list.map(c => { const ev = Store.list('evals').filter(e => e.competitor === c.id).sort((a, b) => (a.date || '').localeCompare(b.date || '')); const f = ev[0], l = ev[ev.length - 1]; const d = f && l && ev.length > 1 ? Math.round((l.total - f.total) * 10) / 10 : null;
-    return `<tr class="click" onclick="state.perfComp='${c.id}';render();scrollTo(0,0)"><td><b>${dn(c)}</b></td><td>${c.skill}</td><td>${ev.length}</td><td>${f ? f.total + '%' : '—'}</td><td>${l ? l.total + '%' : '—'}</td><td>${d != null ? `<b style="color:${d >= 0 ? 'var(--green)' : 'var(--red)'}">${d >= 0 ? '+' : ''}${d}</b>` : '—'}</td><td>${levelBadge(l ? l.total : null)}</td></tr>`; }).join('')}
-  </tbody></table></div>` : emptyBox(tx('لا يوجد متسابقون نشطون','No active competitors'), tx('أضف متسابقين أولًا من صفحة المتسابقين.','Add competitors first.'))}
-  <div class="note">${tx('النتيجة الموزونة = مجموع (درجة القسم × وزنه في المعيار). حدود الجاهزية مقترحة وتحتاج إلى اعتماد.','Weighted score = sum of (section score × section weight). Readiness thresholds are proposed and need approval.')}</div>`;
-}
-function chartSvg(ev) {
-  const W = 640, H = 200, p = 46; const n = ev.length;
-  const x = i => p + (n === 1 ? (W - 2 * p) / 2 : i * (W - 2 * p) / (n - 1)); const y = v => H - p - (v / 100) * (H - 2 * p);
-  const pts = ev.map((e, i) => `${x(i)},${y(e.total)}`).join(' ');
-  return `<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;direction:ltr" role="img">
-    ${[0, 60, 80, 100].map(v => `<line x1="${p}" x2="${W - p}" y1="${y(v)}" y2="${y(v)}" stroke="${v === 80 ? '#2b1e6e' : v === 60 ? '#a86a12' : '#e2e6e4'}" stroke-dasharray="${v === 60 || v === 80 ? '4 4' : ''}"/><text x="${p - 6}" y="${y(v) + 4}" font-size="11" text-anchor="end" fill="#5d6763">${v}</text>`).join('')}
-    <polyline points="${pts}" fill="none" stroke="#2b1e6e" stroke-width="2.5"/>
-    ${ev.map((e, i) => `<circle cx="${x(i)}" cy="${y(e.total)}" r="4.5" fill="#fff" stroke="#2b1e6e" stroke-width="2.5"><title>${esc(e.date)} — ${e.total}%</title></circle><text x="${x(i)}" y="${y(e.total) - 10}" font-size="11" text-anchor="middle" fill="#1c2321">${e.total}</text><text x="${x(i)}" y="${H - 10}" font-size="10" text-anchor="middle" fill="#5d6763">${esc((e.date || '').slice(5))}</text>`).join('')}
-  </svg>`;
-}
-async function delEval(id) { if (await confirmBox(tx('حذف هذا التقييم؟', 'Delete this assessment?'))) Store.del('evals', id); }
 
 /* ===== النوافذ ===== */
 function modal(title, body, foot) {
@@ -937,7 +889,7 @@ function histBlock(col, id) {
 async function addHist(col, id, reopen) { const y = +$('#h-year').value, pts = $('#h-pts').value; if (!y || pts === '') { toast(tx('أدخل السنة والنقاط', 'Enter year and points')); return; } const p = Store.get(col, id); const h = (p.history || []).concat([{ k: rid(), year: y, lvl: $('#h-lvl').value, pts: +pts, result: $('#h-res').value.trim() }]); await Store.put(col, id, Object.assign({}, p, { history: h })); window[reopen](id); }
 async function delHist(col, id, k) { const p = Store.get(col, id); await Store.put(col, id, Object.assign({}, p, { history: (p.history || []).filter(x => x.k !== k) })); (col === 'experts' ? openExpertProfile : openCompProfile)(id); }
 async function advance(id) { const c = Store.get('competitors', id); const i = COMP_STAGES.findIndex(s => s[0] === c.stage); if (i < 0 || i >= COMP_STAGES.length - 1) return; await Store.put('competitors', id, Object.assign({}, c, { stage: COMP_STAGES[i + 1][0] })); openCompProfile(id); }
-async function delPerson(col, id) { if ((col === 'competitors' || col === 'experts') && !(ROLE.admin && !ROLE.odOnly && !state.asOD && !state.asExpert)) { toast(tx('الحذف للممثل الفني فقط', 'Only the Technical Delegate can delete')); return; } if (await confirmBox(tx('حذف هذا السجل نهائيًا؟', 'Delete this record permanently?'))) { await Store.del(col, id); closeModal(); } }
+async function delPerson(col, id) { if ((col === 'competitors' || col === 'experts') && !(ROLE.admin && !ROLE.odOnly && !state.asOD && !state.asExpert)) { toast(tx('الحذف للممثل الفني فقط', 'Only the Technical Delegate can delete')); return; } if (await confirmBox(tx('حذف هذا السجل نهائيًا؟', 'Delete this record permanently?'))) { let n = 0; try { n = await Store.del(col, id); } catch (e) { return; } if (Store.mode === 'db' && !n) { toast(tx('تعذّر الحذف.', 'Could not delete.')); return; } Store.data[col] = (Store.data[col] || []).filter(x => x.id !== id); closeModal(); render(); } }
 
 function openTask(id, type, person) {
   const t = id ? Store.get('tasks', id) : { assigneeType: type || 'expert', assignee: person || '', status: 'todo', skill: person ? ((Store.get(type === 'competitor' ? 'competitors' : 'experts', person) || {}).skill || '') : '' };
@@ -965,32 +917,8 @@ async function submitTask(ev, id) {
   try { await Store.put('tasks', id || rid(), Object.assign({}, prev, d)); } catch (e) { return false; }
   closeModal(); toast(tx('تم حفظ المهمة', 'Task saved')); return false;
 }
-async function delTask(id) { closeModal(); if (await confirmBox(tx('حذف هذه المهمة؟', 'Delete this task?'))) Store.del('tasks', id); }
+async function delTask(id) { closeModal(); if (await confirmBox(tx('حذف هذه المهمة؟', 'Delete this task?'))) Store.del('tasks', id).catch(() => {}); }
 
-function openEval(cid) {
-  const c = Store.get('competitors', cid); const s = skill(c.skill);
-  const experts = Store.list('experts').filter(e => e.skill === c.skill);
-  modal(tx('تسجيل تقييم — ','Record assessment — ') + dn(c), `<form id="m-eval" onsubmit="return submitEval(event,'${cid}')" oninput="evalTotal()"><div class="form">
-    ${fld(tx('التاريخ','Date'), `<input name="date" type="date" required value="${todayISO()}">`, { req: 1 })}
-    ${fld(tx('نوع التقييم','Type'), `<select name="type">${opt(EVAL_TYPES, 'weekly')}</select>`)}
-    ${fld(tx('المقيّم','Assessor'), `<select name="assessor"><option value="">—</option>${experts.map(e => `<option value="${e.id}">${dn(e)}</option>`).join('')}</select>`)}
-    ${fld(tx('الإنجاز ضمن الوقت المحدد','Completed within time'), `<select name="onTime"><option value="">—</option><option value="yes">${tx('نعم','Yes')}</option><option value="partial">${tx('جزئيًا','Partly')}</option><option value="no">${tx('لا','No')}</option></select>`)}
-  </div>
-  <h3 style="margin:18px 0 6px">${tx('الدرجة لكل قسم من أقسام المعيار (0–100)','Score per standard section (0–100)')}</h3>
-  ${s.s.map((x, i) => `<div class="bar-row" style="grid-template-columns:1fr 90px 50px"><div><b>${esc(L() === 'ar' ? x[1] : x[0])}</b><small>${tx('الوزن','Weight')} ${x[2]}%</small></div><input class="sel-status" style="width:90px;padding:6px" type="number" min="0" max="100" name="s${i}" required><div class="pct stat-l">${x[2]}%</div></div>`).join('')}
-  <div class="card" style="margin-top:12px;display:flex;justify-content:space-between;align-items:center"><span>${tx('النتيجة الموزونة','Weighted score')}</span><b id="ev-total" style="font-size:22px">—</b></div>
-  <div class="form" style="margin-top:12px">${fld(tx('ملاحظات وإجراءات تصحيحية','Notes and corrective actions'), `<textarea name="notes"></textarea>`, { full: 1 })}</div>
-  <div style="margin-top:16px;display:flex;gap:8px"><button class="btn" type="submit">${tx('حفظ التقييم','Save assessment')}</button><button class="btn sec" type="button" onclick="closeModal()">${tx('إلغاء','Cancel')}</button></div></form>`);
-  window.__evalSkill = s;
-}
-function calcTotal(f, s) { let t = 0, ok = true; const sc = s.s.map((x, i) => { const v = f['s' + i].value; if (v === '') ok = false; const n = Math.max(0, Math.min(100, +v || 0)); t += n * x[2] / 100; return v === '' ? null : n; }); return { total: Math.round(t * 10) / 10, scores: sc, ok }; }
-function evalTotal() { const f = $('#m-eval'); if (!f) return; const r = calcTotal(f, window.__evalSkill); $('#ev-total').textContent = r.ok ? r.total + '%' : '—'; }
-async function submitEval(ev, cid) {
-  ev.preventDefault(); const f = ev.target; const r = calcTotal(f, window.__evalSkill);
-  const rec = { competitor: cid, skill: Store.get('competitors', cid).skill, date: f.date.value, type: f.type.value, assessor: f.assessor.value, onTime: f.onTime.value, notes: f.notes.value.trim(), scores: r.scores, total: r.total };
-  try { await Store.add('evals', rec); } catch (e) { return false; }
-  closeModal(); toast(tx('تم حفظ التقييم', 'Assessment saved')); return false;
-}
 
 /* ===== بيانات تجريبية ===== */
 async function seedDemo() {
@@ -1010,7 +938,7 @@ async function seedDemo() {
 }
 async function clearDemo() {
   if (!(await confirmBox(tx('حذف جميع السجلات التجريبية؟', 'Delete all demo records?')))) return;
-  for (const c of COLS) for (const x of Store.list(c).filter(r => r.demo)) await Store.del(c, x.id);
+  for (const c of COLS) for (const x of Store.list(c).filter(r => r.demo)) await Store.del(c, x.id).catch(() => {});
   toast(tx('حُذفت البيانات التجريبية', 'Demo data removed'));
 }
 
@@ -1273,7 +1201,7 @@ async function savePlan() {
   try { await Store.put('plans', id, Object.assign(body, { createdAt: prev.createdAt })); state.planId = id; p.id = id; p.dirty = false; toast(tx('تم حفظ الخطة', 'Plan saved')); render(); } catch (e) {}
 }
 async function leavePlan() { if (P().dirty && !(await confirmBox(tx('توجد تعديلات غير محفوظة. الخروج دون حفظ؟', 'Unsaved changes. Leave without saving?')))) return; state.planId = null; state.pdraft = null; render(); }
-async function deletePlanB() { if (!(await confirmBox(tx('حذف هذه الخطة وسجلات الحصر المرتبطة بها؟', 'Delete this plan and its availability records?')))) return; const id = state.planId; Store.list('readiness').filter(r => r.plan === id).forEach(r => Store.del('readiness', r.id)); await Store.del('plans', id); state.planId = null; state.pdraft = null; render(); }
+async function deletePlanB() { if (!(await confirmBox(tx('حذف هذه الخطة وسجلات الحصر المرتبطة بها؟', 'Delete this plan and its availability records?')))) return; const id = state.planId; Store.list('readiness').filter(r => r.plan === id).forEach(r => Store.del('readiness', r.id).catch(() => {})); try { await Store.del('plans', id); } catch (e) { return; } state.planId = null; state.pdraft = null; render(); }
 
 function planBuilder() {
   const p = P(); const tab = state.ptab || 'info'; const ed = Store.canWrite;
@@ -3908,7 +3836,7 @@ async function schDel(n, i) { const d = prepDoc(n); d.scheme.splice(i, 1); await
 async function prepSend(n) { const d = prepDoc(n); if (!d.proj) { toast(tx('ارفع مشروع الاختبار أولاً', 'Upload the Test Project first')); return; } if (!(d.scheme || []).length) { toast(tx('أضف مخطط الدرجات', 'Add the Marking Scheme')); return; } d.status = 'pending'; d.sentAt = todayISO(); await prepSave(n, d); await auditLog(n, 'إرسال متطلبات الاستعداد للمسابقة الوطنية'); toast(tx('أُرسلت للاعتماد', 'Sent')); render(); }
 
 /* ===== (ب) التدريب الكامل، (ج) التقييم النهائي، لوحة الساعات — 27 نوفمبر 2026 ===== */
-X_PAGES.splice(0, X_PAGES.length, 'xhome', 'xprofile', 'xcomps', 'xfinal', 'xstages', 'xtrain', 'xprep');
+X_PAGES.splice(0, X_PAGES.length, 'xhome', 'xprofile', 'xcomps', 'xstages', 'xtrain', 'xprep');
 function trSetG() { return flowGet('trset', { hours: 600, weeks: 13, finPass: 75 }); }
 const PH4 = [['found', 'التأسيس', 'Foundation', 25], ['build', 'البناء', 'Build', 40], ['sim', 'المحاكاة', 'Simulation', 30], ['ready', 'الجاهزية', 'Readiness', 5]];
 const phName = k => { const p = PH4.find(x => x[0] === k); return p ? tx(p[1], p[2]) : ''; };
@@ -4067,39 +3995,7 @@ state.finD = state.finD || {}; let finQ = Promise.resolve();
 function finDoc(n) { return flowGet(`fin__${n}`, { comp: '', file: null, from: '', days: 2, hours: '', judges: ['', '', ''], scheme: [], att: {}, marks: {}, status: 'draft' }); }
 function finCur(n) { if (!state.finD[n]) state.finD[n] = JSON.parse(JSON.stringify(finDoc(n))); return state.finD[n]; }
 function finQueue(n) { const snap = JSON.parse(JSON.stringify(finCur(n))); delete snap.id; finQ = finQ.then(() => Store.put('flow', `fin__${n}`, snap)); return finQ; }
-function finE(n, k, v, rr) { const d = finCur(n); d[k] = v; finQueue(n); if (rr) render(); }
 const finPct = (d, cid) => schScore(d.scheme || [], (d.marks || {})[cid] || {});
-function pXFinal() {
-  const H = xHead(tx('التقييم النهائي', 'Final evaluation'), tx('تنفيذ مشروع اختبار مسابقة سابقة كاملاً في ظروف تحاكي الواقع، بإشراف حضوري من الإدارة، لاعتماد الدرجة النهائية لكل متسابق.', 'A complete past Test Project under realistic competition conditions.')); if (!H) return noSkill();
-  const n = H.n, d = finCur(n), T = trainees(n), pass = +trSetG().finPass || 75, ed = d.status === 'draft' || d.status === 'ready';
-  const days = Math.max(2, +d.days || 2); const dayList = Array.from({ length: days }, (_, i) => i + 1);
-  const st = d.status === 'approved' ? `<span class="badge b-green">${tx('اعتُمدت النتيجة', 'Result approved')}</span>` : d.status === 'pending' ? `<span class="badge b-amber">${tx('بانتظار اعتماد الإدارة', 'Awaiting approval')}</span>` : `<span class="badge">${tx('قيد الإعداد', 'In preparation')}</span>`;
-  return H.html + `<div class="card"><div class="wk-h"><h3 style="margin:0">${tx('الإعداد', 'Set-up')}</h3>${st}</div><div class="form">
-    ${fld(tx('المسابقة المرجعية', 'Reference competition'), `<input value="${esc(d.comp || '')}" placeholder="${tx('مثال: شنغهاي 2026', 'e.g. Shanghai 2026')}" ${ed ? '' : 'disabled'} onchange="finE('${n}','comp',this.value)">`)}
-    ${fld(tx('تاريخ البدء', 'Start date'), `<input type="date" value="${esc(d.from || '')}" ${ed ? '' : 'disabled'} onchange="finE('${n}','from',this.value)">`)}
-    ${fld(tx('عدد الأيام (يومان على الأقل)', 'Days (min 2)'), `<input type="number" min="2" value="${esc(days)}" ${ed ? '' : 'disabled'} onchange="finE('${n}','days',Math.max(2,+this.value||2),1)">`)}
-    ${fld(tx('مدة مشروع الاختبار بالساعات', 'Test Project hours'), `<input type="number" min="1" value="${esc(d.hours || '')}" ${ed ? '' : 'disabled'} onchange="finE('${n}','hours',this.value)">`)}
-    ${[0, 1, 2].map(i => fld(tx(`المحكّم ${i + 1}`, `Judge ${i + 1}`), `<input value="${esc((d.judges || [])[i] || '')}" placeholder="${i === 0 ? tx('خبير المهارة', 'Skill expert') : tx('محكّم من الصناعة أو مهارة قريبة', 'Industry or related-skill judge')}" ${ed ? '' : 'disabled'} onchange="finJ('${n}',${i},this.value)">`)).join('')}
-  </div>
-    <div class="task"><span>${tx('ملف مشروع الاختبار', 'Test Project file')} ${d.file ? '· ' + fileLink(d.file) : ''}</span>${ed ? `<span style="display:flex;gap:6px;align-items:center"><input type="file" id="fin-f" accept=".zip,.rar,.7z,.pdf"><button class="btn sec sm" onclick="finFile('${n}')">${tx('رفع', 'Upload')}</button></span>` : ''}</div>
-    <div class="task"><span>${tx('مخطط الدرجات', 'Marking Scheme')} <span class="stat-l">(${(d.scheme || []).length} ${tx('بند', 'aspects')} · ${tx('المجموع', 'total')} ${(d.scheme || []).reduce((a, b) => a + (+b.max || 0), 0)})</span></span>${ed ? `<button class="btn sec sm" onclick="schOpen({k:'fin',n:'${n}'})">${tx('تحرير', 'Edit')}</button>` : ''}</div>
-    <p class="stat-l" style="margin-top:6px">${tx(`المستوى المستهدف: ${pass}% من درجات المشروع (يعادل 700 على مقياس WorldSkills).`, `Target: ${pass}% of the project marks (equivalent to 700).`)}</p></div>
-  ${T.length ? `<div class="card" style="margin-top:16px"><h3>${tx('الحضور اليومي', 'Daily attendance')}</h3><div class="tbl-wrap"><table class="bq-tbl"><thead><tr><th>${tx('المتسابق', 'Competitor')}</th>${dayList.map(i => `<th>${tx('اليوم', 'Day')} ${i}</th>`).join('')}</tr></thead><tbody>${T.map(c => `<tr><td>${esc(c.nameAr)}</td>${dayList.map(i => `<td><input type="checkbox" style="width:20px;height:20px" ${((d.att || {})[c.id] || {})[i] ? 'checked' : ''} ${d.status === 'approved' ? 'disabled' : ''} onchange="finAtt('${n}','${c.id}',${i},this.checked)"></td>`).join('')}</tr>`).join('')}</tbody></table></div></div>
-  <div class="card" style="margin-top:16px"><h3>${tx('الدرجات والنتيجة', 'Scores and result')}</h3><div class="tbl-wrap"><table class="bq-tbl"><thead><tr><th>${tx('المتسابق', 'Competitor')}</th><th>${tx('الدرجة', 'Score')}</th><th>${tx('النتيجة', 'Result')}</th><th></th></tr></thead><tbody>
-    ${T.map(c => { const p = finPct(d, c.id); return `<tr><td><b>${esc(c.nameAr)}</b></td><td class="num">${p == null ? '—' : p + '%'}</td><td>${p == null ? '—' : p >= pass ? `<span class="badge b-green">${tx('يبلغ المستوى المستهدف (700)', 'Reaches the target (700)')}</span>` : `<span class="badge b-red">${tx('لم يبلغ المستوى المستهدف', 'Below the target')}</span>`}</td><td>${d.status !== 'approved' && d.status !== 'pending' && (d.scheme || []).length ? `<button class="btn sm" onclick="finMark('${n}','${c.id}')">${tx('رصد الدرجات', 'Enter marks')}</button>` : ''}</td></tr>`; }).join('')}</tbody></table></div>
-    <div style="margin-top:12px">${(d.status === 'draft' || d.status === 'ready') && T.every(c => finPct(d, c.id) != null) ? `<button class="btn" onclick="finSend('${n}')">${tx('إرسال النتيجة للاعتماد', 'Send the result for approval')}</button>` : ''}${d.status === 'pending' && isAdminView() ? `<button class="btn" onclick="finDecide('${n}',true)">${tx('اعتماد النتيجة', 'Approve')}</button> <button class="btn sec" onclick="finDecide('${n}',false)">${tx('إعادة', 'Return')}</button>` : ''}</div></div>` : `<div class="card" style="margin-top:16px">${emptyBox(tx('لا يوجد متسابقون مفعّلون', 'No activated competitors'), '')}</div>`}`;
-}
-function finJ(n, i, v) { const d = finCur(n); d.judges = (d.judges || ['', '', '']).slice(); d.judges[i] = v; finQueue(n); }
-async function finFile(n) { const f = document.getElementById('fin-f').files[0]; if (!f) return; try { finCur(n).file = await upAsset(f); await finQueue(n); render(); } catch (e) { toast(tx('تعذّر رفع الملف', 'Upload failed')); } }
-async function finAtt(n, cid, i, v) { const d = finCur(n); d.att = d.att || {}; d.att[cid] = Object.assign({}, d.att[cid] || {}); if (v) d.att[cid][i] = 1; else delete d.att[cid][i]; await finQueue(n); }
-function finMark(n, cid) {
-  const d = finCur(n), c = Store.get('competitors', cid), m = (d.marks || {})[cid] || {}; const J = (d.judges || []).map((j, i) => j || tx(`المحكّم ${i + 1}`, `Judge ${i + 1}`));
-  modal(tx('رصد الدرجات', 'Enter marks') + ' — ' + esc(c.nameAr), `<div style="max-height:58vh;overflow:auto">${(d.scheme || []).map(a => `<div class="xl"><span>${esc(a.desc)} <span class="stat-l">(${a.type === 'J' ? tx('حكم 0–3', 'Judgement 0–3') : tx('قياس', 'Measurement')} · ${a.max})</span></span>${a.type === 'J' ? `<span style="display:flex;gap:4px">${[0, 1, 2].map(i => `<select class="sel-status fm-a" title="${esc(J[i])}" data-a="${a.id}" data-j="${i}">${['', 0, 1, 2, 3].map(v => `<option value="${v}" ${String(((m[a.id] || [])[i]) ?? '') === String(v) ? 'selected' : ''}>${v}</option>`).join('')}</select>`).join('')}</span>` : `<input class="sel-status fm-a" data-a="${a.id}" type="number" min="0" max="${a.max}" step="0.25" style="width:80px" value="${esc(m[a.id] ?? '')}">`}</div>`).join('')}</div><p class="stat-l">${tx('بنود الحكم المهني: درجة كل محكّم من الثلاثة بالترتيب:', 'Judgement marks: enter each of the three judges\' scores in order:')} ${J.map(esc).join('، ')}</p>`,
-    `<button class="btn sec" onclick="closeModal()">${tx('إلغاء', 'Cancel')}</button><button class="btn" onclick="finMarkSave('${n}','${cid}')">${tx('حفظ', 'Save')}</button>`);
-}
-async function finMarkSave(n, cid) { const d = finCur(n); const m = {}; document.querySelectorAll('.fm-a').forEach(e => { const a = e.dataset.a; if (e.dataset.j != null) { m[a] = m[a] || ['', '', '']; m[a][+e.dataset.j] = e.value === '' ? '' : +e.value; } else if (e.value !== '') m[a] = +e.value; }); d.marks = Object.assign({}, d.marks || {}, { [cid]: m }); closeModal(); await finQueue(n); render(); }
-async function finSend(n) { const d = finCur(n); d.status = 'pending'; d.sentAt = todayISO(); await finQueue(n); await auditLog(n, 'إرسال نتيجة التقييم النهائي للاعتماد'); render(); }
-async function finDecide(n, ok) { const d = finCur(n); d.status = ok ? 'approved' : 'draft'; if (ok) d.approvedAt = todayISO(); await finQueue(n); await auditLog(n, ok ? 'اعتماد نتيجة التقييم النهائي' : 'إعادة نتيجة التقييم النهائي للخبير'); render(); }
 function compFinal(c) { return compMeasure(c); const n = c.skill, d = finDoc(n); if (!c.activated || (!d.from && d.status !== 'approved')) return ''; const pass = +trSetG().finPass || 75; const p = finPct(d, c.id);
   return `<div class="card" style="margin-top:16px"><h3>${tx('التقييم النهائي', 'Final evaluation')}</h3>${d.status === 'approved' && p != null ? `<div class="conn ${p >= pass ? 'b-green' : 'b-red'}">${tx(`درجتك ${p}%`, `Your score: ${p}%`)} — ${p >= pass ? tx('بلغت المستوى المستهدف (700).', 'You reached the target (700).') : tx(`لم تبلغ المستوى المستهدف (${pass}%).`, `Below the target (${pass}%).`)}</div>` : `<p>${tx('الموعد:', 'Date:')} ${d.from ? fmtDate(d.from) : '—'} · ${Math.max(2, +d.days || 2)} ${tx('أيام', 'days')}${d.comp ? ' · ' + esc(d.comp) : ''}</p>`}</div>`; }
 const _pageTrack3 = pageTrack;
@@ -4748,7 +4644,7 @@ function admTraining() {
   let body = '';
   if (T.cur === 'hours') { state.trNoSet = true; body = stripPh(pTrDash()); state.trNoSet = false; }
   else { const n = state.trSel || '05'; state.flowSkill = n; const sel = `<div class="toolbar"><select class="sel-status" onchange="state.trSel=this.value;state.trD={};state.finD={};render()">${allSk().map(s => { const st = T.cur === 'prog' ? trDoc(s.n).status : finDoc(s.n).status; const lb = st === 'approved' ? ' ✓' : st === 'pending' ? ' ●' : ''; return `<option value="${s.n}" ${n === s.n ? 'selected' : ''}>${s.n} — ${esc(skName(s))}${lb}</option>`; }).join('')}</select><span class="stat-l">${tx('● بانتظار الاعتماد · ✓ معتمد', '● pending · ✓ approved')}</span></div>`;
-    if (T.cur === 'prog') { state.trRO = true; try { body = sel + pTrain(); } finally { state.trRO = false; } } else body = sel + stripPh(pXFinal()); }
+    if (T.cur === 'prog') { state.trRO = true; try { body = sel + pTrain(); } finally { state.trRO = false; } } }
   return admHead(tx('التدريب والتقييم', 'Training & evaluation'), tx('ساعات التدريب الفعلية، والبرامج التدريبية واعتمادها، والتقييم النهائي ونتائجه.', 'Hours, programmes and final evaluation.')) + T.html + body;
 }
 /* ---------- 5. المسابقة الوطنية ---------- */
@@ -5224,7 +5120,7 @@ function ptSkills(ev) { const d = partDoc(ev); let L = evRows(ev).filter(r => r.
 function ptExpOf(ev, k) { const x = partDoc(ev).skills[k] || {}; return x.expert && x.expert.name ? x.expert : defExpert(k); }
 const ptDelOk = () => !!(ROLE.admin && !ROLE.odOnly && !state.asOD && !state.asExpert && Store.canWrite);
 async function ptHistEx(cid) { const c = Store.get('competitors', cid); if (!c || !ptDelOk()) return; if (!(await confirmBox(tx(`استبعاد ${c.nameAr || ''}؟ يخرج من قائمة المتسابقين، ولا يرى عند الدخول إلا رسالة الاعتذار، ويُحذف حسابه بعد 30 يوماً.`, `Exclude ${c.nameEn || c.nameAr || ''}?`)))) return; const rec = Object.assign({}, c, { status: 'excluded', exAt: today0(), exStage: 'program' }); delete rec.id; await Store.put('competitors', cid, rec); const L = Store.data.competitors || [], i = L.findIndex(x => x.id === cid); if (i >= 0) L[i] = Object.assign({ id: cid }, rec); await auditLog(c.skill || '—', `استبعاد ${c.nameAr || cid} من المشاركات السابقة`); render(); }
-async function ptHistDel(cid) { const c = Store.get('competitors', cid); if (!c || !ptDelOk()) return; if (!(await confirmBox(tx(`حذف ${c.nameAr || ''} نهائياً؟ تُحذف بياناته من الموقع ويُلغى حسابه، ويبقى اسمه ونتيجته في قائمة المسابقة.`, `Delete ${c.nameEn || c.nameAr || ''} permanently?`)))) return; await Store.del('competitors', cid); Store.data.competitors = (Store.data.competitors || []).filter(x => x.id !== cid); await auditLog(c.skill || '—', `حذف ${c.nameAr || cid} نهائياً من المشاركات السابقة`); render(); }
+async function ptHistDel(cid) { const c = Store.get('competitors', cid); if (!c || !ptDelOk()) return; if (!(await confirmBox(tx(`حذف ${c.nameAr || ''} نهائياً؟ تُحذف بياناته من الموقع ويُلغى حسابه، ويبقى اسمه ونتيجته في قائمة المسابقة.`, `Delete ${c.nameEn || c.nameAr || ''} permanently?`)))) return; let n = 0; try { n = await Store.del('competitors', cid); } catch (e) { return; } if (Store.mode === 'db' && !n) { toast(tx('تعذّر الحذف.', 'Could not delete.')); return; } Store.data.competitors = (Store.data.competitors || []).filter(x => x.id !== cid); await auditLog(c.skill || '—', `حذف ${c.nameAr || cid} نهائياً من المشاركات السابقة`); render(); }
 const ptEnded = ev => { const E = evList().find(e => e.id === ev); return !!E && (E.end || E.start || '9') < todayISO(); };
 function ptCands(ev, k) { if (ptEnded(ev)) return []; const I = ptInfo(ev, k); const rm = ((partDoc(ev).skills[k] || {}).rm) || {}; return I && !I.jr ? ptTrainees(k).map(c => Object.assign({ c }, candScores(k, c.id))).filter(o => !(rm[o.c.id] && rm[o.c.id].st === 'ok')).sort((a, b) => (b.fin ?? -1) - (a.fin ?? -1)) : []; }
 function ptMains(ev, k) { const x = partDoc(ev).skills[k] || {}; return (x.sel || []).length + (x.manual || []).filter(m => m.sel).length; }
