@@ -631,9 +631,7 @@ function pageSkill(n) {
 /* ===== التسجيل ===== */
 
 /* round 50: each label is tied to its field (for / id) for screen readers; nothing visible changes */
-let FLD_N = 0;
-function fldLink(inner) { const m = /<(input|select|textarea)\b([^>]*)>/i.exec(inner || ''); if (!m || /type="(checkbox|radio|hidden)"/i.test(m[2])) return [inner, '']; const id = /\sid="([^"]+)"/.exec(m[2]); if (id) return [inner, id[1]]; const nid = 'fld-' + (++FLD_N); return [inner.slice(0, m.index) + `<${m[1]} id="${nid}"` + inner.slice(m.index + m[1].length + 1), nid]; }
-function fld(label, inner, opts = {}) { const [inn, fid] = fldLink(inner); inner = inn; return `<div class="fld ${opts.full ? 'full' : ''}"><label${fid ? ` for="${fid}"` : ''}>${label}${opts.req ? ' <span class="req">*</span>' : ''}</label>${inner}${opts.hint ? `<div class="hint">${opts.hint}</div>` : ''}</div>`; }
+function fld(label, inner, opts = {}) { return `<div class="fld ${opts.full ? 'full' : ''}"><label>${label}${opts.req ? ' <span class="req">*</span>' : ''}</label>${inner}${opts.hint ? `<div class="hint">${opts.hint}</div>` : ''}</div>`; }
 function formData(form) {
   const o = {}; new FormData(form).forEach((v, k) => o[k] = typeof v === 'string' ? v.trim() : v);
   form.querySelectorAll('input[type=checkbox]').forEach(c => o[c.name] = c.checked);
