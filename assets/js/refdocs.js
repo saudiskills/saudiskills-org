@@ -149,17 +149,7 @@
     return `<div class="rd">
     <div class="cp-top"><div><h2>${tx('وثائق منظمة المهارات والاجتماعات', 'Skills Organisation & Meetings Documents')}</h2></div>
       <div class="cp-tools"><label class="cp-search"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true" style="color:var(--muted)"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-3.5-3.5"></path></svg><input type="search" id="rd-q" value="${esc(S.q)}" placeholder="${tx('ابحث في العناوين والملاحظات والمرفقات', 'Search titles, notes and attachments')}" aria-label="${tx('بحث', 'Search')}" oninput="rfdQ(this.value)"></label>${isTD() ? `${!A.length ? `<label class="btn sec" style="cursor:pointer">${tx('استيراد', 'Import')}<input type="file" webkitdirectory multiple style="display:none" onchange="rfdImport(this)"></label>` : ''}<button type="button" class="btn" onclick="rfdEdit()">+ ${tx('إضافة وثيقة', 'Add document')}</button>` : ''}</div></div>
-    <div class="rd-k">
-      <div class="card"><span class="stat-l">${tx('إجمالي الوثائق', 'Documents')}</span><span class="stat">${A.length} <small>/ ${nG} ${tx('فعاليات', 'events')}</small></span><small>${A.reduce((a, r) => a + (r.files || []).length, 0)} ${tx('مرفقاً محفوظاً', 'attachments stored')}</small></div>
-      <div class="card"><span class="stat-l">${tx('أُضيف خلال 7 أيام', 'Added in the last 7 days')}</span><span class="stat" style="color:var(--green)">${wk.length}</span><small>${wk.length ? tx('آخرها: ', 'Latest: ') + esc(titleOf(wk[0])) + ' — ' + esc(grpN(wk[0].ev || '')) : ''}</small></div>
-      <div class="card"><span class="stat-l">${tx('مطلوب إجراء', 'Action due')}</span><span class="stat" style="color:var(--amber)">${act.length}</span><small>${act.length && act[0].due ? tx('أقربها: ', 'Next: ') + esc(act[0].due) : ''}</small></div>
-      <div class="card"><span class="stat-l">${tx('الشؤون المالية', 'Financial')}</span><span class="stat" style="color:var(--ink)">${cnt('fin')}</span><small>${tx('فواتير وإيصالات وتسويات', 'Invoices, receipts and settlements')}</small></div>
-    </div>
-    <div class="rd-cats"><label class="chip ${S.cat === 'all' ? 'on' : ''}" onclick="rfdSet('cat','all')">${tx('الكل', 'All')} <i>${A.length}</i></label>${CATS.map(c => `<label class="chip ${S.cat === c[0] ? 'on' : ''}" onclick="rfdSet('cat','${c[0]}')">${tx(c[1], c[2])} <i>${cnt(c[0])}</i></label>`).join('')}</div>
     <div class="rd-f">
-      <select aria-label="${tx('الفعالية', 'Event')}" onchange="rfdSet('ev',this.value)">${opt('all', S.ev, tx('كل الفعاليات', 'All events'))}${ids.filter(id => A.some(r => (r.ev || '') === id)).map(id => opt(id, S.ev, grpN(id))).join('')}</select>
-      <select aria-label="${tx('السنة', 'Year')}" onchange="rfdSet('yr',this.value)">${opt('all', S.yr, tx('كل السنوات', 'All years'))}${yrs.map(y => opt(y, S.yr, y)).join('')}</select>
-      <select aria-label="${tx('المصدر', 'Source')}" onchange="rfdSet('src',this.value)">${opt('all', S.src, tx('كل المصادر', 'All sources'))}${Object.keys(SRC).map(k => opt(k, S.src, tx(...SRC[k]))).join('')}</select>
       <span class="rd-vw"><label class="chip ${S.view === 'ev' ? 'on' : ''}" onclick="rfdSet('view','ev')">${tx('حسب الفعالية', 'By event')}</label><label class="chip ${S.view === 'tl' ? 'on' : ''}" onclick="rfdSet('view','tl')">${tx('خط زمني', 'Timeline')}</label></span>
     </div>
     ${body}</div>`;
