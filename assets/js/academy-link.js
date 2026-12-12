@@ -12,7 +12,7 @@
   const LB = () => T(LABEL_AR, 'Saudi Skills Academy');
   /* المهارات التي لها أكاديمية في الموقع، وصفحة كل منها. تُضاف مهارة جديدة بسطر هنا وصفحتها. */
   const PAGES = { '05': '/academy.html', '17': '/academy-17.html', '39': '/academy-39.html', '58': '/academy-58.html' };
-  const NAMES_AR = { '05': 'الرسم الهندسي الميكانيكي بالحاسب', '17': 'تقنيات الويب', '39': 'إدارة أنظمة شبكات تقنية المعلومات', '58': 'البناء الرقمي' };
+  const NAMES_AR = { '05': 'التصميم الميكانيكي بالحاسب الآلي', '17': 'تقنيات الويب', '39': 'إدارة أنظمة شبكات تقنية المعلومات', '58': 'البناء الرقمي' };
   const NAMES_EN = { '05': 'Mechanical Engineering CAD', '17': 'Web Technologies', '39': 'IT Network Systems Administration', '58': 'Digital Construction' };
   const NM = s => T(NAMES_AR[s] || '', NAMES_EN[s] || NAMES_AR[s] || '');
   const SK = Object.keys(PAGES).sort();   /* ترتيب نصي: «05» ثم «17» ثم «39» ثم «58» */

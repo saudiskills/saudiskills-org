@@ -965,7 +965,8 @@ $('#ws').innerHTML=W.map((r,i)=>`<tr class="${i<2?'hi':''}"><td>${r[0]}</td><td>
 const esc=s=>s.replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
 $('#subs').innerHTML=SUBS.map(s=>`<details><summary><div><bdi>${s.id}</bdi> · <bdi dir="ltr">${esc(s.n)}</bdi></div><span>${f(s.got)} / ${f(s.max)}</span></summary><table><tbody>${s.a.map(a=>`<tr><td class="num">${a[0]}</td><td dir="ltr" style="text-align:left">${esc(a[4])}${a[5]?`<div class="cm">${esc(a[5])}</div>`:''}</td><td class="num">${f(a[1])}</td><td class="st ${a[3]?'n':a[2]>=a[1]?'o':'x'}">${a[3]?'لم يُنفَّذ':a[2]>=a[1]?'محقق':a[2]>0?'جزئي':'خطأ'}</td></tr>`).join('')}</tbody></table></details>`).join('');
 const UN=null;
-if(UN)document.querySelector('#units').innerHTML=UN.map((u,i)=>`<details class="un"${i?'':' open'}><summary><div><b>${u[0]}</b>${u[1]}</div><span>${u[2]} h</span></summary><div class="in"><h4>الدروس</h4><ul>${u[3].map(x=>`<li>${x}</li>`).join('')}</ul>${u[4].length?`<h4>التمارين</h4><table><tbody>${u[4].map(e=>`<tr><td>${e[0]}</td><td>${e[1]}</td><td class="num">${e[2]}</td></tr>`).join('')}</tbody></table>`:''}</div></details>`).join('');
+function arCnt(n,w,g){const F={h:['ساعة','ساعتان','ساعتين','ساعات','ساعة','ساعة واحدة'],b:['بند','بندان','بندين','بنود','بنداً','بند واحد']}[w];return n===1?F[5]:n===2?F[g?2:1]:`${n} ${n>=3&&n<=10?F[3]:F[4]}`}
+if(UN)document.querySelector('#units').innerHTML=UN.map((u,i)=>`<details class="un"${i?'':' open'}><summary><div><b>${u[0]}</b>${u[1]}</div><span>${arCnt(u[2],'h')}</span></summary><div class="in"><h4>الدروس</h4><ul>${u[3].map(x=>`<li>${x}</li>`).join('')}</ul>${u[4].length?`<h4>التمارين</h4><table><tbody>${u[4].map(e=>`<tr><td>${e[0]}</td><td>${e[1]}</td><td class="num">${e[2]}</td></tr>`).join('')}</tbody></table>`:''}</div></details>`).join('');
 
 (function(){const L1=[...document.querySelectorAll('#phase1 .ls')],t=document.querySelector('#lt1');
  t.innerHTML=L1.map((l,i)=>`<button class="${i?'':'on'}" data-l="${l.dataset.l}"><b>${l.dataset.l}</b>${l.querySelector('h2').textContent.split(': ')[1]}</button>`).join('');
@@ -1023,7 +1024,7 @@ function calc(){let tot=0,done=0,n=0;ASPc.forEach((g,gi)=>{let gs=0,gm=0;g[2].fo
    const tg=mk.querySelector(`.tg[data-id="${id}"]`);if(tg)tg.querySelectorAll('button').forEach(b=>b.classList.toggle('on',M[id]!=null&&+b.dataset.v===M[id]));});
   mk.querySelector(`[data-g="${gi}"]`).textContent=nf(gs)+' / '+gm;tot+=gs});
  document.querySelector('#mt').textContent=nf(tot);const r=document.querySelector('#mr');
- r.textContent=done<n?`أُدخل ${done} من ${n} بنداً`:(tot>=thr?'مجتاز':'غير مجتاز');r.className=done<n?'':(tot>=thr?'ok':'no');
+ r.textContent=done<n?`أُدخل ${done} من ${arCnt(n,'b',1)}`:(tot>=thr?'مجتاز':'غير مجتاز');r.className=done<n?'':(tot>=thr?'ok':'no');
  document.querySelectorAll('.thr').forEach(x=>x.textContent=thr);thrI.value=thr}
 const mk=document.querySelector('#mk');
 mk.addEventListener('click',e=>{const hs=e.target.closest('.hs');if(hs){const z=document.querySelector('#zoom');z.querySelector('img').src=hs.dataset.s;z.hidden=false;return}const h=e.target.closest('.hw');if(h){const r=document.querySelector(`[data-hr="${h.dataset.h}"]`);r.hidden=!r.hidden;return}
@@ -1035,6 +1036,7 @@ mk.addEventListener('keydown',e=>{if(e.key!=='Enter'||!e.target.matches('input')
 mc.onchange=()=>{document.querySelector('#mss').textContent='';drawM()};
 thrI.onchange=()=>{thr=Math.max(0,Math.min(100,+thrI.value||0));LSs('thr',thr);calc()};
 document.querySelector('#ms').onclick=()=>{const sc=parseFloat(document.querySelector('#mt').textContent)||0;if(sc===0&&!confirm('لم تُدخل أي بند، والدرجة صفر. هل تحفظها؟'))return;LSs('ptr_'+mc.selectedIndex+'_'+PH,{sc,pass:sc>=thr,t:keepT('ptr_'+mc.selectedIndex+'_'+PH,ptS(mc.selectedIndex,PH))});document.querySelector('#mss').textContent='تم الحفظ';document.querySelector('#mss').className='st ok';if(window.acadRefresh)acadRefresh()};
+document.querySelector('#mpS').value=PH;
 document.querySelector('#mpS').onchange=e=>{PH=+e.target.value;ASPc=ASPS[PH];document.querySelector('#mph').textContent=PH;document.querySelector('.dl').hidden=PH!==2;drawM()};
 drawM();
 const dlS=document.querySelector('#mss');
@@ -1091,8 +1093,8 @@ const FT=ACAD.FT;
     const cell=box.querySelector(`[data-m="${id}"]`);if(cell){cell.textContent=r==null?'':(r.re?'إعادة تقييم':nf(r.m));cell.className='gt'+(r&&r.re?' re':'');
      box.querySelector(`[data-row="${id}"]`).classList.toggle('un',r==null||!!r.re);const dv=box.querySelector(`[data-dv="${id}"]`);if(dv){dv.textContent=r&&r.d!=null?'Δ '+r.d.toFixed(2)+'%':'';dv.className='dv'+(r?(r.m>=a.m-1e-9?' ok':' no'):'')}}});
    tot+=gs;const g=box.querySelector(`[data-g="${si}"]`);if(g)g.textContent=nf(gs)+' / '+nf(gm)});
-  $('#fkp').innerHTML=T.crit.map(c=>{const p=per[c[0]]||[0,0,0,0];return `<div data-c="${c[0]}" class="${c[0]===cur?'on':''}"><b>${nf(p[0])}<i> / ${nf(c[3])}</i></b><span>${c[0]} · ${esc(c[1])}</span><em>${p[2]} من ${p[3]} بنداً</em></div>`}).join('');
-  {const TM=T.subs.reduce((a,x)=>a+x.a.reduce((b,y)=>b+y.m,0),0);if(TM>0)tot=tot/TM*100}$('#fmt').textContent=nf(tot);const r=$('#fmr');r.textContent=done<n?`أُدخل ${done} من ${n} بنداً`:(tot>=85?'جاهز للترشيح':'دون 85%');r.className=done<n?'':(tot>=85?'ok':'no')}
+  $('#fkp').innerHTML=T.crit.map(c=>{const p=per[c[0]]||[0,0,0,0];return `<div data-c="${c[0]}" class="${c[0]===cur?'on':''}"><b>${nf(p[0])}<i> / ${nf(c[3])}</i></b><span>${c[0]} · ${esc(c[1])}</span><em>${p[2]} من ${arCnt(p[3],'b',1)}</em></div>`}).join('');
+  {const TM=T.subs.reduce((a,x)=>a+x.a.reduce((b,y)=>b+y.m,0),0);if(TM>0)tot=tot/TM*100}$('#fmt').textContent=nf(tot);const r=$('#fmr');r.textContent=done<n?`أُدخل ${done} من ${arCnt(n,'b',1)}`:(tot>=85?'جاهز للترشيح':'دون 85%');r.className=done<n?'':(tot>=85?'ok':'no')}
  box.addEventListener('click',e=>{const h=e.target.closest('.hw');if(h){modal(h.dataset.h);return}
   const b=e.target.closest('.tg button');if(!b)return;const id=b.parentNode.dataset.id;R[id]=+b.dataset.v;b.parentNode.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));save();calc()});
  box.addEventListener('change',e=>{const t=e.target,id=t.dataset.id;if(!id)return;

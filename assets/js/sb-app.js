@@ -371,7 +371,7 @@
     state.ssU.loading = true;
     const [u, l] = await Promise.all([sb.rpc('account_list'), role() === 'admin' ? sb.from('role_log').select('*').order('at', { ascending: false }).limit(80) : Promise.resolve({ data: [] })]);
     if (u.error) toast(tx('تعذّر تحميل المستخدمين', 'Could not load users') + ' (' + u.error.message + ')');
-    state.ssU.list = Array.isArray(u.data) ? u.data : []; state.ssU.log = l.data || []; state.ssU.loading = false; scheduleRender();
+    state.ssU.list = Array.isArray(u.data) ? u.data : []; state.ssU.err = !!u.error; state.ssU.log = l.data || []; state.ssU.loading = false; scheduleRender();
   }
   const skOpts = (sel, multi, name) => `<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:6px 14px;max-height:240px;overflow:auto">${allSk().map(s => `<label style="display:flex!important;flex-direction:row!important;align-items:center;gap:8px;font-weight:400;font-size:13.5px;margin:0"><input style="width:16px;height:16px;flex:none" type="${multi ? 'checkbox' : 'radio'}" name="${name || 'ssk'}" value="${s.n}" ${sel.includes(s.n) ? 'checked' : ''}><span>${s.n} ${esc(skName(s))}</span></label>`).join('')}</div>`;
   const uStatus = u => !u.active ? 'off' : u.must_change ? ((Date.now() - new Date(u.temp_set_at).getTime()) / 36e5 > TEMP_H ? 'exp' : 'wait') : 'on';
@@ -391,8 +391,9 @@
     if (!state.ssU.list && !state.ssU.loading) loadUsers();
     const S = state.ssU, U = S.list || [], F = filtered();
     const byEmail = new Set(U.map(u => (u.email || '').toLowerCase()));
-    const sugE = od ? [] : Store.list('experts').filter(e => e.status === 'approved' && e.email && !byEmail.has(e.email.toLowerCase()));
-    const sugC = od ? [] : Store.list('competitors').filter(c => needsAcc(c) && !byEmail.has(c.email.toLowerCase()));
+    const ready = !!S.list && !S.loading && !S.err;
+    const sugE = od || !ready ? [] : Store.list('experts').filter(e => e.status === 'approved' && e.email && !byEmail.has(e.email.toLowerCase()));
+    const sugC = od || !ready ? [] : Store.list('competitors').filter(c => needsAcc(c) && !byEmail.has(c.email.toLowerCase()));
     const myId = A.session && A.session.user.id;
     const roleCell = u => u.role === 'viewer' ? esc(u.title || uRoleL('viewer')) : rl(u.role);
     const skCell = u => u.role === 'expert' || u.role === 'assoc' || u.role === 'competitor' ? esc((u.skills || []).join('، ') || (u.role === 'competitor' ? ((Store.get('competitors', u.cid) || {}).skill || '') : '')) || '—' : '—';

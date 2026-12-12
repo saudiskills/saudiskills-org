@@ -2,6 +2,24 @@
 <html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>المهارات السعودية | Saudi Skills</title>
 <meta name="description" content="المهارات السعودية — الأمانة العامة للمسابقات الوطنية للمهارات: المهارات المستهدفة، والتسجيل للمتسابقين والخبراء، والاستعداد لمسابقات WorldSkills الخليجية والآسيوية والعالمية.">
+<link rel="canonical" href="https://saudiskills.org/">
+<meta property="og:type" content="website">
+<meta property="og:locale" content="ar_SA">
+<meta property="og:site_name" content="المهارات السعودية">
+<meta property="og:title" content="المهارات السعودية | Saudi Skills">
+<meta property="og:description" content="المهارات السعودية — الأمانة العامة للمسابقات الوطنية للمهارات: المهارات المستهدفة، والتسجيل للمتسابقين والخبراء، والاستعداد لمسابقات WorldSkills الخليجية والآسيوية والعالمية.">
+<meta property="og:url" content="https://saudiskills.org/">
+<meta property="og:image" content="https://saudiskills.org/assets/img/og-image.jpg">
+<meta property="og:image:type" content="image/jpeg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="المهارات السعودية | Saudi Skills">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="المهارات السعودية | Saudi Skills">
+<meta name="twitter:description" content="المهارات السعودية — الأمانة العامة للمسابقات الوطنية للمهارات: المهارات المستهدفة، والتسجيل للمتسابقين والخبراء، والاستعداد لمسابقات WorldSkills الخليجية والآسيوية والعالمية.">
+<meta name="twitter:image" content="https://saudiskills.org/assets/img/og-image.jpg">
+<meta name="twitter:image:alt" content="المهارات السعودية | Saudi Skills">
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"Organization","@id":"https://saudiskills.org/#org","name":"المهارات السعودية","alternateName":"Saudi Skills","url":"https://saudiskills.org/","logo":"https://saudiskills.org/assets/img/logo-purple.png"},{"@type":"WebSite","@id":"https://saudiskills.org/#website","name":"المهارات السعودية","alternateName":"Saudi Skills","url":"https://saudiskills.org/","inLanguage":"ar","publisher":{"@id":"https://saudiskills.org/#org"}}]}</script>
 <link rel="icon" type="image/png" href="assets/img/logo-purple.png">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -3653,7 +3671,7 @@ function meHome(c) {
   const path = STG.map(k => { const r = c.res && c.res[k]; const cl = out && c.exStage === k ? 'f' : r && r.r === 'pass' ? 'd' : c.stage === k && !out ? (k === 'qualified' ? 'd' : 'c') : ''; return `<span class="${cl}">${esc(stgName(k))}</span>`; }).join('') + `<span class="${d.status === 'approved' ? (hs.done === hs.tot && hs.tot ? 'd' : 'c') : ''}">${tx('التدريب', 'Training')}</span>`;
   const T = meTasks(c); const ann = (annDoc(n).list || []).slice(-4).reverse();
   return `<div class="card"><h3>${tx('مساري', 'My path')}</h3><div class="me-path">${path}</div></div>
-  <div class="xk" style="margin-top:16px"><div class="card"><div class="stat" style="color:${wkH >= 46 ? 'var(--green)' : '#ea5b1f'}">${wkH}</div><div class="stat-l">${tx('ساعات آخر 7 أيام من 46', 'hours in the last 7 days (of 46)')}</div></div><div class="card"><div class="stat">${hs.h}</div><div class="stat-l">${tx('إجمالي الساعات من', 'total hours of')} ${target}</div></div><div class="card"><div class="stat">${hs.done} / ${hs.tot}</div><div class="stat-l">${tx('بنود مكتملة', 'items complete')}</div></div><div class="card"><div class="stat">${hs.avg == null ? '—' : hs.avg}</div><div class="stat-l">${tx('متوسط الدرجات', 'average score')}</div></div></div>
+  ${c.stage !== 'qualified' ? '' : `<div class="xk" style="margin-top:16px"><div class="card"><div class="stat" style="color:${wkH >= 46 ? 'var(--green)' : '#ea5b1f'}">${wkH}</div><div class="stat-l">${tx('ساعات آخر 7 أيام من 46', 'hours in the last 7 days (of 46)')}</div></div><div class="card"><div class="stat">${hs.h}</div><div class="stat-l">${tx('إجمالي الساعات من', 'total hours of')} ${target}</div></div><div class="card"><div class="stat">${hs.done} / ${hs.tot}</div><div class="stat-l">${tx('بنود مكتملة', 'items complete')}</div></div><div class="card"><div class="stat">${hs.avg == null ? '—' : hs.avg}</div><div class="stat-l">${tx('متوسط الدرجات', 'average score')}</div></div></div>`}
   <div class="grid g2" style="margin-top:16px;align-items:start"><div class="card"><h3>${tx('المطلوب منك الآن', 'Your next actions')}</h3>${T.length ? T.map(t => `<div class="task"><span style="display:flex;align-items:center;${t[2] === 'r' ? 'color:var(--red)' : ''}"><span class="dot" style="${t[2] === 'r' ? 'background:var(--red)' : ''}"></span>${esc(t[0])}</span><a class="btn sm" href="#${t[1]}">${tx('افتح', 'Open')}</a></div>`).join('') : `<p class="stat-l">${tx('لا توجد مهام معلّقة.', 'No pending actions.')}</p>`}</div>
     <div><div class="card"><h3>${tx('الإعلانات', 'Announcements')}</h3>${ann.length ? ann.map(a => `<div class="xl"><span style="white-space:pre-wrap">${esc(a.text)}</span><span class="stat-l">${fmtDate(a.at)}</span></div>`).join('') : `<p class="stat-l">${tx('لا توجد إعلانات.', 'No announcements.')}</p>`}</div>${compFinal(c)}</div></div>`;
 }

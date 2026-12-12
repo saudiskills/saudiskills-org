@@ -1,0 +1,6 @@
+User-agent: *
+Allow: /
+Disallow: /supabase/
+Disallow: /academy-seed/
+
+Sitemap: https://saudiskills.org/sitemap.xml

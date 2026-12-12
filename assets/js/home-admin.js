@@ -107,7 +107,7 @@
   }
 
   window.hmHome = function (ro) {
-    const D = skData(), C = Store.list('competitors'), A = C.filter(activeC);
+    const D = skData(), C0 = Store.list('competitors'), Ks = new Set(D.map(d => d.n)), C = D.length < allSk().length ? C0.filter(c => Ks.has(c.skill)) : C0, A = C.filter(activeC);
     const expOk = D.filter(d => d.exp).length, miss = D.filter(d => !d.exp), I = ro ? [] : admInbox(), AL = ro ? [] : admAlerts();
     const k = state.hmK || null;
     const kpi = `<div class="hm-k">
