@@ -410,7 +410,7 @@ const Store = {
     if (!body.createdAt) body.createdAt = body.updatedAt;
     if (this.mode === 'db') {
       try { await this.db.collection(c).doc(id).set(body); }
-      catch (e) { if (e && e.code === 'invalid_argument') this.canWrite = false; toast(e && e.code === 'conflict' ? tx('تعذّر الحفظ. حاول مرة أخرى.', 'Could not save. Please try again.') : tx('تعذّر الحفظ. تحقق من صلاحية التعديل.', 'Could not save. Check that you have edit permission.')); throw e; }   /* round 50: «conflict» = someone else saved this document first; it has been read again */
+      catch (e) { if (e && e.code === 'not_elig') { e.message = NOT_ELIG(); throw e; } if (e && e.code === 'invalid_argument') this.canWrite = false; toast(e && e.code === 'conflict' ? tx('تعذّر الحفظ. حاول مرة أخرى.', 'Could not save. Please try again.') : tx('تعذّر الحفظ. تحقق من صلاحية التعديل.', 'Could not save. Check that you have edit permission.')); throw e; }   /* round 50: «conflict» = someone else saved this document first; it has been read again */
     } else {
       const i = this.data[c].findIndex(x => x.id === id);
       const rec = Object.assign({ id }, body);
@@ -747,7 +747,7 @@ function modal(title, body, foot) {
   $('#modal').innerHTML = `<div class="mbg" onclick="if(event.target===this)closeModal()"><div class="modal"><div class="mh"><h3>${title}</h3><button class="x" onclick="closeModal()">×</button></div><div class="mb">${body}</div>${foot ? `<div class="mf">${foot}</div>` : ''}</div></div>`;
 }
 function closeModal() { $('#modal').innerHTML = ''; }
-function confirmBox(msg) { return new Promise(res => { window.__cb = v => { closeModal(); res(v); }; modal(tx('تأكيد', 'Confirm'), `<p>${esc(msg)}</p>`, `<button class="btn sec" onclick="__cb(false)">${tx('إلغاء','Cancel')}</button><button class="btn danger" onclick="__cb(true)">${tx('تأكيد','Confirm')}</button>`); }); }
+function confirmBox(msg, why) { return new Promise(res => { window.__cb = v => { if (v && why) { const t = document.getElementById('cb-why'), w = t ? t.value.trim() : ''; if (!w) { if (t) t.focus(); return; } closeModal(); res(w); return; } closeModal(); res(v); }; modal(tx('تأكيد', 'Confirm'), `<p>${esc(msg)}</p>${why ? `<textarea id="cb-why" required placeholder="${tx('سبب الحذف', 'Reason for deletion')}" style="width:100%;min-height:70px"></textarea>` : ''}`, `<button class="btn sec" onclick="__cb(false)">${tx('إلغاء','Cancel')}</button><button class="btn danger" onclick="__cb(true)">${tx('تأكيد','Confirm')}</button>`); }); }
 function toast(m) { const t = document.createElement('div'); t.className = 'toast'; t.textContent = m; document.body.appendChild(t); setTimeout(() => t.remove(), 3200); }
 
 function openExpert(id) {
@@ -799,7 +799,7 @@ function histBlock(col, id) {
 async function addHist(col, id, reopen) { const y = +$('#h-year').value, pts = $('#h-pts').value; if (!y || pts === '') { toast(tx('أدخل السنة والنقاط', 'Enter year and points')); return; } const p = Store.get(col, id); const h = (p.history || []).concat([{ k: rid(), year: y, lvl: $('#h-lvl').value, pts: +pts, result: $('#h-res').value.trim() }]); await Store.put(col, id, Object.assign({}, p, { history: h })); window[reopen](id); }
 async function delHist(col, id, k) { const p = Store.get(col, id); await Store.put(col, id, Object.assign({}, p, { history: (p.history || []).filter(x => x.k !== k) })); (col === 'experts' ? openExpertProfile : openCompProfile)(id); }
 async function advance(id) { const c = Store.get('competitors', id); const i = COMP_STAGES.findIndex(s => s[0] === c.stage); if (i < 0 || i >= COMP_STAGES.length - 1) return; await Store.put('competitors', id, Object.assign({}, c, { stage: COMP_STAGES[i + 1][0] })); openCompProfile(id); }
-async function delPerson(col, id) { if ((col === 'competitors' || col === 'experts') && !(ROLE.admin && !ROLE.odOnly && !state.asOD && !state.asExpert)) { toast(tx('الحذف للممثل الفني فقط', 'Only the Technical Delegate can delete')); return; } if (await confirmBox(tx('حذف هذا السجل نهائيًا؟', 'Delete this record permanently?'))) { let n = 0; try { n = await Store.del(col, id); } catch (e) { return; } if (Store.mode === 'db' && !n) { toast(tx('تعذّر الحذف.', 'Could not delete.')); return; } Store.data[col] = (Store.data[col] || []).filter(x => x.id !== id); closeModal(); render(); } }
+async function delPerson(col, id) { if ((col === 'competitors' || col === 'experts') && !(ROLE.admin && !ROLE.odOnly && !state.asOD && !state.asExpert)) { toast(tx('الحذف للممثل الفني فقط', 'Only the Technical Delegate can delete')); return; } if ((col === 'competitors' || col === 'experts') && Store.mode === 'db') { const why = await confirmBox(tx('حذف هذا السجل نهائيًا؟', 'Delete this record permanently?'), 1); if (typeof why !== 'string' || !why) return; if (await personDel(col, id, why)) { closeModal(); render(); } return; } if (await confirmBox(tx('حذف هذا السجل نهائيًا؟', 'Delete this record permanently?'))) { let n = 0; try { n = await Store.del(col, id); } catch (e) { return; } if (Store.mode === 'db' && !n) { toast(tx('تعذّر الحذف.', 'Could not delete.')); return; } Store.data[col] = (Store.data[col] || []).filter(x => x.id !== id); closeModal(); render(); } }
 
 function openTask(id, type, person) {
   const t = id ? Store.get('tasks', id) : { assigneeType: type || 'expert', assignee: person || '', status: 'todo', skill: person ? ((Store.get(type === 'competitor' ? 'competitors' : 'experts', person) || {}).skill || '') : '' };
@@ -2149,6 +2149,7 @@ async function regSubmit(ev, kind, pub, id) { { const f0 = ev && ev.target, nm =
   const col = kind === 'exp' ? 'experts' : 'competitors';
   if (!PHONE_RE.test(c.phone || '')) { toast(tx('رقم الجوال: 10 أرقام يبدأ بـ 05.', 'Mobile: 10 digits starting with 05.')); return false; }
   if (kind === 'comp') { const iss = eligibility(c); if (pub && iss.length) { eligCheck(); toast(tx('راجع الملاحظات تحت النموذج.', 'Please review the notes below the form.')); return false; } }
+  if (pub && !id && !(await regEligOk(c.email, c.phone))) { toast(NOT_ELIG()); return false; }
   if (pub) { const dup = Store.list(col).find(x => x.id !== id && ((c.phone && x.phone === c.phone) || (c.email && (x.email || '').toLowerCase() === c.email.toLowerCase()))); if (dup) { toast(tx('يوجد طلب مسجل بنفس رقم الجوال أو البريد الإلكتروني.', 'An application with this mobile or email already exists.')); return false; } }
   const btn = form.querySelector('#reg-go') || form.querySelector('button[type=submit]'); if (btn) btn.disabled = true;
   try {
@@ -4472,6 +4473,7 @@ async function nomGo(n) {
   if (!regState().live) { toast(tx('التسجيل مغلق حالياً', 'Registration is closed')); return; }
   if (nomList(n).length >= NOM_MAX) { toast(tx('بلغت الحد الأقصى: أربعة متسابقين', 'Limit reached')); closeModal(); return; }
   const dup = Store.list('competitors').find(x => x.phone === ph || (x.email || '').toLowerCase() === em.toLowerCase()); if (dup) { toast(tx('يوجد متسابق مسجل بنفس الجوال أو البريد الإلكتروني', 'A competitor with this mobile number or email already exists')); return; }
+  if (!(await regEligOk(em, ph))) { toast(NOT_ELIG()); return; }
   const b = document.getElementById('nm-go'); if (b) b.disabled = true;
   const X = curExpert(n);
   await Store.put('competitors', rid(), { nameAr: nm, phone: ph, email: em, birthDate: bd, birthYear: String(by), saudi: true, skill: n, stage: 'eligibility', status: 'active', ref: ph.slice(-4), source: 'expert', nomRel: rel, nomBy: X.name || ('خبير المهارة ' + n), nomAt: todayISO() });
@@ -4552,6 +4554,7 @@ async function nomPubSubmit(ev) {
   if (!regState().live) { toast(tx('التسجيل مغلق حالياً', 'Registration is closed')); return; }
   const noms = (state.expNoms || []).map(m => Object.assign({}, m, { skill: c.skill }));
   for (let i = 0; i < noms.length; i++) { const err = nomCheck(noms[i], noms.slice(0, i)); if (err) { toast(`${noms[i].nameAr}: ${err}`); return; } }
+  for (const m of noms) if (!(await regEligOk(m.email, m.phone))) { toast(NOT_ELIG()); return; }
   if (!PHONE_RE.test(c.phone || '')) { toast(tx('رقم الجوال: 10 أرقام يبدأ بـ 05.', 'Mobile: 10 digits starting with 05.')); return; }
   const dup = Store.list('experts').find(x => (c.phone && x.phone === c.phone) || (c.email && (x.email || '').toLowerCase() === c.email.toLowerCase())); if (dup) { toast(tx('يوجد طلب مسجل بنفس رقم الجوال أو البريد الإلكتروني.', 'An application with this mobile or email already exists.')); return; }
   state.regDone = null; const sk = c.skill, nm = c.nameAr;
@@ -4641,6 +4644,7 @@ nomPubSubmit = async function (ev) {
   if (!regState().live) { toast(tx('التسجيل مغلق حالياً', 'Registration is closed')); return; }
   const noms = (state.expNoms || []).map(m => Object.assign({}, m, { skill: c.skill }));
   for (let i = 0; i < noms.length; i++) { const err = nomCheck(noms[i], noms.slice(0, i)); if (err) { toast(`${noms[i].nameAr}: ${err}`); return; } }
+  for (const m of noms) if (!(await regEligOk(m.email, m.phone))) { toast(NOT_ELIG()); return; }
   if (!PHONE_RE.test(c.phone || '')) { toast(tx('رقم الجوال: 10 أرقام يبدأ بـ 05.', 'Mobile: 10 digits starting with 05.')); return; }
   const dup = Store.list('experts').find(x => (c.phone && x.phone === c.phone) || (c.email && (x.email || '').toLowerCase() === c.email.toLowerCase())); if (dup) { toast(tx('يوجد طلب مسجل بنفس رقم الجوال أو البريد الإلكتروني.', 'An application with this mobile or email already exists.')); return; }
   state.regDone = null; const sk = c.skill, nm = c.nameAr;
@@ -4722,7 +4726,33 @@ function ptSkills(ev) { const d = partDoc(ev); let L = evRows(ev).filter(r => r.
 function ptExpOf(ev, k) { const x = partDoc(ev).skills[k] || {}; return x.expert && x.expert.name ? x.expert : defExpert(k); }
 const ptDelOk = () => !!(ROLE.admin && !ROLE.odOnly && !state.asOD && !state.asExpert && Store.canWrite);
 async function ptHistEx(cid) { const c = Store.get('competitors', cid); if (!c || !ptDelOk()) return; if (!(await confirmBox(tx(`استبعاد ${c.nameAr || ''}؟ يخرج من قائمة المتسابقين، ولا يرى عند الدخول إلا رسالة الاعتذار، ويُحذف حسابه بعد 30 يوماً.`, `Exclude ${c.nameEn || c.nameAr || ''}?`)))) return; const rec = Object.assign({}, c, { status: 'excluded', exAt: today0(), exStage: 'program' }); delete rec.id; await Store.put('competitors', cid, rec); const L = Store.data.competitors || [], i = L.findIndex(x => x.id === cid); if (i >= 0) L[i] = Object.assign({ id: cid }, rec); await auditLog(c.skill || '—', `استبعاد ${c.nameAr || cid} من المشاركات السابقة`); render(); }
-async function ptHistDel(cid) { const c = Store.get('competitors', cid); if (!c || !ptDelOk()) return; if (!(await confirmBox(tx(`حذف ${c.nameAr || ''} نهائياً؟ تُحذف بياناته من الموقع ويُلغى حسابه، ويبقى اسمه ونتيجته في قائمة المسابقة.`, `Delete ${c.nameEn || c.nameAr || ''} permanently?`)))) return; let n = 0; try { n = await Store.del('competitors', cid); } catch (e) { return; } if (Store.mode === 'db' && !n) { toast(tx('تعذّر الحذف.', 'Could not delete.')); return; } Store.data.competitors = (Store.data.competitors || []).filter(x => x.id !== cid); await auditLog(c.skill || '—', `حذف ${c.nameAr || cid} نهائياً من المشاركات السابقة`); render(); }
+async function ptHistDel(cid) { const c = Store.get('competitors', cid); if (!c || !ptDelOk()) return; const why = await confirmBox(tx(`حذف ${c.nameAr || ''} نهائياً؟ تُحذف بياناته من الموقع ويُلغى حسابه، ويبقى اسمه ونتيجته في قائمة المسابقة.`, `Delete ${c.nameEn || c.nameAr || ''} permanently?`), 1); if (typeof why !== 'string' || !why) return; if (!(await personDel('competitors', cid, why))) return; await auditLog(c.skill || '—', `حذف ${c.nameAr || cid} نهائياً من المشاركات السابقة`); render(); }
+/* round 54: deletion through the server with a reason (archive for the TD), files removed by the TD's session, re-registration refused, «أرشيف البيانات» */
+const NOT_ELIG = () => tx('أنت غير مؤهل للتسجيل.', 'You are not eligible to register.');
+async function regEligOk(em, ph) { if (Store.mode !== 'db' || !window.SS_RPC) return true; try { const r = await window.SS_RPC('reg_elig_ok', { p_email: em || '', p_phone: ph || '' }); return !(r && !r.error && r.data === false); } catch (e) { return true; } }
+async function personDel(col, id, why) { let r = null; try { r = window.SS_DEL_PERSON ? await window.SS_DEL_PERSON(col, id, why) : null; } catch (e) {} if (!r) { toast(tx('تعذّر الحذف.', 'Could not delete.')); return false; } Store.data[col] = (Store.data[col] || []).filter(x => x.id !== id); ARC.list = null; compArchPurge(); return true; }
+async function compArchPurge() { if (Store.mode !== 'db' || !window.SS_RPC || !window.SS_RM || !ptDelOk() || ARC.purging) return; ARC.purging = true; try { const r = await window.SS_RPC('person_purge_due', { p_cap: 50 }); const L = (r && !r.error && Array.isArray(r.data)) ? r.data : []; if (L.length) { const by = {}; L.forEach(f => (by[f.b] = by[f.b] || []).push(f.p)); for (const b of Object.keys(by)) await window.SS_RM(b, by[b]); await window.SS_RPC('person_purge_done', { p_files: L }); } } catch (e) {} ARC.purging = false; }
+const ARC = { list: null, busy: false, purging: false, purged: false };
+const arcOk = () => !!(ptDelOk() && Store.mode === 'db' && !state.asComp && !state.asUser && !ROLE.grSub);
+function arcLoad() { if (ARC.busy || ARC.list || !window.SS_RPC) return; ARC.busy = true; window.SS_RPC('person_arch_list', {}).then(r => { ARC.list = (r && !r.error && Array.isArray(r.data)) ? r.data : []; ARC.busy = false; render(); }).catch(() => { ARC.busy = false; }); }
+function arcParts(a) { const P = a.parts || {}, out = [], seen = {}; (P.past || []).forEach(p => { seen[p.ev] = 1; out.push(`${SER_L[p.s] ? tx(SER_L[p.s][0], SER_L[p.s][1]) : (p.n || p.s || '')} ${p.y || ''}${p.total != null ? ' · ' + p.total + ' ' + tx('من', 'of') + ' 100' : ''}${p.rank ? ' · ' + tx('المركز', 'rank') + ' ' + p.rank : ''}`); });
+  (P.events || []).filter(e => !seen[e.ev]).forEach(e => out.push(`${tx(e.ar || '', e.en || e.ar || '')}${e.res && e.res.total != null ? ' · ' + e.res.total + ' ' + tx('من', 'of') + ' 100' : ''}${e.res && e.res.rank ? ' · ' + tx('المركز', 'rank') + ' ' + e.res.rank : ''}`));
+  (P.history || []).forEach(h => out.push(`${lbl(HIST_LVL, h.lvl)} ${h.year || ''}${h.result ? ' · ' + h.result : ''}`)); (P.xparts || []).forEach(x => out.push(`${x.comp || ''} ${x.year || ''}`));
+  return out.length ? out.map(t => `<div style="white-space:nowrap">${esc(t)}</div>`).join('') : '—'; }
+function arcOpen(k, id) { const a = (ARC.list || []).find(x => x.kind === k && x.id === id); if (!a) return; const d = a.data || {};
+  const F = [[tx('الاسم', 'Name'), d.nameAr], [tx('الاسم بالإنجليزية', 'Name in English'), d.nameEn], [tx('البريد الإلكتروني', 'Email'), d.email], [tx('رقم الجوال', 'Mobile'), d.phone], [tx('المهارة', 'Skill'), d.skill], [tx('الجهة', 'Institution'), d.institution || d.organization], [tx('المدينة', 'City'), d.city], [tx('تاريخ الميلاد', 'Date of birth'), d.birthDate]].filter(x => x[1]);
+  modal(esc(d.nameAr || d.nameEn || id), `<div class="tbl-wrap"><table><tbody>${F.map(x => `<tr><td>${x[0]}</td><td${/@|^[0-9+ -]+$/.test(x[1]) ? ' dir="ltr"' : ''}>${esc(x[1])}</td></tr>`).join('')}</tbody></table></div>`, `<button class="btn sec" onclick="closeModal()">${tx('إغلاق', 'Close')}</button>`); }
+function pArchive() { arcLoad(); const L = ARC.list || [];
+  const T = admTabs('archive', [['expert', 'الخبراء', 'Experts'], ['intl', 'المتسابقون المشاركون في المسابقات الخليجية والآسيوية والعالمية', 'Competitors with GCC, Asia or World participation'], ['national', 'المتسابقون المشاركون في المسابقات الوطنية', 'Competitors with national participation']]);
+  const R = L.filter(a => a.section === T.cur);
+  const rows = R.map(a => { const d = a.data || {}; return `<tr><td><a href="javascript:void 0" onclick="arcOpen('${esc(a.kind)}','${esc(a.id)}')"><b>${esc(d.nameAr || d.nameEn || a.id)}</b></a></td><td>${esc(a.skill || '—')}</td><td dir="ltr" style="white-space:nowrap">${esc(d.email || '')}${d.email && d.phone ? '<br>' : ''}${esc(d.phone || '')}</td><td>${arcParts(a)}</td><td>${esc(a.reason || '—')}</td><td style="white-space:nowrap">${esc(String(a.at || '').slice(0, 10))}</td><td><button class="btn sec sm" onclick="arcRestore('${esc(a.kind)}','${esc(a.id)}')">${tx('استعادة', 'Restore')}</button></td></tr>`; }).join('');
+  return admHead(tx('أرشيف البيانات', 'Data archive'), '') + T.html + `<div class="card"><div class="tbl-wrap"><table><thead><tr><th>${tx('الاسم', 'Name')}</th><th>${tx('المهارة', 'Skill')}</th><th>${tx('التواصل', 'Contact')}</th><th>${tx('المشاركات', 'Participations')}</th><th>${tx('سبب الحذف', 'Reason for deletion')}</th><th>${tx('تاريخ الحذف', 'Deleted on')}</th><th></th></tr></thead><tbody>${rows || `<tr><td colspan="7" class="empty">${ARC.list ? '—' : tx('جارٍ تحميل البيانات…', 'Loading data…')}</td></tr>`}</tbody></table></div></div>`; }
+async function arcRestore(k, id) { const a = (ARC.list || []).find(x => x.kind === k && x.id === id); if (!a || !arcOk()) return; const d = a.data || {};
+  if (!(await confirmBox(tx(`استعادة ${d.nameAr || ''}؟`, `Restore ${d.nameEn || d.nameAr || ''}?`)))) return;
+  let v = null; try { const r = await window.SS_RPC('person_restore', { p_kind: k, p_id: id }); v = r && !r.error ? r.data : null; } catch (e) {}
+  if (!v || !v.ok) { toast(v && v.error === 'email_used' ? tx('يوجد طلب مسجل بنفس رقم الجوال أو البريد الإلكتروني.', 'An application with this mobile or email already exists.') : tx('تعذّر الحفظ. حاول مرة أخرى.', 'Could not save. Please try again.')); return; }
+  const col = k === 'expert' ? 'experts' : 'competitors'; if (window.SS_FETCH) { await window.SS_FETCH(col, id); if (k !== 'expert') await window.SS_FETCH('flow', 'cprof__' + id); }
+  await auditLog(a.skill || '—', `استعادة ${d.nameAr || id} من أرشيف البيانات`); ARC.list = null; render(); }
 const ptEnded = ev => { const E = evList().find(e => e.id === ev); return !!E && (E.end || E.start || '9') < todayISO(); };
 function ptCands(ev, k) { if (ptEnded(ev)) return []; const I = ptInfo(ev, k); const rm = ((partDoc(ev).skills[k] || {}).rm) || {}; return I && !I.jr ? ptTrainees(k).map(c => Object.assign({ c }, candScores(k, c.id))).filter(o => !(rm[o.c.id] && rm[o.c.id].st === 'ok')).sort((a, b) => (b.fin ?? -1) - (a.fin ?? -1)) : []; }
 /* round 50: an excluded or deleted main competitor no longer takes a place in a list still being prepared (same count as part_pick on the server) */
@@ -4829,6 +4859,15 @@ function ptDlDlg(ev) {
 const ptVisible = n => evList().some(e => (e.end || e.start) >= todayISO() && Object.keys(partDoc(e.id).skills || {}).some(k => jrBase(k) === n && (partDoc(e.id).skills[k] || {}).on));
 admParts = ptPage; ADM_PAGES.parts = ptPage; ADM_PAGES.xparts = ptPage;
 PORTAL.splice(PORTAL.findIndex(x => x[0] === 'xfiles'), 0, ['xparts', 'المشاركات', 'Participation']);
+PORTAL.splice(PORTAL.findIndex(x => x[0] === 'settings'), 0, ['archive', 'أرشيف البيانات', 'Data archive']);
+const _pagePortalAR = pagePortal;
+pagePortal = function (sub) {
+  if (sub !== 'archive') { const h0 = _pagePortalAR(sub); if (arcOk() && !ARC.purged) { ARC.purged = true; setTimeout(compArchPurge, 0); } return arcOk() ? h0 : h0.replace(/<a href="#portal-archive"[^>]*>[\s\S]*?<\/a>/, ''); }
+  if (!arcOk()) { if (ROLE.known && Store.mode !== 'loading') setTimeout(() => { location.hash = '#portal-overview'; }, 0); return _pagePortalAR('overview').replace(/<a href="#portal-archive"[^>]*>[\s\S]*?<\/a>/, ''); }
+  let h = _pagePortalAR('settings'); const a = h.indexOf('<main>'), b = h.lastIndexOf('</main>'); if (a < 0 || b < 0) return h;
+  h = h.slice(0, a + 6) + pArchive() + h.slice(b);
+  return h.replace(/(<a href="#portal-settings") class="on"/, '$1 class=""').replace(/<a href="#portal-archive" class="[^"]*"/, '<a href="#portal-archive" class="on"');
+};
 if (!X_PAGES.includes('xparts')) X_PAGES.splice(X_PAGES.indexOf('xfiles') < 0 ? X_PAGES.length : X_PAGES.indexOf('xfiles'), 0, 'xparts');
 
 render();

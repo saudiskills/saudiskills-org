@@ -177,7 +177,7 @@
                 const q = anon ? sb.from('docs').insert(row) : sb.from('docs').upsert(row, { onConflict: 'col,id' });
                 const { error } = await q;
                 if (!error && L && !anon) { L.map.set(id, { id, data: body }); L.emit(); }   // round 50: the local copy follows a successful save
-                if (error) { const e = new Error(error.code === '23505' ? 'يوجد طلب مسجل بنفس رقم الجوال أو البريد الإلكتروني.' : error.code === '42501' ? 'لا تملك صلاحية حفظ هذا السجل.' : /too many registrations/.test(error.message || '') ? 'عدد الطلبات كبير في هذه اللحظة. أعد المحاولة بعد دقائق.' : /(region|city) required/.test(error.message || '') ? 'أكمل المنطقة والمدينة.' : /name3 required/.test(error.message || '') ? 'اكتب الاسم الثلاثي بالعربية: الاسم واسم الأب واللقب.' : /registration closed/.test(error.message || '') ? 'التسجيل مغلق حالياً' : 'تعذّر الحفظ. حاول مرة أخرى.'); e.code = error.code === '42501' ? 'invalid_argument' : (error.code === '23505' ? 'duplicate' : 'error'); throw e; }
+                if (error) { const e = new Error(error.code === '23505' ? 'يوجد طلب مسجل بنفس رقم الجوال أو البريد الإلكتروني.' : error.code === '42501' ? 'لا تملك صلاحية حفظ هذا السجل.' : /too many registrations/.test(error.message || '') ? 'عدد الطلبات كبير في هذه اللحظة. أعد المحاولة بعد دقائق.' : /(region|city) required/.test(error.message || '') ? 'أكمل المنطقة والمدينة.' : /name3 required/.test(error.message || '') ? 'اكتب الاسم الثلاثي بالعربية: الاسم واسم الأب واللقب.' : /registration closed/.test(error.message || '') ? 'التسجيل مغلق حالياً' : /not eligible to register/.test(error.message || '') ? 'أنت غير مؤهل للتسجيل.' : 'تعذّر الحفظ. حاول مرة أخرى.'); e.code = error.code === '42501' ? 'invalid_argument' : (error.code === '23505' ? 'duplicate' : /not eligible to register/.test(error.message || '') ? 'not_elig' : 'error'); throw e; }
               },
               async delete() { const { data, error } = await sb.from('docs').delete().eq('col', col).eq('id', id).select('id'); if (error) throw new Error(error.message); const n = Array.isArray(data) ? data.length : 0; const L = LIVE[col]; if (n && L) { L.map.delete(id); L.DIRECT.delete(id); delete VER[vKey(col, id)]; L.emit(); } return n; }   /* round 49: rows actually deleted (RLS refusals delete nothing); round 50: the local copy follows */   /* round 49: rows actually deleted (RLS refusals delete nothing) */
             };
@@ -249,6 +249,11 @@
   window.SS_ASSOC = () => VIEW.me || [];
   window.SS_RPC = async function (name, args) { if (!sb) return { error: { message: 'offline' } }; return sb.rpc(name, args); };
   /* a visitor with a started practical-test link uploads the solution; the storage rule checks the link */
+  /* round 54: deleting a person goes through the server (reason required, archive); the TD's session removes the files
+     (storage policy files_delete_staff); a restored record is read again */
+  window.SS_RM = async function (bucket, paths) { if (!sb || !paths || !paths.length) return false; const r = await sb.storage.from(bucket).remove(paths); return !r.error; };
+  window.SS_DEL_PERSON = async function (col, id, reason) { if (!sb) return null; const r = await sb.rpc('person_del', { p_col: col, p_id: id, p_reason: reason }); if (r.error || !r.data || !r.data.ok) return null; const L = LIVE[col]; if (L) { L.map.delete(id); L.DIRECT.delete(id); delete VER[vKey(col, id)]; L.emit(); } return r.data; };
+  window.SS_FETCH = async function (col, id) { const L = LIVE[col]; if (L) await L.fetchOne(id); };
   window.SS_EXAM_UP = async function (path, file) { if (!sb) return false; const r = await sb.storage.from('files').upload(path, file, { contentType: 'application/octet-stream', upsert: false }); return !r.error; };
   window.SS_TRACK = async function (email, last4) {
     if (!sb) return null;
