@@ -35,6 +35,15 @@
 
   /* ---------- db: collection(c).onSnapshot / doc(id).set / doc(id).delete ---------- */
   const KTK = {}, VIEW = {}, EXP = {}, GRD = {};
+  /* round 50: the open collections (to update the local copy after a save and after a reconnect) and the version
+     (updated_at) of each document as last read, for the shared documents saved with a version check */
+  const LIVE = {}, VER = {}, SAVING = {};
+  const vKey = (col, id) => col + '|' + id;
+  const vNum = t => { const m = /^(\d{4}-\d{2}-\d{2})[T ](\d{2}:\d{2}:\d{2})(?:\.(\d+))?(.*)$/.exec(String(t || '')); if (!m) return 0; let z = m[4] || 'Z'; if (/^[+-]\d{2}$/.test(z)) z += ':00'; return Date.parse(m[1] + 'T' + m[2] + z) * 1000 + +((m[3] || '') + '000000').slice(0, 6); };
+  const setVer = (col, id, t) => { if (!t) return; const k = vKey(col, id); if (!VER[k] || vNum(t) >= vNum(VER[k])) VER[k] = t; };
+  /* shared lists and settings edited by several people: saved only over the version this page read */
+  const SHARED_IDS = ['files', 'hosts', 'roles__committees', 'events', 'roles', 'trset', 'kpiset', 'spset', 'evskills', 'jrexp', 'xtasks', 'reg', 'tpl_cv'];
+  const isShared = (col, id) => col === 'natlist' || col === 'boq' || (col === 'flow' && (/^(part|wsk|team)__/.test(id) || SHARED_IDS.includes(id)));
   const ID_OK = /^[^'"<>&\\`\s]{1,200}$/;   // a document id never carries quotes, markup or spaces
   // visitors' registration files live in their own bucket; older ones stay where they were
   const signed = async path => {
@@ -48,7 +57,7 @@
       collection(col) {
         return {
           onSnapshot(cb, onErr) {
-            const map = new Map(); let alive = true;
+            const map = new Map(), DIRECT = new Set(); let alive = true;
             // knowledge-test answer keys live in ktk__<skill> (staff only); merge them for staff, hide the key rows
             const view = r => {
               if (col !== 'flow' || !r.id.startsWith('kt__')) return r.data;
@@ -61,9 +70,9 @@
               try {
                 let from = 0; const step = 1000;
                 for (;;) {
-                  const { data, error } = await sb.from('docs').select('id,data').eq('col', col).range(from, from + step - 1);
+                  const { data, error } = await sb.from('docs').select('id,data,updated_at').eq('col', col).range(from, from + step - 1);
                   if (error) throw error;
-                  data.forEach(r => { if (ID_OK.test(r.id)) map.set(r.id, r); });
+                  data.forEach(r => { if (ID_OK.test(r.id)) { map.set(r.id, { id: r.id, data: r.data }); setVer(col, r.id, r.updated_at); DIRECT.add(r.id); } });
                   if (data.length < step) break; from += step;
                 }
                 // executive management: no row access at all; one function returns a reduced, read-only copy
@@ -79,8 +88,8 @@
                 if (AUTH.ok() && AUTH.profile.role === 'expert' && ['plans', 'boq', 'natlist'].includes(col)) {
                   try { EXP.p = EXP.p || sb.rpc('expert_docs'); const v = await EXP.p; if (!v.error && v.data && v.data.ok) (v.data[col] || []).forEach(x => { if (x && ID_OK.test(x.id)) map.set(x.id, { id: x.id, data: x.data }); }); } catch (e) {}
                 }
-                // participations: the expert's share of each competition (his skills only)
-                if (col === 'flow' && AUTH.ok() && AUTH.profile.role === 'expert') {
+                // participations: the expert's share of each competition (his skills only); round 50: a competitor gets only the approved lists he is selected in
+                if (col === 'flow' && AUTH.ok() && (AUTH.profile.role === 'expert' || AUTH.profile.role === 'competitor')) {
                   try { const v = await sb.rpc('part_mine'); if (!v.error && Array.isArray(v.data)) v.data.forEach(x => { if (x && ID_OK.test(x.id)) map.set(x.id, { id: x.id, data: x.data }); }); } catch (e) {}
                 }
                 // the files list and the final evaluation are hidden from experts / competitors; the database returns their own share
@@ -93,14 +102,39 @@
                 emit();
               } catch (e) { if (onErr) onErr({ code: e.code || 'error' }); return; }
               if (!alive) return;
-              sb.channel('docs-' + col + '-' + Math.random().toString(36).slice(2))
+              // round 50: one row read again (a change too large for the realtime message arrives without its data)
+              const fetchOne = async id => {
+                const { data, error } = await sb.from('docs').select('id,data,updated_at').eq('col', col).eq('id', id).maybeSingle();
+                if (error) return;
+                if (data) { map.set(id, { id, data: data.data }); setVer(col, id, data.updated_at); DIRECT.add(id); } else if (DIRECT.has(id)) { map.delete(id); DIRECT.delete(id); delete VER[vKey(col, id)]; }
+                emit();
+              };
+              // round 50: after the realtime connection comes back, the collection is read again (changes made meanwhile are not lost)
+              const refetch = async () => {
+                const seen = new Set(); let from = 0; const step = 1000;
+                for (;;) {
+                  const { data, error } = await sb.from('docs').select('id,data,updated_at').eq('col', col).range(from, from + step - 1);
+                  if (error) return;
+                  data.forEach(r => { if (ID_OK.test(r.id)) { map.set(r.id, { id: r.id, data: r.data }); setVer(col, r.id, r.updated_at); DIRECT.add(r.id); seen.add(r.id); } });
+                  if (data.length < step) break; from += step;
+                }
+                [...DIRECT].forEach(id => { if (!seen.has(id)) { map.delete(id); DIRECT.delete(id); } });
+                emit();
+              };
+              LIVE[col] = { map, emit, fetchOne, DIRECT };
+              let joined = false;
+              const ch = sb.channel('docs-' + col + '-' + Math.random().toString(36).slice(2))
                 .on('postgres_changes', { event: '*', schema: 'public', table: 'docs', filter: 'col=eq.' + col }, p => {
-                  if (p.eventType === 'DELETE') { if (p.old && p.old.id) map.delete(p.old.id); }
-                  else if (p.new && ID_OK.test(p.new.id)) map.set(p.new.id, { id: p.new.id, data: p.new.data });
+                  if (p.eventType === 'DELETE') { if (p.old && p.old.id) { map.delete(p.old.id); DIRECT.delete(p.old.id); delete VER[vKey(col, p.old.id)]; } }
+                  else if (p.new && ID_OK.test(p.new.id)) {
+                    if (p.new.data === undefined || p.new.data === null) { fetchOne(p.new.id); return; }   // never replace a record with an empty {id}
+                    map.set(p.new.id, { id: p.new.id, data: p.new.data }); setVer(col, p.new.id, p.new.updated_at); DIRECT.add(p.new.id);
+                  }
                   emit();
-                }).subscribe();
+                }).subscribe(st => { if (st === 'SUBSCRIBED') { if (joined && alive) refetch(); joined = true; } });
+              ch.__ss = true;
             })();
-            return () => { alive = false; };
+            return () => { alive = false; if (LIVE[col] && LIVE[col].map === map) delete LIVE[col]; };
           },
           doc(id) {
             return {
@@ -117,13 +151,35 @@
                   if (r.error || r.data !== 'ok') throw new Error('لا تملك صلاحية حفظ هذا السجل.');
                   return;
                 }
+                const L = LIVE[col];
+                // round 50: the decisions log is written by the server (its time and author); the page sends the decision only
+                if (col === 'audit' && AUTH.session) {
+                  const r = await sb.rpc('audit_add', { p_n: body.n == null ? null : String(body.n), p_t: body.t == null ? '' : String(body.t) });
+                  if (r.error || !r.data || !r.data.ok) throw new Error('تعذّر الحفظ. حاول مرة أخرى.');
+                  if (L) { L.map.set(r.data.id, { id: r.data.id, data: r.data.data }); L.emit(); }
+                  return;
+                }
+                // round 50: a shared document is saved only over the version this page read; if someone else changed it, it is read again
+                if (AUTH.session && isShared(col, id) && VER[vKey(col, id)] && L && L.map.has(id)) {
+                  // saves of the same document from this page go one after the other (each over the version the previous one left)
+                  const k = vKey(col, id), prev = SAVING[k] || Promise.resolve(); let done; SAVING[k] = new Promise(r => { done = r; });
+                  try { await prev; } catch (e) {}
+                  try {
+                  const r = await sb.rpc('doc_save_v', { p_col: col, p_id: id, p_data: body, p_ver: VER[vKey(col, id)] });
+                  if (r.error) { const e = new Error(r.error.code === '42501' ? 'لا تملك صلاحية حفظ هذا السجل.' : 'تعذّر الحفظ. حاول مرة أخرى.'); e.code = r.error.code === '42501' ? 'invalid_argument' : 'error'; throw e; }
+                  if (!r.data || !r.data.ok) { await L.fetchOne(id); const e = new Error('تعذّر الحفظ. حاول مرة أخرى.'); e.code = 'conflict'; throw e; }
+                  setVer(col, id, r.data.at); L.map.set(id, { id, data: body }); L.DIRECT.add(id); L.emit();
+                  return;
+                  } finally { done(); }
+                }
                 const row = { col, id, data: body };
                 const anon = !AUTH.session;
                 const q = anon ? sb.from('docs').insert(row) : sb.from('docs').upsert(row, { onConflict: 'col,id' });
                 const { error } = await q;
+                if (!error && L && !anon) { L.map.set(id, { id, data: body }); L.emit(); }   // round 50: the local copy follows a successful save
                 if (error) { const e = new Error(error.code === '23505' ? 'يوجد طلب مسجل بنفس رقم الجوال أو البريد الإلكتروني.' : error.code === '42501' ? 'لا تملك صلاحية حفظ هذا السجل.' : /too many registrations/.test(error.message || '') ? 'عدد الطلبات كبير في هذه اللحظة. أعد المحاولة بعد دقائق.' : /(region|city) required/.test(error.message || '') ? 'أكمل المنطقة والمدينة.' : /name3 required/.test(error.message || '') ? 'اكتب الاسم الثلاثي بالعربية: الاسم واسم الأب واللقب.' : /registration closed/.test(error.message || '') ? 'التسجيل مغلق حالياً' : 'تعذّر الحفظ. حاول مرة أخرى.'); e.code = error.code === '42501' ? 'invalid_argument' : (error.code === '23505' ? 'duplicate' : 'error'); throw e; }
               },
-              async delete() { const { data, error } = await sb.from('docs').delete().eq('col', col).eq('id', id).select('id'); if (error) throw new Error(error.message); return Array.isArray(data) ? data.length : 0; }   /* round 49: rows actually deleted (RLS refusals delete nothing) */
+              async delete() { const { data, error } = await sb.from('docs').delete().eq('col', col).eq('id', id).select('id'); if (error) throw new Error(error.message); const n = Array.isArray(data) ? data.length : 0; const L = LIVE[col]; if (n && L) { L.map.delete(id); L.DIRECT.delete(id); delete VER[vKey(col, id)]; L.emit(); } return n; }   /* round 49: rows actually deleted (RLS refusals delete nothing); round 50: the local copy follows */   /* round 49: rows actually deleted (RLS refusals delete nothing) */
             };
           }
         };

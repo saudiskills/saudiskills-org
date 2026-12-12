@@ -360,7 +360,7 @@
     let h = _header(r);
     const ro = role();
     // the management link is shown only to staff; competitors get "My account", visitors get "Sign in"
-    h = h.replace(/<a([^>]*)href="#portal"([^>]*)>([^<]*)<\/a>/, (m, a1, a2) => ro === 'admin' || ro === 'od' || ro === 'expert' ? m : ro === 'competitor' ? `<a${a1}href="#me-home"${a2}>${tx('حسابي', 'My account')}</a>` : `<a${a1}href="#login"${a2}>${tx('الدخول', 'Sign in')}</a>`);
+    h = h.replace(/<a([^>]*)href="#portal"([^>]*)>([^<]*)<\/a>/, (m, a1, a2) => ro === 'admin' || ro === 'od' || ro === 'expert' || ro === 'viewer' || ro === 'assoc' ? m : ro === 'competitor' ? `<a${a1}href="#me-home"${a2}>${tx('حسابي', 'My account')}</a>` : A.session ? '' : `<a${a1}href="#login"${a2}>${tx('الدخول', 'Sign in')}</a>`);   /* round 50: no «Sign in» beside «Sign out» */
     if (A.session) h = h.replace(/(<button class="menu-btn")/, `<span class="ss-user" style="display:flex;gap:8px;align-items:center;font-size:12.5px;color:#fff;margin-inline-start:12px;white-space:nowrap"><span style="color:#fff;opacity:.85" title="${esc(A.session.user.email)}">${ro ? esc(ro === 'viewer' && P().title ? P().title : rl(ro)) : ''}</span><button class="btn sec sm" type="button" onclick="ssLogout()">${tx('خروج', 'Sign out')}</button></span>$1`);
     return h;
   };

@@ -1,0 +1,18 @@
+# Syntax check before each publish: the inline scripts of every page and every file in assets/js
+# go through `node --check`. A syntax error fails this check on the commit / pull request.
+# No secrets are needed.
+name: check
+on:
+  push: {}
+  pull_request: {}
+  workflow_dispatch: {}
+permissions: { contents: read }
+jobs:
+  syntax:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: '20' }
+      - name: node --check (inline scripts and assets/js)
+        run: node tools/check_js.js

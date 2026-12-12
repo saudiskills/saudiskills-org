@@ -1,4 +1,5 @@
-# Weekly backup of the database (documents, accounts' roles, access log), ENCRYPTED with a
+# Weekly backup of the database (documents, accounts' roles, access log, and since round 50 the academy tables,
+# attendance, exam links and edit requests), ENCRYPTED with a
 # passphrase (AES-256) before it is stored as a GitHub Actions artifact for 90 days.
 # The repository is public, so the artifact is useless without the passphrase.
 # Needs repository secrets: SUPABASE_URL, SUPABASE_SECRET_KEY, BACKUP_PASSPHRASE.
@@ -18,7 +19,7 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p out
-          for t in docs profiles role_log; do
+          for t in docs profiles role_log acad_kv acad_struct acad_tests acad_keys acad_files acad_skill acad_ready acad_log edit_requests ws_checkins ws_invites ws_codes exam_links exam_sends; do
             from=0; echo '[' > out/$t.json; first=1
             while :; do
               page=$(curl -sf "$URL/rest/v1/$t?select=*" -H "apikey: $KEY" -H "Range-Unit: items" -H "Range: $from-$((from+999))")
