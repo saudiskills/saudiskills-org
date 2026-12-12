@@ -42,7 +42,7 @@
   const NOM = ['nominated', 'review', 'pending', 'new'];
   const OLD = ['former', 'inactive', 'withdrawn', 'rejected'];
   const SECO = ['ict', 'mfg', 'con', 'svc', 'art', 'trn'];
-  const ACAD_PAGES = { '05': '/academy.html', '17': '/academy-17.html', '39': '/academy-39.html', '58': '/academy-58.html' };
+  const ACAD_PAGES = { '05': '/academy.html', '08': '/academy-08.html', '17': '/academy-17.html', '39': '/academy-39.html', '58': '/academy-58.html' };
   const skN = s => tx(s.ar, s.en);
   const secN = k => (SECTORS[k] ? tx(SECTORS[k].ar, SECTORS[k].en) : tx('أخرى', 'Other'));
   const col = v => v >= 85 ? 'var(--ok)' : v >= 70 ? 'var(--amber)' : 'var(--red)';
