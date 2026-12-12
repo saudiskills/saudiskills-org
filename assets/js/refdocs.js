@@ -23,6 +23,7 @@
   const isOD = () => (role() === 'od' || (role() === 'admin' && state.asOD)) && !pv();
   const rdOk = () => !!(sb && Store.mode === 'db' && (isTD() || isOD()));
   const audRole = () => role() === 'expert' || role() === 'viewer' || role() === 'assoc';   /* the real accounts (the TD's previews keep the role «admin») */
+  const tdPrev = () => role() === 'admin' && !!(state.asExpert || state.asUser);   /* the TD previewing an expert/viewer sees what they would see */
   const odNow = () => !ROLE.grSub && (role() === 'od' || (role() === 'admin' && !!state.asOD));
 
   /* ---------- style (the site's own tokens and patterns) ---------- */
@@ -88,7 +89,7 @@
 
   /* ---------- data ---------- */
   function load(force) {
-    if (!rdOk() || RD.busy || (RD.list && !force)) return; RD.busy = true;
+    if (!(rdOk() || tdPrev()) || RD.busy || (RD.list && !force)) return; RD.busy = true;
     Promise.all([sb.from('refdocs').select('*'), sb.from('refdoc_groups').select('*')]).then(([a, g]) => {
       RD.list = a.error ? [] : (a.data || []); RD.groups = g.error ? [] : (g.data || []).sort((x, y) => (x.ord || 0) - (y.ord || 0)); RD.busy = false; scheduleRender();
     }).catch(() => { RD.busy = false; RD.list = RD.list || []; });
@@ -334,7 +335,7 @@
 
   /* ---------- «ملفات المشاركة» on the participation cards, and the experts' «الملفات المهمة» (documents not tied to an event) ---------- */
   const mineRows = () => (RD.mine || []).filter(r => (r.files || []).length);
-  const evDocs = ev => rdOk() ? (RD.list || []).filter(r => (r.ev || '') === ev) : audRole() ? mineRows().filter(r => r.event && r.ev === ev) : [];
+  const evDocs = ev => rdOk() ? (RD.list || []).filter(r => (r.ev || '') === ev) : tdPrev() ? (load(), (RD.list || []).filter(r => (r.ev || '') === ev && r.aud && r.aud.exp && !r.personal && (r.files || []).length)) : audRole() ? mineRows().filter(r => r.event && r.ev === ev) : [];
   function pfRow(r, staff) {
     const n = (r.files || []).length, go = staff ? `rfdView('${esc(r.id)}')` : `rfdXView('${esc(r.id)}')`;
     return `<div class="rd-row" id="rfd-p-${esc(r.id)}">${ic(dkind(r))}<div class="rd-t"><b><a href="javascript:void 0" onclick="${go}" style="color:inherit">${esc(r.title_ar)}</a>${!staff && !r.seen ? ` <span class="rd-new">${tx('جديد', 'New')}</span>` : ''}</b>${r.title_en ? `<span dir="auto">${esc(r.title_en)}</span>` : ''}<span class="sub-m">${fmtDate(r.doc_date)} · <span class="rd-cat">${catN(r.cat)}</span></span>${staff && flagH(r) ? `<span class="fl">${flagH(r)}</span>` : ''}</div>
@@ -362,7 +363,7 @@
     return `<div class="card" style="margin-bottom:12px"><h3>${tx('وثائق مرجعية', 'Reference documents')}</h3>${L2.map(r => `<div class="task" id="rfd-x-${esc(r.id)}"><span><a href="javascript:void 0" onclick="rfdXView('${esc(r.id)}')"><b>${esc(titleOf(r))}</b></a> ${!r.seen ? `<span class="badge b-amber">${tx('جديد', 'New')}</span>` : ''}<div class="stat-l">${fmtDate(r.doc_date)}</div></span><button class="btn sec sm" onclick="rfdXView('${esc(r.id)}')">${tx('عرض', 'View')}</button></div>`).join('')}</div>`;
   }
   window.rfdXView = function (id) {
-    const r = (RD.mine || []).find(x => x.id === id); if (!r || !audRole()) return; show(r, false, 0);
+    const r = (RD.mine || []).find(x => x.id === id) || (tdPrev() ? (RD.list || []).find(x => x.id === id) : null); if (!r || !(audRole() || tdPrev())) return; show(r, false, 0);
     if (!r.seen) { r.seen = true; }
   };
   /* the «وثيقة جديدة» item opens «ملفات المشاركة» of the event at that document (or «الملفات المهمة» for a document not tied to an event) */
