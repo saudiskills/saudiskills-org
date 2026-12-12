@@ -516,7 +516,7 @@ function pageSaudi() {
     ['2001', 'انضمام المملكة إلى WorldSkills International', 'Joined WorldSkills International', 'worldskills.org', 'worldskills.org'],
     ['2016', 'استضافة مسابقة WorldSkills GCC الرابعة في الدمام (26–28 أبريل) بمشاركة دول الخليج الست في ثماني مهارات', 'Hosted the 4th WorldSkills GCC in Dammam (26–28 April) with all six GCC countries in eight skills', 'worldskills.org', 'worldskills.org'],
     ['2019', 'المشاركة في المسابقة العالمية الخامسة والأربعين في قازان، روسيا', 'Competed at the 45th WorldSkills Competition in Kazan, Russia', 'Arab News', 'Arab News'],
-    ['2023', 'المشاركة في مسابقة WorldSkills Asia الثانية في أبوظبي (27–29 نوفمبر)', 'Competed at the 2nd WorldSkills Asia in Abu Dhabi (27–29 November), represented by the General Secretariat', 'الشرق الأوسط / Arab News', 'Asharq Al-Awsat / Arab News'],
+    ['2023', 'المشاركة في مسابقة WorldSkills Asia الثانية في أبوظبي (27–29 نوفمبر)', 'Competed at the 2nd WorldSkills Asia in Abu Dhabi (27–29 November)', 'الشرق الأوسط / Arab News', 'Asharq Al-Awsat / Arab News'],
     ['2024', 'إطلاق المسابقة الوطنية للمهارات 2024 في عدة مناطق (10 ديسمبر)', 'Launched the Saudi Skills National Competition 2024 across several regions (10 December)', 'tvtc.gov.sa', 'tvtc.gov.sa'],
     ['2025', 'ست ميداليات في WorldSkills GCC الدوحة (26–30 أكتوبر) بوفد من نحو 20 متسابقًا', 'Six medals at WorldSkills GCC Doha (26–30 October) with a team of about 20 competitors', 'Arab News / واس', 'Arab News / SPA'],
     ['2026', `المشاركة في مسابقة WorldSkills شنغهاي (22–27 سبتمبر) في ${SKILLS.length} مهارة`, `Competed at WorldSkills Shanghai (22–27 September) in ${SKILLS.length} skills`, 'النتائج الرسمية لمسابقة شنغهاي 2026', 'Official WorldSkills Shanghai 2026 results'],
@@ -2015,8 +2015,8 @@ function pageRegister() {
     <div class="rc"><b>${tx('الجنسية', 'Nationality')}</b><div>${tx('سعودي الجنسية.', 'Saudi national.')}</div></div>
     <div class="rc"><b>${tx('العمر', 'Age')}</b><ul>
       <li>${tx('22 سنة لجميع المهارات (مواليد 2006 فما بعد).', '22 for all skills (born 2006 or later).')}</li>
-      <li>${tx('25 سنة للمهارات (مواليد 2003 فما بعد):', '25 for these skills (born 2003 or later):')} ${AGE25().map(skNameNo).join('، ')}.</li></ul></div>
-    <div class="rc"><b>${tx('المهارات الجماعية', 'Team skills')}</b><div>${TEAM_SKILLS().map(skNameNo).join(' و')}: ${tx('فريق مكوّن من متسابقَين اثنين.', 'a team of two competitors.')}</div></div>
+      <li>${tx('25 سنة للمهارات (مواليد 2003 فما بعد):', '25 for these skills (born 2003 or later):')} ${AGE25().map(skNameNo).join(tx('، ', ', '))}.</li></ul></div>
+    <div class="rc"><b>${tx('المهارات الجماعية', 'Team skills')}</b><div>${TEAM_SKILLS().map(skNameNo).join(tx(' و', ' and '))}: ${tx('فريق مكوّن من متسابقَين اثنين.', 'a team of two competitors.')}</div></div>
     <div class="rc"><b>${tx('الالتزام', 'Commitment')}</b><div>${tx('حضور ورش العمل، وأداء الاختبارين المعرفي والعملي، والتقيد بأنظمة السلامة والسرية.', 'Attend the workshops, sit the knowledge and practical tests, and follow safety and confidentiality rules.')}</div></div>`;
   return `<style>.rc{padding:9px 0;border-bottom:1px solid var(--line)}.rc:last-child{border-bottom:0}.rc div,.rc li{color:var(--muted);font-size:13.5px}.rc ul{margin:4px 0 0;padding-inline-start:18px}
     .skinfo{border:1px solid var(--line);border-radius:14px;overflow:hidden;margin-top:6px}.skinfo .ph{height:150px;background:#2b1e6e center 25%/cover no-repeat;position:relative}.skinfo .ph::after{content:'';position:absolute;left:-10%;right:-10%;bottom:-16px;height:32px;background:linear-gradient(90deg,#f7a21b,#ea5b1f);transform:rotate(-4deg)}
@@ -2536,7 +2536,7 @@ function awardsHTML() {
   return `<section class="blk" id="awards" style="background:#f7f6fb;border-top:1px solid var(--line)"><div class="wrap">
     <span class="eyebrow" style="color:#ea5b1f">${tx('الجوائز والفرص', 'Awards and opportunities')}</span>
     <h2 class="t">${tx('من المسابقة الوطنية إلى منصة العالم', 'From the national competition to the world stage')}</h2>
-    <p class="lead">${tx('الفوز في المسابقة الوطنية بداية الطريق: الفائزون يدخلون برنامج إعداد المنتخب، ويتدرّبون مع خبراء المهارات، ثم يمثّلون المملكة في المسابقات الخليجية والآسيوية والعالمية.', 'National winners enter the national team programme and represent the Kingdom at GCC, Asian and world competitions.')}</p>
+    <p class="lead">${tx('الفوز في المسابقة الوطنية بداية الطريق: الفائزون يدخلون برنامج إعداد المنتخب، ويتدرّبون مع خبراء المهارات، ثم يمثّلون المملكة في المسابقات الخليجية والآسيوية والعالمية.', 'National winners enter the national team programme, train with skill experts, then represent the Kingdom at GCC, Asian and world competitions.')}</p>
     <div class="aw-path">${AW_PATH.map(x => `<div class="aw-step ${x[7]}"><span class="k">${x[0]}</span><h4>${esc(tx(x[1], x[2]))}</h4><div class="d">${esc(tx(x[3], x[4]))}</div>${x[5] ? awFoot(x) : ''}</div>`).join('')}</div>
     <div class="aw-grid">${AW_CARDS.map(x => `<div class="aw-card ${x[5] === 'big' ? 'big' : ''}"><div class="aw-ic">${x[0]}</div><div><h4>${esc(tx(x[1], x[2]))}</h4><p>${esc(tx(x[3], x[4]))}</p>${x[5] === 'medals' ? `<div class="medals"><span style="background:#d4a017">1</span><span style="background:#9aa3ad">2</span><span style="background:#b0703a">3</span></div>` : ''}</div></div>`).join('')}</div>
     <div class="aw-cta"><b>${tx('مهارتك قد تكون طريقك إلى المنتخب', 'Your skill could be your path to the national team')}</b><a class="btn" href="#register">${tx('سجّل الآن', 'Register now')}</a></div>
@@ -3859,7 +3859,7 @@ async function expChangeGo(n) {
   const e = Store.get('experts', id) || { nameAr: nm, phone: ph, email: em }; const same = prev.some(x => x.id === id);
   const p = same ? Object.assign({}, xpDoc(n)) : { nameAr: e.nameAr || nm, nameEn: e.nameEn || '', phone: e.phone || ph, org: e.institution || e.org || '', email: e.email || em, parts: [] }; delete p.id; await Store.put('flow', `xprof__${n}`, p);
   try { if (window.SS_RPC) await window.SS_RPC('assoc_sync', { p_n: n }); } catch (err) {}
-  closeModal(); await auditLog(n, `تكليف خبير المهارة: ${e.nameAr || nm}${prev.length ? ' (بدلاً من ' + prev.map(x => x.nameAr || '').join('، ') + ')' : ''}`); render();
+  const was = prev.filter(x => x.id !== id); closeModal(); await auditLog(n, `تكليف خبير المهارة: ${e.nameAr || nm}${was.length ? ' (بدلاً من ' + was.map(x => x.nameAr || '').join('، ') + ')' : ''}`); render();
 }
 function admTasksPart() {
   const L2 = xtList(); const skills = allSk();

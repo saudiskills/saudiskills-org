@@ -1166,13 +1166,15 @@ const TESTPH=[...document.querySelectorAll('h2')].filter(h=>/^اختبار اج�
   const sb=document.createElement('div');sb.className='pts';sb.dataset.ph=ph;box.appendChild(sb);return ph});
 const ptS=(c,ph)=>get('pts_'+c+'_'+ph,null), ptR=(c,ph)=>get('ptr_'+c+'_'+ph,null);
 function lessonDone(l,c=0){const S=ACAD.ST[l.dataset.l];if(!S)return false;return S.auto.every(k=>(get('ex_'+c+'_'+k,{})||{}).ok)&&S.rev.every(r=>rvS(c,r))}
-function lessonState(i){const l=LES[i];if(ACAD.OPEN&&!ACAD.OPEN.lessons.includes(l.dataset.l)&&i>0){const p=LES[i-1];const q=phOf(p);return {open:false,cond:phOf(p)===phOf(l)?`يُفتح بعد إكمال الدرس ${p.dataset.l}: التمارين الآلية الثلاثة صحيحة، وتسليم التمرينين 4 و5 للمراجعة.`:TESTPH.includes(q)?`يُفتح بعد تسليم اختبار اجتياز المرحلة ${q}.`:`يُفتح بعد إكمال الدرس ${p.dataset.l}.`}}if(i===0||ACAD.OPEN)return {open:true};const p=LES[i-1];
-  if(phOf(p)===phOf(l)){const o=lessonState(i-1).open&&lessonDone(p);return {open:o,cond:`يُفتح بعد إكمال الدرس ${p.dataset.l}: التمارين الآلية الثلاثة صحيحة، وتسليم التمرينين 4 و5 للمراجعة.`}}
+const LKW=['','','','الثلاثة','الأربعة','الخمسة','الستة','السبعة','الثمانية','التسعة','العشرة'];
+function lessonCond(p){const rn=((ACAD.ST[p.dataset.l]||{}).rev||[]).map(r=>REV[r]&&+REV[r].n).filter(n=>n).sort((a,b)=>a-b);const na=p.querySelectorAll('.xc:not(.rv) .xch').length||(rn.length?rn[0]-1:0);const A=na===1?'التمرين الآلي صحيح':na===2?'التمرينان الآليان صحيحان':na?`التمارين الآلية ${LKW[na]||na} صحيحة`:'';const R=!rn.length?'':rn.length===1?`تسليم التمرين ${rn[0]}`:rn.length===2?`تسليم التمرينين ${rn[0]} و${rn[1]}`:`تسليم التمارين ${rn.slice(0,-1).join('، ')} و${rn[rn.length-1]}`;return `يُفتح بعد إكمال الدرس ${p.dataset.l}`+(A||R?`: ${A}${A&&R?'، و':''}${R}${R?' للمراجعة':''}.`:'.')}
+function lessonState(i){const l=LES[i];if(ACAD.OPEN&&!ACAD.OPEN.lessons.includes(l.dataset.l)&&i>0){const p=LES[i-1];const q=phOf(p);return {open:false,cond:phOf(p)===phOf(l)?lessonCond(p):TESTPH.includes(q)?`يُفتح بعد تسليم اختبار اجتياز المرحلة ${q}.`:`يُفتح بعد إكمال الدرس ${p.dataset.l}.`}}if(i===0||ACAD.OPEN)return {open:true};const p=LES[i-1];
+  if(phOf(p)===phOf(l)){const o=lessonState(i-1).open&&lessonDone(p);return {open:o,cond:lessonCond(p)}}
   const q=phOf(p);if(TESTPH.includes(q))return {open:!!ptS(0,q),cond:`يُفتح بعد تسليم اختبار اجتياز المرحلة ${q}.`};
   return {open:lessonState(i-1).open&&lessonDone(p),cond:`يُفتح بعد إكمال الدرس ${p.dataset.l}.`}}
 function testState(ph){if(ACAD.OPEN&&ACAD.OPEN.tests.includes(ph))return {open:true};const ls=LES.filter(l=>phOf(l)===ph);const all=ls.every(l=>lessonDone(l));const prev=TESTPH.filter(x=>x<ph).pop();
   const prevOk=!prev||(ptR(0,prev)&&ptR(0,prev).pass);
-  return {open:all&&prevOk,cond:!all?`يُفتح بعد إكمال كل دروس المرحلة ${ph}.`:`يُفتح بعد اجتياز اختبار المرحلة ${prev} بدرجة 80 فأكثر.`}}
+  return {open:all&&prevOk,cond:!all?`يُفتح بعد إكمال كل دروس المرحلة ${ph}.`:`يُفتح بعد اجتياز اختبار المرحلة ${prev} بدرجة ${get('thr',80)} فأكثر.`}}
 function topics(l){return [...l.querySelectorAll('h3')].map(h=>h.textContent.replace(/^\d+\.\s*/,'')).filter(t=>!/مقدمة|أهداف|تمارين|معيار|أخطاء|مثال|أوامر/.test(t))}
 function lockPanel(l,cond){let p=l.querySelector(':scope>.lkp');if(!p){p=document.createElement('div');p.className='lkp';l.querySelector('h2').after(p)}
   const M=ACAD.LMETA[l.dataset.l]||{obj:'',top:[]};
