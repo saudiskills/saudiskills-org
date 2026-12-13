@@ -7,6 +7,20 @@
   const ready = !!(C.SUPABASE_URL && C.SUPABASE_ANON_KEY && window.supabase);
   const sb = ready ? window.supabase.createClient(C.SUPABASE_URL, C.SUPABASE_ANON_KEY, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true } }) : null;
   window.SB = sb;
+  /* round 57: while the Official Delegate uses «معاينة مؤقتة» (window.SS_PVRO, set by sb-app.js) nothing is written from this page:
+     inserts, updates, upserts and deletes, calls that change data, file uploads and removals are refused here; reads go through */
+  const PV_READ = ['acad_eval', 'acad_state', 'account_list', 'admin_export', 'admin_snap_get', 'admin_snaps', 'assoc_data', 'viewer_data', 'granted_data', 'comp_result', 'comp_scores', 'editreq_list',
+    'equip_list', 'expert_docs', 'my_docs', 'my_files', 'my_gone', 'my_out', 'part_mine', 'person_arch_list', 'refdoc_open', 'refdocs_mine', 'send_log', 'staff_list',
+    'track_lookup', 'ws_info', 'ws_invite_info', 'drive_status'];
+  const pvRO = () => typeof window.SS_PVRO === 'function' && !!window.SS_PVRO();
+  const pvRes = () => { try { if (typeof toast === 'function') toast(typeof tx === 'function' ? tx('معاينة فقط', 'Preview only') : 'معاينة فقط'); } catch (e) {} return { data: null, error: { message: 'preview', code: 'preview' }, count: null, status: 403, statusText: 'preview' }; };
+  const pvStub = () => { const r = pvRes(), P = Promise.resolve(r); const s = new Proxy(function () {}, { get: (t, k) => k === 'then' ? (a, b) => P.then(a, b) : k === 'catch' ? f => P.catch(f) : k === 'finally' ? f => P.finally(f) : () => s, apply: () => s }); return s; };
+  if (sb) {
+    const _from = sb.from.bind(sb), _rpc = sb.rpc.bind(sb), _sfrom = sb.storage.from.bind(sb.storage);
+    sb.from = function (t) { const q = _from(t); return new Proxy(q, { get(o, k) { if (pvRO() && ['insert', 'update', 'upsert', 'delete'].includes(k)) return () => pvStub(); const v = o[k]; return typeof v === 'function' ? v.bind(o) : v; } }); };
+    sb.rpc = function (n, a, o) { if (pvRO() && !PV_READ.includes(n)) return pvStub(); return _rpc(n, a, o); };
+    sb.storage.from = function (b) { const s = _sfrom(b); return new Proxy(s, { get(o, k) { if (pvRO() && ['upload', 'update', 'remove', 'move', 'copy', 'uploadToSignedUrl', 'createSignedUploadUrl'].includes(k)) return async () => pvRes(); const v = o[k]; return typeof v === 'function' ? v.bind(o) : v; } }); };
+  }
   const AUTH = window.SS_AUTH = { session: null, profile: null, ready: false, recovery: false, err: '' };
 
   async function loadProfile() {
@@ -200,6 +214,7 @@
   function makeAssets() {
     return {
       async upload(file) {
+        if (pvRO()) { pvRes(); throw new Error(typeof tx === 'function' ? tx('معاينة فقط', 'Preview only') : 'معاينة فقط'); }
         const role = AUTH.ok() ? AUTH.profile.role : 'anon';
         if (role === 'anon' && file.size > 10 * 1024 * 1024) throw new Error('حجم الملف يتجاوز 10 ميجابايت.');
         if (role === 'anon' && !/\.(pdf|jpe?g|png|webp|docx?)$/i.test(file.name || '')) throw new Error('الملفات المسموحة: PDF أو صورة أو Word.');
@@ -241,6 +256,7 @@
 
   /* ---------- server calls ---------- */
   window.SS_API = async function (path, body) {
+    if (pvRO()) { pvRes(); return { ok: false, status: 403, body: {} }; }
     const tok = AUTH.session && AUTH.session.access_token;
     const r = await fetch('/api/' + path, { method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + (tok || '') }, body: JSON.stringify(body || {}) });
     let j = null; try { j = await r.json(); } catch (e) {}

@@ -9,6 +9,11 @@
   const PRF = () => PVU() || P();
   /* round 49: the OD, expert and competitor previews of «معاينة مؤقتة» are read-only like the other previews */
   const PVX = () => !!(A.ok() && P().role === 'admin' && (state.asOD || state.asExpert || state.asComp));
+  /* round 57: the Official Delegate's «معاينة مؤقتة» (the TD's bar): while a preview is on, the page reads his profile as the TD's
+     (A.profile with role admin) so every screen shows as for the TD; nothing is written (here and in sb-shim.js); the server keeps his own permissions */
+  const ODP = { on: false, real: null };
+  window.SS_PVRO = () => ODP.on;
+  const odReal = () => !!(A.ok() && (ODP.on ? ODP.real : P()).role === 'od');
   const ROLE_L = { admin: ['مدير النظام', 'Administrator'], od: ['الممثل الرسمي', 'Official Delegate'], expert: ['خبير', 'Expert'], competitor: ['متسابق', 'Competitor'], viewer: ['الإدارة التنفيذية', 'Executive management'], assoc: ['خبير إضافي', 'Additional expert'] };
   window.SS_ROLE = () => (A.ok() ? P().role : null);
   window.SS_SCOPE = sc => !A.ok() || P().role !== 'viewer' || (P().scopes || ['kpi', 'comps']).includes(sc);
@@ -278,7 +283,7 @@
   }
   const _sPut = Store.put.bind(Store), _sDel = Store.del.bind(Store);
   Store.put = async function (c, id, obj) {
-    if (PVU() || PVX()) { if (c === 'audit') return id; toast(tx('معاينة فقط', 'Preview only')); throw new Error('preview'); }
+    if (PVU() || PVX() || ODP.on) { if (c === 'audit') return id; toast(tx('معاينة فقط', 'Preview only')); throw new Error('preview'); }
     if (!ROLE.grSub) return _sPut(c, id, obj);
     if (c === 'audit') return id; /* the TD's approval writes the audit line */
     if (!ROLE.grEdit) { toast(tx('صلاحيتك للاطلاع فقط.', 'You have view-only access.')); throw new Error('view_only'); }
@@ -287,7 +292,7 @@
     GQ.set(c + '|' + id, { screen: ROLE.grSub, col: c, id, data: body }); scheduleRender(); return id;
   };
   Store.del = async function (c, id) {
-    if (PVU() || PVX()) { toast(tx('معاينة فقط', 'Preview only')); throw new Error('preview'); }
+    if (PVU() || PVX() || ODP.on) { toast(tx('معاينة فقط', 'Preview only')); throw new Error('preview'); }
     if (!ROLE.grSub) return _sDel(c, id);
     toast(tx('الحذف لمدير النظام فقط.', 'Deletion is for the administrator only.')); throw new Error('forbidden');
   };
@@ -1095,6 +1100,30 @@
   pvBar = function () { return role() === 'admin' ? _pvBarAll() : ''; };
   // preview/admin state cannot leak to other roles
   A.whenReady.then(() => { if (role() !== 'admin') { state.asComp = null; state.asExpert = null; state.asOD = false; state.asUser = null; } });
+
+  /* round 57: the Official Delegate gets the TD's preview bar; «الممثل الرسمي» is his own view, every other button a view-only preview */
+  const odMask = on => {
+    if (on && !ODP.on) { ODP.real = A.profile; A.profile = Object.assign({}, ODP.real, { role: 'admin' }); ODP.on = true; ROLE.admin = true; ROLE.odOnly = false; }
+    else if (!on && ODP.on) { A.profile = ODP.real; ODP.real = null; ODP.on = false; state.asUser = null; state.asExpert = null; state.asComp = null; state.asOD = false;
+      ROLE.admin = true; ROLE.odOnly = true; ROLE.grSub = null; ROLE.grEdit = false; if (typeof EQ === 'object') { EQ.list = null; EQ.open = null; EQ.draft = null; } }
+  };
+  const _pvBarOdp = pvBar;
+  pvBar = function () {
+    if (role() === 'admin') return _pvBarOdp();
+    if (!odReal()) return '';
+    const p0 = A.profile, o0 = ROLE.odOnly, k0 = state.asOD; A.profile = Object.assign({}, p0, { role: 'admin' }); ROLE.odOnly = false; state.asOD = true;
+    try { return _pvBarOdp(); } finally { A.profile = p0; ROLE.odOnly = o0; state.asOD = k0; }
+  };
+  const _pvSetOdp = pvSet;
+  pvSet = function (m, v) {
+    if (!odReal()) return _pvSetOdp(m, v);
+    if (m === 'od') { odMask(false); location.hash = '#portal-overview'; render(); return; }
+    odMask(true); return _pvSetOdp(m, v);
+  };
+  const _headerOdp = header;
+  header = function (r) { const h = _headerOdp(r); return ODP.on ? h.replace(/(<span class="ss-user"[^>]*><span[^>]*>)[^<]*(<\/span>)/, (x, a, b) => a + esc(rl('od')) + b) : h; };
+  /* deleting / restoring a person is refused in every preview (the TD's previews included) */
+  ['delPerson', 'ptHistDel', 'arcRestore'].forEach(n => { const f = window[n]; if (typeof f !== 'function') return; window[n] = function () { if (PVU() || PVX() || ODP.on) { toast(tx('معاينة فقط', 'Preview only')); return; } return f.apply(this, arguments); }; });
 
   A.whenReady.then(() => { if (route() === 'portal' && role() === 'expert') location.hash = '#portal-xhome'; render(); });
 })();

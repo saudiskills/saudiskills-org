@@ -109,13 +109,13 @@
       <div><span>${tx('حسب المنطقة', 'By region')}</span><div style="display:flex;flex-wrap:wrap;gap:6px">${Object.keys(rg).length ? Object.entries(rg).map(([r, v]) => `<span class="cp-rg" style="background:#fff;border:1px solid var(--line)">${esc(r)} <b>${v}</b></span>`).join('') : '—'}</div></div></div></div>
       <div class="cp-c"><b>${tx('المتسابقون', 'Competitors')} (${A.length})</b>${A.length ? table(A.slice().sort((a, b) => String(a.nameAr || '').localeCompare(String(b.nameAr || '')))) : `<p class="stat-l">${tx('لا يوجد متسابقون مستمرون.', 'No active competitors.')}</p>`}</div>${typeof window.csTdBar === 'function' ? window.csTdBar(n, A) : ''}${(isAdminView() || isExp()) && typeof window.csScoreCard === 'function' ? window.csScoreCard(n) : ''}${exBlock(ALL || [])}</div>`;
   }
-  /* المستبعدون: صف أحمر بسبب الاستبعاد، والحذف للممثل الفني فقط */
+  /* المستبعدون: صف أحمر بسبب الاستبعاد، والحذف للممثل الفني والممثل الرسمي (الجولة 57) */
   function exBlock(L) {
     const X = L.filter(c => !activeC(c)).sort((a, b) => String(b.exAt || '').localeCompare(String(a.exAt || ''))); if (!X.length) return '';
     return `<div class="cp-c" style="border-color:#f1c7c3"><b style="color:var(--red)">${tx('المستبعدون', 'Excluded')} (${X.length})</b><div style="overflow-x:auto"><div class="cp-tbl" style="min-width:560px">
       <div class="cp-tr cp-th" style="grid-template-columns:minmax(0,1.4fr) minmax(0,1fr) minmax(0,2fr) auto"><span>${tx('المتسابق', 'Competitor')}</span><span>${tx('المرحلة', 'Stage')}</span><span>${tx('سبب الاستبعاد', 'Reason')}</span><span></span></div>
       ${X.map(c => `<div class="cp-it" style="background:#fdf1f0"><div class="cp-tr" style="grid-template-columns:minmax(0,1.4fr) minmax(0,1fr) minmax(0,2fr) auto"><b style="font-size:14px;color:var(--red)">${esc(c.nameAr || dn(c))}</b><span>${esc(c.exStage ? stName(Math.max(0, STG.indexOf(c.exStage))) : '—')}</span><span style="color:var(--red)">${esc(c.exReason || '—')}</span>
-        <span style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end"><button type="button" class="btn sm sec" onclick="cpView('${c.id}')">${tx('عرض الملف', 'Profile')}</button>${isTD() ? `<button type="button" class="btn sm sec" style="color:var(--red)" onclick="delPerson('competitors','${c.id}')">${tx('حذف', 'Delete')}</button>` : ''}</span></div></div>`).join('')}</div></div></div>`;
+        <span style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end"><button type="button" class="btn sm sec" onclick="cpView('${c.id}')">${tx('عرض الملف', 'Profile')}</button>${ptPersonDelOk() ? `<button type="button" class="btn sm sec" style="color:var(--red)" onclick="delPerson('competitors','${c.id}')">${tx('حذف', 'Delete')}</button>` : ''}</span></div></div>`).join('')}</div></div></div>`;
   }
 
   pCompetitors = function () {
