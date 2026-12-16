@@ -418,8 +418,46 @@
     ${sugE.length || sugC.length ? `<div class="card" style="margin-top:16px"><div class="wk-h" style="flex-wrap:wrap;gap:8px"><h3 style="margin:0">${tx('حسابات جاهزة للإنشاء', 'Ready to create')} (${sugE.length + sugC.length})</h3>
       <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap"><label style="display:inline-flex;gap:6px;align-items:center"><input type="checkbox" id="sg-send" ${state.ssSend === false ? '' : 'checked'} onchange="state.ssSend=this.checked"> ${tx('إرسال بيانات الدخول بالبريد', 'Email sign-in details')}</label>${sugE.length + sugC.length > 1 ? `<button class="btn sec sm" onclick="ssCreateAll()">${tx('إنشاء الكل', 'Create all')}</button>` : ''}</div></div>
       <div class="tbl-wrap" style="margin-top:10px"><table class="bq-tbl"><tbody>${sugE.map(e => `<tr><td>${rl('expert')}</td><td>${esc(e.nameAr || '')}</td><td dir="ltr">${esc(e.email)}</td><td>${esc(e.skill || '')}</td><td><button class="btn sec sm" onclick="ssCreateFrom('e','${e.id}')">${tx('إنشاء', 'Create')}</button></td></tr>`).join('')}${sugC.map(c => `<tr><td>${rl('competitor')}</td><td>${esc(c.nameAr || '')}</td><td dir="ltr">${esc(c.email)}</td><td>${esc(c.skill || '')}</td><td><button class="btn sec sm" onclick="ssCreateFrom('c','${c.id}')">${tx('إنشاء', 'Create')}</button></td></tr>`).join('')}</tbody></table></div></div>` : ''}
+    ${cqCard(od)}
     ${od ? '' : `<p style="margin-top:12px"><a href="javascript:void 0" onclick="ssLogDlg()">${tx('سجل الصلاحيات', 'Access log')}</a></p>`}`;
   }
+  /* round 59: competitors added by an expert (flow/creq__): view, approve (the account is opened at once, as «إنشاء»), reject with a reason — the TD only */
+  const cqList = () => Store.list('flow').filter(x => /^creq__/.test(x.id) && x.st === 'pending').sort((a, b) => String(a.at || '').localeCompare(String(b.at || '')));
+  function cqCard(od) {
+    const L = od || role() !== 'admin' ? [] : cqList(); if (!L.length) return '';
+    return `<div class="card" style="margin-top:16px"><div class="wk-h" style="flex-wrap:wrap;gap:8px"><h3 style="margin:0">${tx('طلبات إضافة متسابقين', 'Competitor requests')} (${L.length})</h3>
+      <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap"><label style="display:inline-flex;gap:6px;align-items:center"><input type="checkbox" ${state.ssSend === false ? '' : 'checked'} onchange="state.ssSend=this.checked"> ${tx('إرسال بيانات الدخول بالبريد', 'Email sign-in details')}</label></div></div>
+      <div class="tbl-wrap" style="margin-top:10px"><table class="bq-tbl"><tbody>${L.map(q => { const x = q.data || {}; return `<tr><td>${rl('competitor')}</td><td>${esc(x.nameAr || '')}</td><td dir="ltr">${esc(x.email || '')}</td><td>${esc(q.skill || '')}</td><td>${esc(q.byName || '')}</td><td style="white-space:nowrap"><button class="btn sec sm" onclick="ssCqView('${esc(q.id)}')">${tx('عرض', 'View')}</button> <button class="btn sec sm" onclick="ssCqOk('${esc(q.id)}')">${tx('اعتماد', 'Approve')}</button> <button class="btn sec sm" style="color:var(--red)" onclick="ssCqNo('${esc(q.id)}')">${tx('رفض', 'Reject')}</button></td></tr>`; }).join('')}</tbody></table></div></div>`;
+  }
+  const cqErr = e => ({ forbidden: tx('غير مصرّح', 'Not allowed'), not_found: tx('الطلب غير موجود', 'Request not found'), state: tx('سبق البت في الطلب', 'The request was already decided'), reason: tx('اكتب السبب', 'Enter the reason'),
+    not_eligible: typeof NOT_ELIG === 'function' ? NOT_ELIG() : '', duplicate: tx('يوجد طلب مسجل بنفس رقم الجوال أو البريد الإلكتروني.', 'An application with this mobile or email already exists.') }[e] || errMsg(e));
+  window.ssCqView = function (id) {
+    const q = Store.get('flow', id); if (!q) return; const x = q.data || {}, s = skill(q.skill), rg = (REGIONS.find(r => r[0] === x.region) || [])[1];
+    const F = [[tx('الاسم', 'Name'), x.nameAr], [tx('الاسم بالإنجليزية', 'Name in English'), x.nameEn], [tx('المهارة', 'Skill'), s ? s.n + ' ' + skName(s) : q.skill], [tx('سنة الميلاد', 'Year of birth'), x.birthYear],
+      [tx('الجنس', 'Gender'), x.gender === 'm' ? tx('ذكر', 'Male') : x.gender === 'f' ? tx('أنثى', 'Female') : ''], [tx('المنطقة', 'Region'), rg ? tx(rg, (REGIONS.find(r => r[0] === x.region) || [])[2]) : ''], [tx('المدينة', 'City'), x.city],
+      [tx('الجهة', 'Institution'), x.institution], [tx('رقم الجوال', 'Mobile'), x.phone], [tx('البريد الإلكتروني', 'Email'), x.email], [tx('زميل الفريق', 'Teammate'), [x.teamWith, x.teamBirthYear, x.teamPhone].filter(Boolean).join(' · ')],
+      [tx('السيرة الذاتية', 'CV'), x.cvName], [tx('الخبير', 'Expert'), q.byName], [tx('تاريخ الطلب', 'Requested on'), String(q.at || '').slice(0, 10)]].filter(r => r[1]);
+    modal(tx('طلب إضافة متسابق', 'Competitor request'), `<div class="tbl-wrap"><table><tbody>${F.map(r => `<tr><td>${r[0]}</td><td${/@|^[0-9+ ·-]+$/.test(r[1]) ? ' dir="ltr"' : ''}>${esc(r[1])}</td></tr>`).join('')}</tbody></table></div>`,
+      `<button class="btn sec" onclick="closeModal()">${tx('إغلاق', 'Close')}</button><button class="btn sec" style="color:var(--red)" onclick="ssCqNo('${esc(id)}')">${tx('رفض', 'Reject')}</button><button class="btn" onclick="ssCqOk('${esc(id)}')">${tx('اعتماد', 'Approve')}</button>`);
+  };
+  window.ssCqOk = async function (id) {
+    const q = Store.get('flow', id); if (!q || role() !== 'admin') return; const x = q.data || {};
+    if (!(await confirmBox(tx(`اعتماد ${x.nameAr || ''} وفتح حسابه متسابقاً في المهارة ${q.skill}؟`, `Approve ${x.nameEn || x.nameAr || ''} and open the competitor account?`)))) return;
+    const r = await sb.rpc('comp_req_decide', { p_id: id, p_ok: true, p_why: null, p_send: state.ssSend !== false }); const d = r.data || {}; const err = r.error ? r.error.message : d.error;
+    if (window.SS_FETCH) { await window.SS_FETCH('flow', id); if (d.cid) await window.SS_FETCH('competitors', d.cid); }
+    if (err) { toast(cqErr(err)); render(); return; }
+    try { await auditLog(q.skill, `اعتماد طلب إضافة متسابق من ${q.byName || 'الخبير'}: ${x.nameAr || ''} وفتح حسابه`); } catch (e) {}
+    afterAcc(); showPw([{ email: d.email, password: d.password, mailed: d.mailed, name: d.name || x.nameAr || '' }], tx('أُنشئ الحساب', 'Account created'));
+  };
+  window.ssCqNo = async function (id) {
+    const q = Store.get('flow', id); if (!q || role() !== 'admin') return; const x = q.data || {};
+    const why = await confirmBox(tx(`رفض طلب إضافة ${x.nameAr || ''}؟`, `Reject the request for ${x.nameEn || x.nameAr || ''}?`), 1); if (typeof why !== 'string' || !why) return;
+    const r = await sb.rpc('comp_req_decide', { p_id: id, p_ok: false, p_why: why, p_send: false }); const d = r.data || {}; const err = r.error ? r.error.message : d.error;
+    if (window.SS_FETCH) await window.SS_FETCH('flow', id);
+    if (err) { toast(cqErr(err)); render(); return; }
+    try { await auditLog(q.skill, `رفض طلب إضافة متسابق من ${q.byName || 'الخبير'}: ${x.nameAr || ''} — السبب: ${why}`); } catch (e) {}
+    closeModal(); toast(tx('رُفض الطلب', 'Rejected')); render();
+  };
   const UROLES = ['admin', 'od', 'expert', 'assoc', 'competitor', 'viewer'];
   const uRoleL = r => r === 'viewer' ? tx('مستخدم إداري', 'Administrative user') : rl(r);
   const ueVal = id => ((document.getElementById(id) || {}).value || '').trim();

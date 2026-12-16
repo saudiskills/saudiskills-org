@@ -45,7 +45,6 @@
 
     const stIdx = c => Math.max(0, STG.indexOf(c.stage));
   const hasExp = n => !!curExpert(n).e;   /* round 47: the approved expert record only */
-  const skName = s => tx(s.ar, s.en);
   const secName = s => (SECTORS[s.sec] ? tx(SECTORS[s.sec].ar, SECTORS[s.sec].en) : '');
   const stName = i => tx(COMP_STAGES[i][1], COMP_STAGES[i][2]);
   const stLbl = i => tx(`المرحلة ${i + 1}: `, `Stage ${i + 1}: `) + stName(i);
@@ -75,7 +74,7 @@
     const rows = STG.map((k, i) => `<div class="hm-row"><span style="${d.st[i] ? 'color:var(--ink);font-weight:600' : 'color:var(--muted)'}">${esc(stName(i))}</span><div class="t"><i style="width:${d.st[i] / mx * 100}%;background:${i === d.far ? 'var(--ok)' : 'var(--off)'}"></i></div><b style="text-align:end">${d.st[i]}</b></div>`).join('');
     return `<div class="hm-det" id="hm-det" role="region" aria-label="${esc(tx('تفاصيل المهارة', 'Skill details') + ' ' + d.n)}">
       <div style="flex:1 1 240px">
-        <div><div class="stat-l">${tx('المهارة', 'Skill')} ${d.n} · ${esc(secName(d.s))}</div><h3 style="margin:4px 0 0;font-size:18px;line-height:1.5">${esc(skName(d.s))}</h3></div>
+        <div><div class="stat-l">${tx('المهارة', 'Skill')} ${d.n} · ${esc(secName(d.s))}</div><h3 style="margin:4px 0 0;font-size:18px;line-height:1.5">${skCell(d.s)}</h3></div>
         <button type="button" class="hm-x" aria-label="${tx('إغلاق تفاصيل المهارة', 'Close skill details')}" onclick="hmSk('${d.n}')"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg></button>
         <div style="background:var(--bg);border-radius:12px;padding:12px 14px;display:flex;flex-direction:column;gap:4px"><span class="stat-l">${tx('خبير المهارة', 'Skill expert')}</span>${d.exp && X.name ? `<b style="font-size:15px">${esc(X.name)}</b>` : noExp().replace('class="hm-chip', 'style="align-self:flex-start" class="hm-chip')}</div>
       </div>
@@ -90,7 +89,7 @@
     const segs = d.st.map(v => v ? `<i style="width:${v / tt * 100}%;background:var(--ok)"></i>` : '').join('') + (d.ex ? `<i style="width:${d.ex / tt * 100}%;background:var(--off)"></i>` : '');
     return `<button type="button" class="hm-sk${on ? ' on' : ''}" aria-expanded="${on}" aria-controls="hm-det" onclick="hmSk('${d.n}')">
       <span style="display:flex;align-items:center;gap:8px"><span class="cd">${d.n}</span>${d.exp ? `<span class="ex" title="${esc(X)}">${esc(X || tx('خبير معتمد', 'Approved expert'))}</span>` : noExp()}</span>
-      <span class="nm">${esc(skName(d.s))}</span>
+      <span class="nm">${skCell(d.s)}</span>
       <span class="ct"><b>${d.total}</b><span class="stat-l" style="font-size:12px">${tx('متسابق', 'competitors')}</span></span>
       <span class="mb">${segs}</span>
     </button>`;
@@ -100,7 +99,7 @@
     const ok = k === 'exp', L = D.filter(d => ok ? d.exp : !d.exp);
     const head = ok ? [tx('الرمز', 'Code'), tx('المهارة', 'Skill'), tx('الخبير المعتمد', 'Approved expert'), tx('المتسابقون', 'Competitors')]
       : [tx('الرمز', 'Code'), tx('المهارة', 'Skill'), tx('المجال', 'Sector'), tx('المتسابقون', 'Competitors'), tx('المرحلة الحالية', 'Current stage')];
-    const rows = L.map(d => `<tr><td><b style="color:var(--green)">${d.n}</b></td><td>${esc(skName(d.s))}</td>${ok ? `<td><b>${esc(curExpert(d.n).name || '—')}</b></td><td><b>${d.total}</b></td>`
+    const rows = L.map(d => `<tr><td><b style="color:var(--green)">${d.n}</b></td><td>${skCell(d.s)}</td>${ok ? `<td><b>${esc(curExpert(d.n).name || '—')}</b></td><td><b>${d.total}</b></td>`
       : `<td class="stat-l">${esc(secName(d.s))}</td><td><b>${d.total}</b></td><td class="stat-l">${d.far >= 0 ? esc(stLbl(d.far)) : '—'}</td>`}</tr>`).join('');
     return `<div class="card" id="hm-klist" style="text-align:start"><h3 style="margin:0 0 12px">${ok ? tx('المهارات التي لها خبير معتمد', 'Skills with an approved expert') : tx('المهارات التي ليس لها خبير معتمد', 'Skills without an approved expert')} <span style="color:${ok ? 'var(--green)' : 'var(--red)'}">(${L.length})</span></h3>
       <div class="tbl-wrap" style="overflow-x:auto"><table class="bq-tbl" style="width:100%;min-width:560px"><thead><tr>${head.map(h => `<th>${h}</th>`).join('')}</tr></thead><tbody>${rows || `<tr><td colspan="${head.length}" class="stat-l">—</td></tr>`}</tbody></table></div></div>`;
