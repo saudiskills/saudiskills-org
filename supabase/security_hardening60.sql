@@ -49,3 +49,25 @@ begin
   if strpos(d, o) > 0 and strpos(d, 'p_mode = ''co''') = 0 then d := replace(d, o, n); end if;
   execute d;
 end $r60_3$;
+
+-- 60.4 Classes of expert per skill (round 60, second part): رئيسي (the approved record, one per skill), ثانوي (full = true; may be several),
+--      إضافي (an assoc account with the screens the administrator grants). Filling the national template and the bills of quantities
+--      belongs to the main expert, and to a secondary expert only when the administrator gives it (data.eq = true on his record).
+create or replace function public.eq_fill_ok(p_skill text) returns boolean
+  language sql stable security definer set search_path to 'public' as $f$
+  select exists (select 1 from public.docs d join public.profiles p on lower(p.email) = lower(d.data->>'email')
+                 where p.id = auth.uid() and d.col = 'experts' and d.data->>'skill' = p_skill
+                   and (d.data->>'status' = 'approved'
+                        or (d.data->>'full' = 'true' and d.data->>'eq' = 'true' and coalesce(d.data->>'status', '') not in ('rejected', 'withdrawn'))))
+$f$;
+revoke all on function public.eq_fill_ok(text) from public, anon;
+grant execute on function public.eq_fill_ok(text) to authenticated;
+do $r60_4$ declare d text;
+begin
+  d := pg_get_functiondef('public.expert_may_write(text,text,text)'::regprocedure);
+  if strpos(d, 'eq_fill_ok') = 0 then
+    d := replace(d, 'when p_col = ''natlist'' then (p_skill = any(public.my_skills()) and (', 'when p_col = ''natlist'' then (p_skill = any(public.my_skills()) and public.eq_fill_ok(p_skill) and (');
+    d := replace(d, 'when p_col = ''boq'' then (p_skill = any(public.my_skills()) and (', 'when p_col = ''boq'' then (p_skill = any(public.my_skills()) and public.eq_fill_ok(p_skill) and (');
+    execute d;
+  end if;
+end $r60_4$;

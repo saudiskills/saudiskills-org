@@ -372,6 +372,7 @@
 
   /* ---------- Permissions (administrator only) ---------- */
   state.ssU = { list: null, log: null, loading: false, sel: {}, q: '', fr: '', fs: '' };
+  window.ssLoadUsers = () => loadUsers();   /* round 60: the expert file reads the accounts */
   async function loadUsers() {
     state.ssU.loading = true;
     const [u, l] = await Promise.all([sb.rpc('account_list'), role() === 'admin' ? sb.from('role_log').select('*').order('at', { ascending: false }).limit(80) : Promise.resolve({ data: [] })]);
@@ -502,7 +503,7 @@
     const links = u && !me ? `<div style="display:flex;gap:18px;flex-wrap:wrap;margin-top:14px;padding-top:12px;border-top:1px solid #eee">
         <a href="javascript:void 0" onclick="ssUePw('${u.id}')">${tx('إعادة تعيين كلمة المرور', 'Reset password')}</a>
         <a href="javascript:void 0" onclick="ssUeAct('${u.id}',${!u.active})">${u.active ? tx('تعطيل الحساب', 'Disable account') : tx('تفعيل الحساب', 'Enable account')}</a>
-        ${od ? '' : `<a href="javascript:void 0" style="color:#c0392b" onclick="ssUeDel('${u.id}')">${tx('حذف الحساب', 'Delete account')}</a>`}</div>` : '';
+        ${od ? '' : `<a href="javascript:void 0" style="color:#c0392b" onclick="ssUeDel('${u.id}')">${tx('حذف الحساب', 'Delete account')}</a>`}${(() => { if (!['expert', 'assoc'].includes(u.role) || typeof window.xfOpen !== 'function') return ''; const r = Store.list('experts').find(x => String(x.email || '').toLowerCase() === String(u.email || '').toLowerCase() && !['rejected', 'withdrawn'].includes(x.status || '')); return r ? `<a href="javascript:void 0" onclick="closeModal();xfOpen('${r.id}')">${tx('ملف الخبير: المهارات والتصنيف والصلاحيات', 'Expert file')}</a>` : ''; })()}</div>` : '';   /* round 60 */
     modal(u ? esc(u.name || u.email) : tx('إضافة مستخدم', 'Add user'), `<div class="form">
       ${fld(tx('الاسم', 'Name'), `<input id="ue-n" value="${esc(u ? u.name || '' : '')}">`, { req: 1 })}
       ${fld(tx('البريد الإلكتروني', 'Email'), `<input id="ue-e" type="email" dir="ltr" value="${esc(u ? u.email : '')}" ${u && (od || me) ? 'disabled' : ''}>`, { req: 1 })}
@@ -634,13 +635,13 @@
       `<button class="btn sec" onclick="navigator.clipboard.writeText(window.__waTxt).then(()=>toast('${tx('نُسخت الرسالة', 'Message copied')}'))">${tx('نسخ للواتساب', 'Copy for WhatsApp')}</button><button class="btn sec" onclick="navigator.clipboard.writeText(window.__pwTxt).then(()=>toast('${tx('نُسخت', 'Copied')}'))">${tx('نسخ', 'Copy')}</button><button class="btn" onclick="window.__pwTxt='';window.__waTxt='';closeModal()">${tx('تم', 'Done')}</button>`);
   }
   async function createUser(a) {
-    const res = await sb.rpc('account_create', { p: { email: a.email, name: a.name || '', role: a.role, skills: a.skills || null, cid: a.cid || null, send: a.send !== false } });
+    const res = await sb.rpc('account_create', { p: Object.assign({ email: a.email, name: a.name || '', role: a.role, skills: a.skills || null, cid: a.cid || null, send: a.send !== false }, a.xmode ? { xmode: a.xmode } : {}) });   /* round 60: xmode «co» for a secondary expert */
     const d = res.data || {}; const err = res.error ? res.error.message : d.error;
     return err ? { ok: false, error: err } : { ok: true, email: d.email, password: d.password, mailed: d.mailed, name: a.name || '' };
   }
-  window.ssCreateFrom = async function (k, id, quiet) {
+  window.ssCreateFrom = async function (k, id, quiet, xmode) {
     const x = Store.get(k === 'e' ? 'experts' : 'competitors', id); if (!x) return null;
-    const res = await createUser({ email: x.email, name: x.nameAr || '', role: k === 'e' ? 'expert' : 'competitor', skills: [x.skill], cid: k === 'c' ? x.id : null, send: state.ssSend !== false });
+    const res = await createUser({ email: x.email, name: x.nameAr || '', role: k === 'e' ? 'expert' : 'competitor', skills: [x.skill], cid: k === 'c' ? x.id : null, send: state.ssSend !== false, xmode: k === 'e' ? xmode : null });
     if (res.ok && k === 'c' && !x.activated && x.stage === 'qualified') {
       try {
         const rec = Object.assign({}, x, { activated: true, actAt: todayISO() }); delete rec.id; await Store.put('competitors', id, rec);

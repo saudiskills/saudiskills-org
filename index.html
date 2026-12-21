@@ -3317,12 +3317,15 @@ const xbqMine = n => Store.list('boq').filter(d => d.n === n && ((d.asgKind || '
 /* round 60: the national template of the skill once the administrator opens it, and everything the expert has to fill, in one screen */
 const xNlOpen = n => { const d = n && Store.get('natlist', n); return !!(d && ['open', 'submitted', 'approved'].includes(d.status || '')); };
 const xEqAny = n => !!n && (xbqMine(n).length > 0 || xNlOpen(n) || prepVisible(n));
+/* round 60: filling the equipment belongs to the main expert and to a secondary expert the administrator gives it (eq_fill_ok in the database) */
+function xEqFill(n) { const me = (typeof window.SS_ME === 'function' && window.SS_ME()) || null, em = String(me && me.email || '').toLowerCase(); if (!em || isAdminView()) return true; return Store.list('experts').some(x => x.skill === n && String(x.email || '').toLowerCase() === em && (x.status === 'approved' || (x.full && x.eq && !['rejected', 'withdrawn'].includes(x.status || '')))); }
 function xEqTop(n) {
+  const ro = n && !xEqFill(n) ? `<div class="card" style="margin-bottom:12px;background:var(--amber-l)"><p style="margin:0">${tx('للاطلاع فقط: تعبئة التجهيزات وجداول الكميات للخبير الرئيسي ولمن يمنحه مدير النظام.', 'View only: the main expert, and whoever the administrator allows, fill the equipment lists.')}</p></div>` : '';
   const nl = n && Store.get('natlist', n), st = s => s === 'approved' ? `<span class="badge b-green">${tx('معتمد', 'Approved')}</span>` : s === 'submitted' || s === 'pending' ? `<span class="badge b-amber">${tx('بانتظار الاعتماد', 'Awaiting approval')}</span>` : `<span class="badge">${tx('مفتوح للتعبئة', 'Open to fill in')}</span>`;
   const rows = [];
   if (xNlOpen(n)) rows.push(`<div class="task"><span>${tx('القالب الوطني للتجهيزات: الكميات المرجعية لكل متسابق وخبير', 'National equipment template')} ${st(nl.status)}</span><a class="btn sec sm" href="#portal-equipment" onclick="state.tplOpen='${n}'">${tx('فتح', 'Open')}</a></div>`);
   if (prepVisible(n)) { const p = prepDoc(n); rows.push(`<div class="task"><span>${tx('الاستعداد للمسابقة الوطنية: مشروع الاختبار ومخطط الدرجات', 'National competition preparation: Test Project and Marking Scheme')} ${st(p.status === 'draft' ? 'open' : p.status)}</span><a class="btn sec sm" href="#portal-xprep">${tx('فتح', 'Open')}</a></div>`); }
-  return rows.length ? `<div class="card" style="margin-bottom:16px">${rows.join('')}</div>` : '';
+  return ro + (rows.length ? `<div class="card" style="margin-bottom:16px">${rows.join('')}</div>` : '');
 }
 function pXBoq() {
   const sk = viewerSkills(); const n = state.flowSkill && sk.includes(state.flowSkill) ? state.flowSkill : sk[0]; const L = n ? xbqMine(n) : [];

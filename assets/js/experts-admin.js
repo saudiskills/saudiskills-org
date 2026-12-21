@@ -150,24 +150,121 @@
   window.exCv = cvLink;
   function actsFor(e) {
     if (!isAdminView()) { const g = (((window.SS_ME && window.SS_ME()) || {}).grants || {}).experts; return [[tx('عرض', 'View'), `openExpertProfile('${e.id}')`, 'sec']].concat(g === 'edit' ? [[tx('طلب تعديل', 'Request a change'), `grReqExp('${e.id}')`, 'sec']] : []); }
-    if (NOM.includes(e.status || '')) return [[tx('اعتماد خبيراً رئيسياً', 'Set as main expert'), `xaPromote('${e.id}')`, ''], [tx('قبول خبيراً إضافياً', 'Accept as additional expert'), `xaAccount('${e.id}')`, 'sec'], [tx('عرض الطلب', 'View request'), `openExpertProfile('${e.id}')`, 'sec'], [tx('رفض', 'Reject'), `exReject('${e.id}')`, 'sec red']];
+    if (NOM.includes(e.status || '')) return [[tx('ملف الخبير', 'Expert file'), `xfOpen('${e.id}')`, ''], [tx('اعتماد خبيراً رئيسياً', 'Set as main expert'), `xaPromote('${e.id}')`, 'sec'], [tx('قبول خبيراً إضافياً', 'Accept as additional expert'), `xaAccount('${e.id}')`, 'sec'], [tx('عرض الطلب', 'View request'), `openExpertProfile('${e.id}')`, 'sec'], [tx('رفض', 'Reject'), `exReject('${e.id}')`, 'sec red']];
     return [[tx('ربط المتسابقين', 'Link competitors'), `xaLink('${e.id}')`, 'sec'], [tx('ترقية إلى معتمد', 'Approve'), `xaPromote('${e.id}')`, 'sec'], [tx('عرض', 'View'), `openExpertProfile('${e.id}')`, 'sec'], [tx('إيقاف', 'Deactivate'), `exStop('${e.id}')`, 'sec red']];
   }
   const actBtns = e => `<div class="ex-acts">${actsFor(e).map(a => `<button type="button" class="btn sm ${a[2].replace('red', '')}"${a[2].includes('red') ? ' style="color:var(--red)"' : ''} onclick="${a[1]}">${a[0]}</button>`).join('')}</div>`;
 
+  /* ---------- round 60: ملف الخبير — one window for the expert's details, his skills and class in each (رئيسي / ثانوي / إضافي),
+     the equipment-filling right of a secondary expert, his sign-in account and an additional expert's granted screens.
+     رئيسي = the approved record (one per skill); ثانوي = full; إضافي = the other accepted records (assoc account, screens granted by the administrator). */
+  const XF_OUT = ['rejected', 'withdrawn'];
+  function xfCls(e) { const st = e.status || ''; if (st === 'approved') return 'main'; if (XF_OUT.includes(st)) return 'out'; if (e.full) return 'sec'; if (NOM.includes(st)) return 'req'; return 'add'; }
+  window.xfCls = xfCls;
+  const XF_L = { main: ['رئيسي', 'Main'], sec: ['ثانوي', 'Secondary'], add: ['إضافي', 'Additional'], req: ['طلب جديد', 'New request'], out: ['مرفوض / منسحب', 'Rejected / withdrawn'] };
+  const xfLbl = c => tx(XF_L[c][0], XF_L[c][1]);
+  const xfRecs = e => { const em = String(e.email || '').toLowerCase(); return em ? Store.list('experts').filter(x => x.skill && String(x.email || '').toLowerCase() === em) : [e]; };
+  const xfNewId = n => { const b = 'EX-' + String(n).padStart(3, '0'); for (let k = 0; k < 26; k++) { const id = b + String.fromCharCode(65 + k); if (!Store.get('experts', id)) return id; } return b + '-' + Math.random().toString(36).slice(2, 8); };
+  const xfPut = async (id, patch, drop) => { const e = Store.get('experts', id); if (!e) return; const r = Object.assign({}, e, patch || {}); delete r.id; (drop || []).forEach(k => delete r[k]); await Store.put('experts', id, r); };
+  const xfSync = async L => { for (const n of [...new Set(L)]) { try { if (window.SS_RPC) await window.SS_RPC('assoc_sync', { p_n: n }); } catch (err) {} } };
+  window.xfOpen = async function (id) {
+    if (!isAdminView()) { openExpertProfile(id); return; }
+    const e = Store.get('experts', id); if (!e) return; state.xfId = id;
+    if (window.ssLoadUsers && !(state.ssU && state.ssU.list)) { modal(tx('ملف الخبير', 'Expert file'), `<p class="stat-l">…</p>`, ''); await window.ssLoadUsers(); }
+    const R = xfRecs(e).filter(x => xfCls(x) !== 'out').sort((a, b) => String(a.skill).localeCompare(String(b.skill)));
+    const em = String(e.email || '').toLowerCase(), acc = em ? ((state.ssU && state.ssU.list) || []).find(u => String(u.email || '').toLowerCase() === em) : null;
+    const f = (id2, l, v, o) => `<div class="field${o && o.full ? ' full' : ''}"><label>${l}</label><input id="${id2}" value="${esc(v || '')}"${o && o.ltr ? ' dir="ltr"' : ''}${o && o.ro ? ' readonly' : ''}></div>`;
+    const info = `<div class="form">${f('xf-ar', tx('الاسم بالعربية', 'Arabic name'), e.nameAr)}${f('xf-en', tx('الاسم بالإنجليزية', 'English name'), e.nameEn, { ltr: 1 })}${f('xf-ph', tx('الجوال', 'Mobile'), e.phone, { ltr: 1 })}${f('xf-em', tx('البريد الإلكتروني', 'Email'), e.email, { ltr: 1, ro: !!acc })}${f('xf-org', tx('الجهة', 'Organisation'), e.institution || e.org, { full: 1 })}</div>
+      <div style="display:flex;justify-content:flex-end;margin-top:8px"><button class="btn sm" onclick="xfSave('${id}')">${tx('حفظ البيانات', 'Save details')}</button></div>`;
+    const opt = (c, cur) => `<option value="${c}" ${c === cur ? 'selected' : ''}>${xfLbl(c)}</option>`;
+    const rows = R.map(x => { const c = xfCls(x); return `<tr><td><b>${x.skill}</b> ${esc(skName(skill(x.skill)))}</td>
+      <td><select id="xf-c-${x.id}">${c === 'req' ? opt('req', c) : ''}${['main', 'sec', 'add'].map(k => opt(k, c)).join('')}</select> <button class="btn sec sm" onclick="xfSetCls('${x.id}')">${tx('تطبيق', 'Apply')}</button></td>
+      <td>${c === 'sec' ? `<label class="chk" style="gap:6px"><input type="checkbox" style="width:18px;height:18px" ${x.eq ? 'checked' : ''} onchange="xfEq('${x.id}',this.checked)"> ${tx('تعبئة التجهيزات وجداول الكميات', 'Fills equipment and BOQ')}</label>` : c === 'main' ? `<span class="stat-l">${tx('كل الشاشات والتعبئة', 'All screens and filling')}</span>` : c === 'add' ? `<span class="stat-l">${tx('الشاشات الممنوحة فقط', 'Granted screens only')}</span>` : ''}</td></tr>`; }).join('');
+    const have = R.map(x => x.skill), skOpts = allSk().filter(k => !have.includes(k.n)).map(k => `<option value="${k.n}">${k.n} ${esc(skName(k))}</option>`).join('');
+    const skills = `<div class="tbl-wrap"><table class="bq-tbl"><thead><tr><th>${tx('المهارة', 'Skill')}</th><th>${tx('التصنيف', 'Class')}</th><th>${tx('الصلاحيات', 'Access')}</th></tr></thead><tbody>${rows}</tbody></table></div>
+      ${skOpts && e.email ? `<div class="toolbar" style="margin-top:8px;gap:8px;flex-wrap:wrap"><select id="xf-ns">${skOpts}</select><select id="xf-nc">${['sec', 'add', 'main'].map(k => opt(k, 'sec')).join('')}</select><button class="btn sec sm" onclick="xfAddSkill('${id}')">${tx('إضافة مهارة', 'Add a skill')}</button></div>` : ''}`;
+    const cls = R.map(xfCls), anyFull = cls.includes('main') || cls.includes('sec');
+    const ast = acc ? (!acc.active ? tx('معطّل', 'Disabled') : acc.must_change ? tx('بانتظار أول دخول', 'Awaiting first sign-in') : tx('فعّال', 'Active')) : tx('لا يوجد حساب', 'No account');
+    const accH = `<div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center"><span>${tx('الحساب', 'Account')}: <b>${ast}</b>${acc ? ` · ${acc.role === 'assoc' ? tx('خبير إضافي', 'Additional expert') : acc.role === 'expert' ? tx('خبير', 'Expert') : esc(acc.role)}` : ''}</span>
+      ${acc ? `<button class="btn sec sm" onclick="xfAcc('${id}','act')">${acc.active ? tx('تعطيل', 'Disable') : tx('تفعيل', 'Enable')}</button><button class="btn sec sm" onclick="xfAcc('${id}','pw')">${tx('كلمة مرور مؤقتة', 'Temporary password')}</button>${acc.role === 'assoc' ? `<button class="btn sm" onclick="xfAcc('${id}','grants')">${tx('الشاشات الممنوحة', 'Granted screens')}</button>` : ''}`
+        : e.email && R.length ? `<button class="btn sm" onclick="xfAcc('${id}','new')">${anyFull ? tx('إنشاء حساب خبير', 'Create expert account') : tx('إنشاء حساب خبير إضافي', 'Create additional-expert account')}</button>` : ''}</div>`;
+    const sec = (t, b) => `<div style="margin-top:14px"><h4 style="margin:0 0 8px">${t}</h4>${b}</div>`;
+    modal(tx('ملف الخبير', 'Expert file') + ' — ' + esc(e.nameAr || dn(e)), sec(tx('البيانات', 'Details'), info) + sec(tx('المهارات والتصنيف', 'Skills and class'), skills) + sec(tx('الحساب والشاشات', 'Account and screens'), accH)
+      + `<p class="stat-l" style="margin-top:12px;font-size:12.5px">${tx('الرئيسي واحد لكل مهارة. الثانوي بكل الشاشات، والتعبئة لمن تمنحه. الإضافي يرى الشاشات التي تمنحها له فقط.', 'One main expert per skill. Secondary experts have all screens; filling only when given. Additional experts see only the screens you grant.')}</p>`,
+      `<button class="btn sec" onclick="openExpertProfile('${id}')">${tx('السجل', 'Record')}</button><button class="btn sec" onclick="closeModal();render()">${tx('إغلاق', 'Close')}</button>`);
+  };
+  window.xfSave = async function (id) {
+    const e = Store.get('experts', id); if (!e) return; const v = k => (document.getElementById(k).value || '').trim();
+    const ar = v('xf-ar'), en = v('xf-en'), ph = v('xf-ph'), em = v('xf-em'), org = v('xf-org');
+    if (!ar) { toast(tx('الاسم بالعربية مطلوب', 'Arabic name required')); return; } if (ph && !/^05\d{8}$/.test(ph)) { toast(tx('رقم الجوال: 10 أرقام يبدأ بـ 05.', 'Mobile: 10 digits starting with 05.')); return; }
+    if (em && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(em)) { toast(tx('البريد الإلكتروني غير صحيح', 'Invalid email')); return; }
+    for (const x of xfRecs(e)) await xfPut(x.id, { nameAr: ar, nameEn: en, phone: ph, institution: org, email: x.id === id ? em : x.email });
+    await auditLog(e.skill, `تحديث بيانات الخبير: ${ar}`); toast(tx('تم الحفظ', 'Saved')); xfOpen(id);
+  };
+  window.xfSetCls = async function (rid) {
+    const x = Store.get('experts', rid); if (!x) return; const to = (document.getElementById('xf-c-' + rid) || {}).value, from = xfCls(x); if (!to || to === from || to === 'req') return;
+    const n = x.skill, back = state.xfId || rid;
+    if (to === 'main') { const pv = curExpert(n); if (!(await confirmBox(tx(`جعل ${x.nameAr || ''} الخبير الرئيسي للمهارة ${n}؟${pv.name ? ' يصبح ' + pv.name + ' خبيراً ثانوياً.' : ''}`, 'Make main expert?')))) return; await xaPromoteGo(rid); xfOpen(back); return; }
+    if (from === 'main' && !(await confirmBox(tx(`المهارة ${n} ستبقى بلا خبير رئيسي حتى تعيّن غيره. متابعة؟`, 'The skill will have no main expert. Continue?')))) return;
+    if (to === 'sec') await xfPut(rid, { status: 'reserve', full: true });
+    else await xfPut(rid, { status: 'reserve' }, ['full', 'eq']);
+    await xfSync([n]); await auditLog(n, `تصنيف ${x.nameAr || ''}: ${XF_L[to][0]}`); toast(tx('تم التطبيق', 'Applied')); xfOpen(back);
+  };
+  window.xfEq = async function (rid, on) { const x = Store.get('experts', rid); if (!x) return; await xfPut(rid, on ? { eq: true } : {}, on ? [] : ['eq']); await auditLog(x.skill, `${on ? 'منح' : 'سحب'} تعبئة التجهيزات وجداول الكميات: ${x.nameAr || ''}`); toast(tx('تم الحفظ', 'Saved')); };
+  window.xfAddSkill = async function (id) {
+    const e = Store.get('experts', id); if (!e) return; const n = (document.getElementById('xf-ns') || {}).value, c = (document.getElementById('xf-nc') || {}).value || 'sec'; if (!n) return;
+    const nid = xfNewId(n); await Store.put('experts', nid, { nameAr: e.nameAr || '', nameEn: e.nameEn || '', email: e.email || '', phone: e.phone || '', institution: e.institution || e.org || '', skill: n, status: 'reserve', source: 'admin', createdAt: new Date().toISOString(), ...(c === 'sec' ? { full: true } : {}) });
+    if (c === 'main') await xaPromoteGo(nid); else await xfSync([n]);
+    await auditLog(n, `إضافة ${e.nameAr || ''} للمهارة ${n}: ${XF_L[c][0]}`); toast(tx('أُضيفت المهارة', 'Skill added')); xfOpen(id);
+  };
+  window.xfAcc = async function (id, act) {
+    const e = Store.get('experts', id); if (!e) return; const em = String(e.email || '').toLowerCase(), acc = ((state.ssU && state.ssU.list) || []).find(u => String(u.email || '').toLowerCase() === em);
+    if (act === 'act' && acc) { await window.ssUeAct(acc.id, !acc.active); await window.ssLoadUsers(); xfOpen(id); return; }
+    if (act === 'pw' && acc) { window.ssUePw(acc.id); return; }
+    if (act === 'grants' && acc) { window.ssUserDlg(acc.id); return; }
+    if (act === 'new') {
+      const R = xfRecs(e).filter(x => ['main', 'sec'].includes(xfCls(x)));
+      if (R.length) { const r0 = R.find(x => xfCls(x) === 'main') || R[0]; const ok = await window.ssCreateFrom('e', r0.id, false, xfCls(r0) === 'sec' ? 'co' : null); if (ok) await xfSync(xfRecs(e).map(x => x.skill)); }
+      else { await xaAccount(id); }
+      if (window.ssLoadUsers) await window.ssLoadUsers();
+    }
+  };
+  window.xfNew = function (n) {
+    const f = (k, l, o) => `<div class="field${o && o.full ? ' full' : ''}"><label>${l}</label><input id="${k}"${o && o.ltr ? ' dir="ltr"' : ''}></div>`;
+    modal(tx('إضافة خبير للمهارة', 'Add an expert') + ` ${n}`, `<div class="form">${f('xn-ar', tx('الاسم بالعربية', 'Arabic name'))}${f('xn-ph', tx('الجوال', 'Mobile'), { ltr: 1 })}${f('xn-em', tx('البريد الإلكتروني', 'Email'), { ltr: 1 })}${f('xn-org', tx('الجهة', 'Organisation'))}
+      <div class="field full"><label>${tx('التصنيف', 'Class')}</label><select id="xn-c">${['sec', 'add', 'main'].map(k => `<option value="${k}">${xfLbl(k)}</option>`).join('')}</select></div></div>`,
+      `<button class="btn sec" onclick="closeModal()">${tx('إلغاء', 'Cancel')}</button><button class="btn" onclick="xfNewGo('${n}')">${tx('إضافة', 'Add')}</button>`);
+  };
+  window.xfNewGo = async function (n) {
+    const v = k => (document.getElementById(k).value || '').trim(); const ar = v('xn-ar'), ph = v('xn-ph'), em = v('xn-em').toLowerCase(), org = v('xn-org'), c = v('xn-c');
+    if (!ar || !em) { toast(tx('الاسم والبريد مطلوبان', 'Name and email required')); return; } if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(em)) { toast(tx('البريد الإلكتروني غير صحيح', 'Invalid email')); return; }
+    if (ph && !/^05\d{8}$/.test(ph)) { toast(tx('رقم الجوال: 10 أرقام يبدأ بـ 05.', 'Mobile: 10 digits starting with 05.')); return; }
+    if (Store.list('experts').some(x => x.skill === n && String(x.email || '').toLowerCase() === em && !XF_OUT.includes(x.status || ''))) { toast(tx('هذا الخبير مسجل في المهارة', 'Already in this skill')); return; }
+    const nid = xfNewId(n); await Store.put('experts', nid, { nameAr: ar, email: em, phone: ph, institution: org, skill: n, status: 'reserve', source: 'admin', createdAt: new Date().toISOString(), ...(c === 'sec' ? { full: true } : {}) });
+    if (c === 'main') await xaPromoteGo(nid); else await xfSync([n]);
+    await auditLog(n, `إضافة خبير للمهارة: ${ar} (${XF_L[c][0]})`); closeModal(); xfOpen(nid);
+  };
+
   function panel(d) {
     const n = d.n, X = curExpert(n), p = flowGet(`xprof__${n}`, null) || {}, org = p.org || (X.e && (X.e.institution || X.e.org)) || '';
     const E = Store.list('experts').filter(e => e.skill === n), cur = E.filter(e => NOM.includes(e.status || '') || e.status === 'reserve');
+    /* round 60: three classes — رئيسي (approved), ثانوي (full), إضافي — and the new requests; every name opens the expert file */
+    const secL = E.filter(e => xfCls(e) === 'sec'), addL = E.filter(e => xfCls(e) === 'add'), reqL = E.filter(e => xfCls(e) === 'req');
     const sc = d.score; if (ACAD_PAGES[n]) acadLoad(n);
     const A = ACD[n] || {}, now = Date.now(), up = (A.S || []).filter(s => s.t + (s.m || 60) * 6e4 >= now).slice(0, 3);
     const lastAt = LOG.by[n], away = lastAt ? Math.max(0, Math.floor((now - new Date(lastAt).getTime()) / 864e5)) : null;
     const ic = (path) => `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="color:var(--muted);flex:none">${path}</svg>`;
-    const expCard = `<div class="ex-c"><b>${tx('الخبير المعتمد', 'Approved expert')}</b>${X.name ? `<span style="font-size:16px;font-weight:700">${esc(X.name)}</span>
+    const expCard = `<div class="ex-c"><b>${tx('الخبير الرئيسي', 'Main expert')}</b>${X.name ? `${X.e && isAdminView() ? `<button type="button" class="ex-it" style="font-size:16px;font-weight:700" onclick="xfOpen('${X.e.id}')"><span>${esc(X.name)}</span><span class="ex-chip ex-ok">${tx('ملف الخبير', 'Expert file')}</span></button>` : `<span style="font-size:16px;font-weight:700">${esc(X.name)}</span>`}
       <div style="display:flex;flex-direction:column;gap:6px;font-size:14px">${X.phone ? `<span style="display:flex;gap:8px;align-items:center">${ic('<path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"></path>')}<span dir="ltr">${esc(X.phone)}</span></span>` : ''}${X.email ? `<span style="display:flex;gap:8px;align-items:center;min-width:0">${ic('<rect x="3" y="5" width="18" height="14" rx="2"></rect><path d="M3 7l9 6 9-6"></path>')}<span dir="ltr" style="overflow:hidden;text-overflow:ellipsis">${esc(X.email)}</span></span>` : ''}${org ? `<span style="display:flex;gap:8px;align-items:center">${ic('<path d="M4 21V7l8-4 8 4v14"></path><path d="M9 21v-6h6v6"></path>')}<span>${esc(org)}</span></span>` : ''}</div>`
       : `<span class="ex-chip ex-no">${tx('بلا خبير', 'No expert')}</span>`}
       ${isAdminView() ? `<div style="display:flex;gap:14px;margin-top:auto"><button type="button" class="ex-lnk" onclick="expChange('${n}')">${X.name ? tx('تغيير الخبير', 'Change expert') : tx('تعيين خبير', 'Assign expert')}</button>${X.e ? `<button type="button" class="ex-lnk" onclick="openExpertProfile('${X.e.id}')">${tx('السجل', 'Record')}</button>` : ''}</div>` : ''}</div>`;
-    const extraCard = `<div class="ex-c"><b>${tx('الخبراء الإضافيون والمرشحون', 'Additional experts and nominees')}</b>${cur.length ? cur.map(e => { const on = state.exOpt === e.id; return `<div style="display:flex;flex-direction:column;gap:6px"><button type="button" class="ex-it" aria-expanded="${on}" onclick="exOpt('${e.id}')"><span>${esc(e.nameAr || dn(e))}</span><span class="ex-chip ${NOM.includes(e.status || '') ? 'ex-new' : 'ex-ok'}">${NOM.includes(e.status || '') ? tx('طلب جديد', 'New request') : tx('خبير إضافي', 'Additional')}</span></button>${on ? actBtns(e) : ''}</div>`; }).join('') : `<span class="stat-l" style="font-size:14px">${tx('لا يوجد', 'None')}</span>`}
-</div>`;
+    const xfItem = (e, chip, cls) => `<button type="button" class="ex-it" onclick="${isAdminView() ? `xfOpen('${e.id}')` : `openExpertProfile('${e.id}')`}"><span>${esc(e.nameAr || dn(e))}</span><span class="ex-chip ${cls}">${chip}</span></button>`;
+    const xfGrp = (t, L, chip, cls) => `<div style="display:flex;flex-direction:column;gap:6px"><span class="stat-l" style="font-size:12.5px;font-weight:700">${t}</span>${L.length ? L.map(e => xfItem(e, typeof chip === 'function' ? chip(e) : chip, cls)).join('') : `<span class="stat-l" style="font-size:13px">${tx('لا يوجد', 'None')}</span>`}</div>`;
+    const extraCard = `<div class="ex-c"><b>${tx('خبراء المهارة', 'Skill experts')}</b>
+      ${xfGrp(tx('الخبراء الثانويون', 'Secondary experts'), secL, e => e.eq ? tx('ثانوي · التجهيزات', 'Secondary · equipment') : tx('ثانوي', 'Secondary'), 'ex-ok')}
+      ${xfGrp(tx('الخبراء الإضافيون', 'Additional experts'), addL, tx('إضافي', 'Additional'), 'ex-mut')}
+      ${reqL.length ? `<div style="display:flex;flex-direction:column;gap:6px"><span class="stat-l" style="font-size:12.5px;font-weight:700">${tx('طلبات جديدة', 'New requests')}</span>${reqL.map(e => { const on = state.exOpt === e.id; return `<div style="display:flex;flex-direction:column;gap:6px"><button type="button" class="ex-it" aria-expanded="${on}" onclick="exOpt('${e.id}')"><span>${esc(e.nameAr || dn(e))}</span><span class="ex-chip ex-new">${tx('طلب جديد', 'New request')}</span></button>${on ? actBtns(e) : ''}</div>`; }).join('')}</div>` : ''}
+      ${isAdminView() ? `<button type="button" class="ex-lnk" style="margin-top:auto;align-self:flex-start" onclick="xfNew('${n}')">${tx('إضافة خبير للمهارة', 'Add an expert to the skill')}</button>` : ''}</div>`;
     const kpiCard = `<div class="ex-c"><b>${tx('تقييم الخبير', 'Expert rating')}</b><span style="font-size:32px;font-weight:700;line-height:1.1;color:${sc && sc.total != null ? col(sc.total) : 'var(--muted)'}">${sc && sc.total != null ? `<a href="${ACAD_PAGES[n]}#eval-x" style="color:inherit;text-decoration:none">${sc.total}%</a>` : '—'}</span>
       ${sc ? `<div style="display:flex;flex-direction:column;gap:7px">${sc.I.map(k => `<div class="ex-kp"><span>${k.t}</span><i${k.raw != null ? ' style="visibility:hidden"' : ''}>${k.v != null ? `<i style="width:${k.v}%;background:${col(k.v)}"></i>` : ''}</i><b style="text-align:end">${k.txt != null ? `<bdi dir="ltr" style="white-space:nowrap">${k.txt}</bdi>` : k.raw != null ? esc(k.raw) : k.v != null ? k.v + '%' : '—'}</b></div>`).join('')}</div>` : ''}</div>`;
     const meetCard = `<div class="ex-c w2"><div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap"><b style="font-size:14px;color:var(--muted)">${tx('اللقاءات القادمة', 'Upcoming meetings')}</b><span style="display:flex;gap:14px">${ACAD_PAGES[n] ? `<button type="button" class="ex-lnk" onclick="exMeets('${n}')">${tx('جدول اللقاءات', 'Meetings')} (${(A.S || []).length})</button><a class="ex-lnk" href="${ACAD_PAGES[n]}#acad">${tx('أكاديمية المهارة', 'Skill academy')}</a>` : ''}</span></div>
