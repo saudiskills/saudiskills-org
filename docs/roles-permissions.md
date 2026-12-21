@@ -259,3 +259,12 @@
   - the academy-seed page;
   - the database functions `part_asia27_r59`, `acad_eval_all`, `acad_ready_get`, `admin_log` and `refdoc_share`.
 - **Kept:** the data of the old management tasks (`docs/mtasks`) and its function `mtask_save` are still in the database.
+
+## Round 61 — final clean-up and live updates (21 Dec 2026)
+
+- **Page loading:** the page draws nothing until all its scripts are loaded (`window.SS_BOOT`, set by the last script, with a fallback on the page load event), so no older screen shows first. There is no loading screen. Page titles are set by `setPageTitle`, which the sign-in screens also use.
+- **Removed:** all older versions of the replaced screens (experts, competitors, home, the expert's competitors, participation expert, national competition) and everything only they used (about 37 KB).
+- **Live updates for function-fed roles (expert, additional expert, administrative user, competitor):**
+  - every minute, and on returning to the window, the account is checked: a change of role, skills, screens or status reloads the page;
+  - the copies read through functions (`expert_docs`, `assoc_data`, `viewer_data`, `granted_data`, `part_mine`, `my_files`, `my_docs`) are read again; a row no longer returned leaves the page;
+  - an expert's save of the national template or a bill of quantities shows on his own screen at once.

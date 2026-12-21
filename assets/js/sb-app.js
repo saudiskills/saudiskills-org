@@ -355,6 +355,7 @@
       return { key: d.id, n: d.n, status: d.status, direct: !d.xFilled, city: ct.name || '', plan: pl.name || '', exp: Store.list('experts').filter(e => e.skill === d.n && e.status === 'approved').map(e => ({ name: e.nameAr, phone: e.phone, email: e.email })), items: (d.items || []).map(x => { const y = Object.assign({}, x); delete y.price; return y; }) }; }); render(); }; }
   if (typeof window.SS_ASSOC === 'function') { const _saPv = window.SS_ASSOC; window.SS_ASSOC = () => { const u = PVU(); if (!u || u.role !== 'assoc') return _saPv(); return Store.list('experts').filter(e => u.email && (e.email || '').toLowerCase() === u.email.toLowerCase()); }; }
   function shell(inner) {
+    try { if (typeof setPageTitle === 'function') setPageTitle(route()); } catch (e) {}
     document.documentElement.lang = L(); document.documentElement.dir = L() === 'ar' ? 'rtl' : 'ltr';
     $('#hdr').innerHTML = header(route()); $('#app').innerHTML = inner; $('#ftr').innerHTML = footer();
   }

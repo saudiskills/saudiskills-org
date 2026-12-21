@@ -421,5 +421,6 @@
     } catch (e) {}
     return out;
   };
+  window.SS_BOOT = true;   /* round 61: the last script: the page is drawn from here */
   if (typeof scheduleRender === 'function') scheduleRender();
 })();

@@ -47,6 +47,28 @@
   AUTH.ok = () => !!(AUTH.profile && AUTH.profile.active && !AUTH.profile.must_change);
   AUTH.reloadProfile = loadProfile;
 
+  /* round 61: what an expert, additional expert, administrative user or competitor sees follows the administrator's changes without reopening the site:
+     on returning to the window and every minute, the account is checked (a change of role, skills or screens reloads the page; a disabled account
+     shows the disabled screen) and the copies read through functions are read again. */
+  const RF = { at: 0, busy: false };
+  const prfSig = p => p ? JSON.stringify([p.role, p.active, p.must_change, (p.skills || []).slice().sort(), p.grants || {}, (p.gskills || []).slice().sort(), (p.scopes || []).slice().sort(), p.cid || null]) : '';
+  async function liveRefresh(force) {
+    if (!sb || !AUTH.session || !AUTH.profile || RF.busy || document.visibilityState === 'hidden') return;
+    if (!['expert', 'assoc', 'viewer', 'competitor'].includes(AUTH.profile.role)) return;
+    if (!force && Date.now() - RF.at < 50000) return; if (force && Date.now() - RF.at < 15000) return;
+    RF.busy = true; RF.at = Date.now();
+    try {
+      const { data, error } = await sb.from('profiles').select('*').eq('id', AUTH.session.user.id).maybeSingle();
+      if (error) return;
+      if (!data || prfSig(data) !== prfSig(AUTH.profile)) { location.reload(); return; }
+      EXP.p = null; VIEW.p = null; GRD.p = null;
+      for (const c of Object.keys(LIVE)) { const L = LIVE[c]; if (L && L.extra) { try { await L.extra(); L.emit(); } catch (e) {} } }
+    } catch (e) {} finally { RF.busy = false; }
+  }
+  setInterval(() => liveRefresh(false), 60000);
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') liveRefresh(true); });
+  window.addEventListener('focus', () => liveRefresh(true));
+
   /* ---------- db: collection(c).onSnapshot / doc(id).set / doc(id).delete ---------- */
   const KTK = {}, VIEW = {}, EXP = {}, GRD = {};
   /* round 50: the open collections (to update the local copy after a save and after a reconnect) and the version
@@ -72,6 +94,38 @@
         return {
           onSnapshot(cb, onErr) {
             const map = new Map(), DIRECT = new Set(); let alive = true;
+            /* round 61: the copies some roles get through a function (expert_docs, assoc_data, viewer_data, granted_data, part_mine, my_files, my_docs)
+               are read again on refresh; a row the function no longer returns leaves the page (e.g. an assignment withdrawn) */
+            const XTRA = new Set(); let XG = new Set();
+            const xput = (id, v) => { map.set(id, v); XG.add(id); };
+            const extra = async () => {
+              XG = new Set();
+                // executive management: no row access at all; one function returns a reduced, read-only copy
+                if (AUTH.ok() && (AUTH.profile.role === 'viewer' || AUTH.profile.role === 'assoc') && ['competitors', 'experts', 'flow', 'plans', 'prices', 'natlist', 'boq'].includes(col)
+                    && !(AUTH.profile.role === 'viewer' && !(AUTH.profile.scopes || ['kpi', 'comps']).some(x => x !== 'equip'))) {
+                  try { VIEW.p = VIEW.p || sb.rpc(AUTH.profile.role === 'assoc' ? 'assoc_data' : 'viewer_data'); const v = await VIEW.p; if (!v.error && v.data && v.data.ok && Array.isArray(v.data.me)) VIEW.me = v.data.me.map(x => Object.assign({ id: x.id }, x.data)); if (!v.error && v.data && v.data.ok && col === 'flow' && Array.isArray(v.data.files)) xput('files', { id: 'files', data: { list: v.data.files } }); if (!v.error && v.data && v.data.ok) (v.data[col] || []).forEach(x => { if (x && ID_OK.test(x.id)) xput(x.id, { id: x.id, data: x.data }); }); } catch (e) {}
+                }
+                // granted screens (round 35): a read-only copy of what the granted screens need, within the granted skills
+                if (AUTH.ok() && (AUTH.profile.role === 'viewer' || AUTH.profile.role === 'assoc') && AUTH.profile.grants && Object.keys(AUTH.profile.grants).length && ['competitors', 'experts', 'flow', 'plans', 'prices', 'natlist', 'boq'].includes(col)) {
+                  try { GRD.p = GRD.p || sb.rpc('granted_data'); const v = await GRD.p; if (!v.error && v.data && v.data.ok) (v.data[col] || []).forEach(x => { if (x && ID_OK.test(x.id)) xput(x.id, { id: x.id, data: x.data }); }); } catch (e) {}
+                }
+                // experts: no money reaches them; plans, bills of quantities and the national template come stripped of prices
+                if (AUTH.ok() && AUTH.profile.role === 'expert' && ['plans', 'boq', 'natlist'].includes(col)) {
+                  try { EXP.p = EXP.p || sb.rpc('expert_docs'); const v = await EXP.p; if (!v.error && v.data && v.data.ok) (v.data[col] || []).forEach(x => { if (x && ID_OK.test(x.id)) xput(x.id, { id: x.id, data: x.data }); }); } catch (e) {}
+                }
+                // participations: the expert's share of each competition (his skills only); round 50: a competitor gets only the approved lists he is selected in
+                if (col === 'flow' && AUTH.ok() && (AUTH.profile.role === 'expert' || AUTH.profile.role === 'competitor')) {
+                  try { const v = await sb.rpc('part_mine'); if (!v.error && Array.isArray(v.data)) v.data.forEach(x => { if (x && ID_OK.test(x.id)) xput(x.id, { id: x.id, data: x.data }); }); } catch (e) {}
+                }
+                // the files list and the final evaluation are hidden from experts / competitors; the database returns their own share
+                if (col === 'flow' && AUTH.ok() && (AUTH.profile.role === 'expert' || AUTH.profile.role === 'competitor')) {
+                  try { const f = await sb.rpc('my_files'); if (!f.error && Array.isArray(f.data)) xput('files', { id: 'files', data: { list: f.data } }); } catch (e) {}
+                  if (AUTH.profile.role === 'competitor') {
+                    try { const d = await sb.rpc('my_docs'); if (!d.error && Array.isArray(d.data)) d.data.forEach(x => { if (x && ID_OK.test(x.id)) xput(x.id, { id: x.id, data: x.data }); }); } catch (e) {}
+                  }
+                }
+              [...XTRA].forEach(id => { if (!XG.has(id) && !DIRECT.has(id)) map.delete(id); }); XTRA.clear(); XG.forEach(id => XTRA.add(id));
+            };
             // knowledge-test answer keys live in ktk__<skill> (staff only); merge them for staff, hide the key rows
             const view = r => {
               if (col !== 'flow' || !r.id.startsWith('kt__')) return r.data;
@@ -89,30 +143,7 @@
                   data.forEach(r => { if (ID_OK.test(r.id)) { map.set(r.id, { id: r.id, data: r.data }); setVer(col, r.id, r.updated_at); DIRECT.add(r.id); } });
                   if (data.length < step) break; from += step;
                 }
-                // executive management: no row access at all; one function returns a reduced, read-only copy
-                if (AUTH.ok() && (AUTH.profile.role === 'viewer' || AUTH.profile.role === 'assoc') && ['competitors', 'experts', 'flow', 'plans', 'prices', 'natlist', 'boq'].includes(col)
-                    && !(AUTH.profile.role === 'viewer' && !(AUTH.profile.scopes || ['kpi', 'comps']).some(x => x !== 'equip'))) {
-                  try { VIEW.p = VIEW.p || sb.rpc(AUTH.profile.role === 'assoc' ? 'assoc_data' : 'viewer_data'); const v = await VIEW.p; if (!v.error && v.data && v.data.ok && Array.isArray(v.data.me)) VIEW.me = v.data.me.map(x => Object.assign({ id: x.id }, x.data)); if (!v.error && v.data && v.data.ok && col === 'flow' && Array.isArray(v.data.files)) map.set('files', { id: 'files', data: { list: v.data.files } }); if (!v.error && v.data && v.data.ok) (v.data[col] || []).forEach(x => { if (x && ID_OK.test(x.id)) map.set(x.id, { id: x.id, data: x.data }); }); } catch (e) {}
-                }
-                // granted screens (round 35): a read-only copy of what the granted screens need, within the granted skills
-                if (AUTH.ok() && (AUTH.profile.role === 'viewer' || AUTH.profile.role === 'assoc') && AUTH.profile.grants && Object.keys(AUTH.profile.grants).length && ['competitors', 'experts', 'flow', 'plans', 'prices', 'natlist', 'boq'].includes(col)) {
-                  try { GRD.p = GRD.p || sb.rpc('granted_data'); const v = await GRD.p; if (!v.error && v.data && v.data.ok) (v.data[col] || []).forEach(x => { if (x && ID_OK.test(x.id)) map.set(x.id, { id: x.id, data: x.data }); }); } catch (e) {}
-                }
-                // experts: no money reaches them; plans, bills of quantities and the national template come stripped of prices
-                if (AUTH.ok() && AUTH.profile.role === 'expert' && ['plans', 'boq', 'natlist'].includes(col)) {
-                  try { EXP.p = EXP.p || sb.rpc('expert_docs'); const v = await EXP.p; if (!v.error && v.data && v.data.ok) (v.data[col] || []).forEach(x => { if (x && ID_OK.test(x.id)) map.set(x.id, { id: x.id, data: x.data }); }); } catch (e) {}
-                }
-                // participations: the expert's share of each competition (his skills only); round 50: a competitor gets only the approved lists he is selected in
-                if (col === 'flow' && AUTH.ok() && (AUTH.profile.role === 'expert' || AUTH.profile.role === 'competitor')) {
-                  try { const v = await sb.rpc('part_mine'); if (!v.error && Array.isArray(v.data)) v.data.forEach(x => { if (x && ID_OK.test(x.id)) map.set(x.id, { id: x.id, data: x.data }); }); } catch (e) {}
-                }
-                // the files list and the final evaluation are hidden from experts / competitors; the database returns their own share
-                if (col === 'flow' && AUTH.ok() && (AUTH.profile.role === 'expert' || AUTH.profile.role === 'competitor')) {
-                  try { const f = await sb.rpc('my_files'); if (!f.error && Array.isArray(f.data)) map.set('files', { id: 'files', data: { list: f.data } }); } catch (e) {}
-                  if (AUTH.profile.role === 'competitor') {
-                    try { const d = await sb.rpc('my_docs'); if (!d.error && Array.isArray(d.data)) d.data.forEach(x => { if (x && ID_OK.test(x.id)) map.set(x.id, { id: x.id, data: x.data }); }); } catch (e) {}
-                  }
-                }
+                await extra();
                 emit();
               } catch (e) { if (onErr) onErr({ code: e.code || 'error' }); return; }
               if (!alive) return;
@@ -135,7 +166,7 @@
                 [...DIRECT].forEach(id => { if (!seen.has(id)) { map.delete(id); DIRECT.delete(id); } });
                 emit();
               };
-              LIVE[col] = { map, emit, fetchOne, DIRECT };
+              LIVE[col] = { map, emit, fetchOne, DIRECT, extra };
               let joined = false;
               const ch = sb.channel('docs-' + col + '-' + Math.random().toString(36).slice(2))
                 .on('postgres_changes', { event: '*', schema: 'public', table: 'docs', filter: 'col=eq.' + col }, p => {
@@ -163,6 +194,7 @@
                 if (AUTH.ok() && AUTH.profile.role === 'expert' && (col === 'boq' || col === 'natlist')) {
                   const r = await sb.rpc('expert_doc_put', { p_col: col, p_id: id, p_data: body });
                   if (r.error || r.data !== 'ok') throw new Error('لا تملك صلاحية حفظ هذا السجل.');
+                  { const L0 = LIVE[col]; if (L0) { L0.map.set(id, { id, data: body }); L0.emit(); } }   /* round 61: the expert sees his save at once */
                   return;
                 }
                 const L = LIVE[col];
