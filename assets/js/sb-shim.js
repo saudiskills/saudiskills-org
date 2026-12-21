@@ -33,17 +33,45 @@
       try { const g = await sb.rpc('my_gone'); if (g && g.data === true) { try { sessionStorage.setItem('ss_gone', '1'); } catch (e) {} AUTH.session = null; await sb.auth.signOut({ scope: 'local' }); } } catch (e) {}
     }
   }
+  /* round 61: the sign-in ends when the browser is closed (a cookie with no expiry date marks the open browser; every tab shares it),
+     and after a time without use (shared by all tabs): 30 minutes for the administrator, the Official Delegate and administrative users,
+     two hours for experts and competitors. A minute before, a short notice; any use of the page extends it. */
+  const SS_FRESH = /access_token|type=recovery|[?&]code=/.test(location.href);   /* a link from a sign-in or password e-mail opens a new sign-in */
+  const ssAlive = () => /(?:^|;\s*)ss_alive=1/.test(document.cookie);
+  const ssMark = () => { try { document.cookie = 'ss_alive=1; path=/; SameSite=Lax' + (location.protocol === 'https:' ? '; Secure' : ''); } catch (e) {} };
+  const ssLim = () => { const r = AUTH.profile && AUTH.profile.role; if (r) return ['expert', 'assoc', 'competitor'].includes(r) ? 7200000 : 1800000; const v = +(localStorage.getItem('ss_lim') || 0); return v || 1800000; };
+  const ssTouch = () => { try { localStorage.setItem('ss_last', String(Date.now())); } catch (e) {} };
+  const ssLast = () => { try { return +(localStorage.getItem('ss_last') || 0); } catch (e) { return 0; } };
   const authReady = (async () => {
     if (!sb) { AUTH.ready = true; AUTH.err = 'config'; return; }
-    try { const { data } = await sb.auth.getSession(); AUTH.session = data.session; await loadProfile(); } catch (e) { AUTH.err = 'net'; }
+    try {
+      const { data } = await sb.auth.getSession(); AUTH.session = data.session;
+      if (AUTH.session && !SS_FRESH) {
+        const closed = !ssAlive(), idle = ssLast() && Date.now() - ssLast() > ssLim();
+        if (closed || idle) { try { if (idle && !closed) sessionStorage.setItem('ss_tmo', '1'); } catch (e) {} try { await sb.auth.signOut({ scope: 'local' }); } catch (e) {} AUTH.session = null; }
+      }
+      if (AUTH.session) { ssMark(); ssTouch(); }
+      await loadProfile();
+      if (AUTH.profile) { try { localStorage.setItem('ss_lim', String(ssLim())); } catch (e) {} }
+    } catch (e) { AUTH.err = 'net'; }
     AUTH.ready = true;
     sb.auth.onAuthStateChange(async (ev, session) => {
       const prev = AUTH.session && AUTH.session.user.id; AUTH.session = session;
+      if (session && (ev === 'SIGNED_IN' || ev === 'PASSWORD_RECOVERY')) { ssMark(); ssTouch(); }
       if (ev === 'PASSWORD_RECOVERY') AUTH.recovery = true;
       if (ev === 'SIGNED_OUT' || (session && session.user.id !== prev) || ev === 'USER_UPDATED') { await loadProfile(); location.reload(); }
     });
   })();
   AUTH.whenReady = authReady;
+  { let tw = 0, warned = false;
+    const act = () => { if (!AUTH.session) return; const t = Date.now(); if (warned) { const w = document.getElementById('ss-tmo-w'); if (w) w.remove(); } if (t - tw > 15000 || warned) { tw = t; ssTouch(); ssMark(); warned = false; } };
+    ['pointerdown', 'keydown', 'scroll', 'touchstart', 'mousemove'].forEach(k => window.addEventListener(k, act, { passive: true, capture: true }));
+    setInterval(async () => {
+      if (!sb || !AUTH.session) return; const left = ssLim() - (Date.now() - ssLast());
+      if (left <= 0) { try { sessionStorage.setItem('ss_tmo', '1'); } catch (e) {} try { await sb.auth.signOut({ scope: 'local' }); } catch (e) {} return; }
+      if (left <= 60000 && !warned) { warned = true; try { const w = document.createElement('div'); w.id = 'ss-tmo-w'; w.className = 'toast'; w.setAttribute('role', 'status'); w.textContent = typeof tx === 'function' ? tx('ستنتهي جلستك خلال دقيقة لعدم الاستخدام. حرّك المؤشر أو اضغط أي مفتاح للاستمرار.', 'Your session ends in a minute. Move the pointer or press a key to stay signed in.') : 'ستنتهي جلستك خلال دقيقة لعدم الاستخدام.'; document.body.appendChild(w); } catch (e) {} }
+    }, 15000);
+  }
   AUTH.ok = () => !!(AUTH.profile && AUTH.profile.active && !AUTH.profile.must_change);
   AUTH.reloadProfile = loadProfile;
 

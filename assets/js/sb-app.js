@@ -46,6 +46,7 @@
 
   /* ---------- identity mapping for existing screens ---------- */
   ROLE.admin = false;
+  A.whenReady.then(() => { try { if (sessionStorage.getItem('ss_tmo')) { sessionStorage.removeItem('ss_tmo'); setTimeout(() => toast(tx('انتهت جلستك لعدم الاستخدام. سجّل الدخول من جديد.', 'Your session ended after a time without use. Please sign in again.')), 300); } } catch (e) {} });   /* round 61 */
   A.whenReady.then(() => { try { if (sessionStorage.getItem('ss_gone')) { sessionStorage.removeItem('ss_gone'); setTimeout(() => toast(tx('البريد أو الرقم السري غير صحيح.', 'Incorrect email or password.')), 300); } } catch (e) {} });
   A.whenReady.then(() => { ROLE.known = true; if (A.session) ROLE.email = A.session.user.email; ROLE.admin = role() === 'admin' || role() === 'od'; if (role() === 'od') ROLE.odOnly = true; scheduleRender(); });
 

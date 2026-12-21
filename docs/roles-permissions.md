@@ -286,3 +286,12 @@
 - Round 61 follow-up — one place for experts:
   - The old «خبراء الناشئين» list (`flow/jrexp`) is retired; a juniors skill's expert comes from its skill card (participations included). Its one entry, for 23J, was moved into the expert records as the main expert of 23J.
   - The expert who fills a bill of quantities is linked to his record (`asgId`), and the name shown is the record's current name, marked if he was excluded. The two existing bills (skills 08 and 10) were linked.
+
+## Round 61 — end of the sign-in (21 Dec 2026)
+
+- **Closing the browser ends the sign-in for every account.** A cookie with no expiry date (`ss_alive`) marks the open browser. A new tab in the same browser stays signed in. A link from a sign-in or password e-mail starts a new sign-in.
+- **A time without use ends the sign-in:**
+  - 30 minutes for the administrator, the Official Delegate and administrative users;
+  - two hours for additional experts, experts and competitors.
+  
+  It is counted across all tabs (`ss_last`). A notice shows a minute before the end and stays until the page is used. After the sign-out, the sign-in page says the session ended after a time without use.
