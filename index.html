@@ -1574,7 +1574,7 @@ function bEquip() {
 function pReq() {
   const f = state.reqF || (ROLE.admin ? '' : 'open');
   let rows = []; Store.list('plans').forEach(raw => { const p = upgradePlan(JSON.parse(JSON.stringify(raw))); p.id = raw.id; rows = rows.concat(bqRowsFor(p, raw.id)); });
-  const shown = rows.filter(r => !f || (r.doc.status || 'seed') === f);
+  const shown = rows.filter(r => tMine(r.sk.n) && (!f || (r.doc.status || 'seed') === f));   /* round 60: an expert sees only his skills */
   return `<div class="ph"><div><h2>${tx('متطلبات المهارات', 'Skill requirements')}</h2><p>${ROLE.admin ? tx('جداول الكميات لكل المهارات في الخطط، ومن المسؤول عن تعبئتها وحالتها.', 'Bills of quantities across plans, who fills them and their status.') : tx('الجداول المفتوحة لك للتعبئة. احفظ ثم أرسلها لمدير النظام.', 'Tables open to you. Save, then submit to the administrator.')}</p></div>
     <select class="sel-status" style="padding:7px 10px" onchange="state.reqF=this.value;render()"><option value="">${tx('كل الحالات', 'All statuses')}</option>${BQ_ST.map(s => `<option value="${s[0]}" ${f === s[0] ? 'selected' : ''}>${esc(tx(s[1], s[2]))}</option>`).join('')}</select></div>
   ${!ROLE.known && ROLE.admin ? '' : ''}
@@ -1939,7 +1939,9 @@ function tEditor(n) {
   </div>`;
 }
 async function tApprove() { if (await confirmBox(tx('اعتماد القالب الوطني لهذه المهارة؟ ستأخذ الخطط الجديدة جداول كمياتها منه.', 'Approve this template? New plans will be seeded from it.'))) tSave('approved'); }
-function tRows() { return SKILLS.slice().sort((a, b) => a.n.localeCompare(b.n)).map(s => ({ s, doc: tGet(s.n) })); }
+/* round 60: an expert (and «معاينة مؤقتة» as an expert) sees only his own skills' templates */
+const tMine = n => (ROLE.admin && !state.asExpert) || viewerSkills().includes(n);
+function tRows() { return SKILLS.slice().sort((a, b) => a.n.localeCompare(b.n)).filter(s => tMine(s.n)).map(s => ({ s, doc: tGet(s.n) })); }
 function tStatusTable(rows) {
   return `<div class="tbl-wrap"><table class="bq-tbl"><thead><tr><th>${tx('المهارة', 'Skill')}</th><th>${tx('المسؤول عن التعبئة', 'Responsible')}</th><th>${tx('الحالة', 'Status')}</th><th>${tx('البنود', 'Lines')}</th>${ROLE.admin && !state.asExpert ? `<th>${tx('بلا سعر', 'Unpriced')}</th>` : ''}<th></th></tr></thead><tbody>
   ${rows.map(r => { const u = r.doc.items.filter(x => x.price === '' || x.price == null).length; const PR = ROLE.admin && !state.asExpert; return `<tr><td><b>${r.s.n}</b> ${skCell(r.s)}</td><td>${esc(r.doc.assignee || '—')}</td><td>${bqBadge(r.doc.status)}</td><td class="num">${r.doc.items.length}</td>${PR ? `<td class="num">${u ? `<span style="color:var(--red)">${u}</span>` : '0'}</td>` : ''}<td><button class="btn sm ${state.tplOpen === r.s.n ? '' : 'sec'}" onclick="tOpen('${r.s.n}')">${bqCanEdit(r.doc) ? tx('فتح وتعبئة', 'Open') : tx('عرض', 'View')}</button></td></tr>`; }).join('') || `<tr><td colspan="6" class="empty">${tx('لا توجد قوالب بهذه الحالة.', 'None.')}</td></tr>`}</tbody></table></div>`;
@@ -1948,7 +1950,7 @@ function pEquipment() {
   const rows = tRows(); const ok = rows.filter(r => r.doc.status === 'approved').length;
   return `<div class="ph"><div><h2>${tx('القالب الوطني للتجهيزات', 'National equipment template')}</h2><p>${ROLE.admin && !state.asExpert ? tx('قائمة مرجعية واحدة لكل مهارة: سطر لكل بند بالاسم العربي والمواصفة والوحدة والكمية المرجعية والسعر الاسترشادي. يعبّئها الخبير أو مدير النظام، ويعتمدها المدير، ومنها تُبنى جداول الكميات في الخطط.', 'One reference list per skill, completed by the expert or administrator and approved by the administrator; new plans are seeded from it.') : ''}</p></div><span class="badge b-green">${tx('المعتمد', 'Approved')}: ${ok} / ${rows.length}</span></div>
   ${tStatusTable(rows)}
-  ${state.tplOpen ? tEditor(state.tplOpen) : ''}`;
+  ${state.tplOpen && tMine(state.tplOpen) ? tEditor(state.tplOpen) : ''}`;
 }
 const _pReq0 = pReq;
 pReq = function () {
