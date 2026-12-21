@@ -71,3 +71,34 @@ begin
     execute d;
   end if;
 end $r60_4$;
+
+-- 60.5 Internal skills (الإعدادات ← المهارات, flow «skset»): skills added by the administrator for internal management only,
+--      such as the juniors skills 16J and 23J. They work in the expert / administrator paths; public registration keeps ss_skills().
+--      Juniors (code ending in J): 14–16 years old in the coming participation year (next calendar year); 16 is accepted and flagged on screen.
+create or replace function public.ss_skills_all() returns text[]
+  language sql stable security definer set search_path to 'public' as $f$
+  select public.ss_skills() || coalesce((select array_agg(x->>'n') from public.docs d, jsonb_array_elements(case when jsonb_typeof(d.data->'list') = 'array' then d.data->'list' else '[]'::jsonb end) x
+     where d.col = 'flow' and d.id = 'skset' and coalesce(x->>'active', 'true') <> 'false' and coalesce(x->>'n', '') ~ '^[A-Za-z0-9]{1,8}$'), '{}')
+$f$;
+revoke all on function public.ss_skills_all() from public, anon;
+grant execute on function public.ss_skills_all() to authenticated;
+do $r60_5$ declare d text; y text := '(extract(year from now() at time zone ''Asia/Riyadh'')::int + 1)';
+begin
+  d := pg_get_functiondef('public.comp_req_add(jsonb)'::regprocedure);
+  if strpos(d, 'ss_skills_all') = 0 then
+    d := replace(d, 'or not (sk = any(public.ss_skills())) then', 'or not (sk = any(public.ss_skills_all())) then');
+    d := replace(d, 'or (p->>''birthYear'')::int not between 1995 and 2015 then', 'or (p->>''birthYear'')::int not between 1995 and ' || y || ' - 14 then');
+    d := replace(d, '  if by_ < minY then return jsonb_build_object(''error'', ''age''); end if;',
+      '  if sk ~ ''J$'' then   -- round 60: juniors, 14–16 in the coming participation year' || E'\n' ||
+      '    if by_ < ' || y || ' - 16 or by_ > ' || y || ' - 14 then return jsonb_build_object(''error'', ''age''); end if;' || E'\n' ||
+      '  elsif by_ < minY then return jsonb_build_object(''error'', ''age''); end if;');
+    execute d;
+  end if;
+  d := pg_get_functiondef('public.comp_req_decide'::regproc);
+  if strpos(d, 'ss_skills_all') = 0 then execute replace(d, 'if not (sk = any(public.ss_skills()))', 'if not (sk = any(public.ss_skills_all()))'); end if;
+end $r60_5$;
+-- the two juniors skills Saudi Arabia competes in (GCC Kuwait 2027, Asia Delhi-NCR 2027)
+insert into public.docs(col, id, data) values ('flow', 'skset', jsonb_build_object('list', jsonb_build_array(
+  jsonb_build_object('n','16J','ar','الإلكترونيات – ناشئين','en','Electronics (Juniors)','sec','mfg','team',1,'cat','jr','base','16','active',true,'createdAt','2026-12-21'),
+  jsonb_build_object('n','23J','ar','الروبوتات المتنقلة ذاتية التشغيل – ناشئين','en','Autonomous Mobile Robotics (Juniors)','sec','mfg','team',1,'cat','jr','base','23','active',true,'createdAt','2026-12-21'))))
+on conflict (col, id) do nothing;

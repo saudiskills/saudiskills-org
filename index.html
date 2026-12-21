@@ -305,6 +305,23 @@ const SKILLS = [
  dEn:'Assembling, installing, testing and maintaining drone systems, and planning routes and flying them manually and autonomously for mapping, inspection and other applications.',
  s:[['Work organization and management','تنظيم العمل وإدارته',8],['Communication and interpersonal skills','مهارات التواصل والعلاقات',8],['Assemble/repair, and maintain an unmanned aerial system (UAS/RPAS)','تجميع النظام الجوي غير المأهول وإصلاحه وصيانته',12],['Setup, program, and operate the UAS','إعداد النظام وبرمجته وتشغيله',12],['Manual flight demonstration and emergency procedures','الطيران اليدوي وإجراءات الطوارئ',16],['Autonomous flight planning and demonstration','تخطيط الطيران الذاتي وتنفيذه',20],['UAS Advanced piloting and embedded vision','القيادة المتقدمة والرؤية المدمجة',24]]}
 ];
+/* round 60: internal skills (الإعدادات ← المهارات, flow «skset») join SKILLS for the internal management screens only.
+   They never show on the public pages or the public registration (skVis / pubSk). Juniors (cat jr, code ending in J): 14–16 in the coming year. */
+const skVis = s => !s.int || /^#portal/.test(location.hash || '');
+const pubSk = () => SKILLS.filter(s => !s.int);
+function skSetApply() {
+  let L = []; try { const d = (typeof Store !== 'undefined' && Store.get('flow', 'skset')) || {}; L = Array.isArray(d.list) ? d.list : []; } catch (e) {}
+  const sig = JSON.stringify(L); if (sig === skSetApply.sig) return; skSetApply.sig = sig;
+  for (let i = SKILLS.length - 1; i >= 0; i--) if (SKILLS[i].int) SKILLS.splice(i, 1);
+  L.filter(x => x && x.active !== false && /^[A-Za-z0-9]{1,8}$/.test(x.n || '') && !SKILLS.some(k => k.n === x.n)).forEach(x => {
+    const b = SKILLS.find(k => k.n === x.base) || {};
+    SKILLS.push({ n: x.n, en: x.en || '', ar: x.ar || '', sec: x.sec || b.sec || '', team: x.team === 2 ? 2 : 1, age: x.cat === 'jr' ? 16 : (+x.age === 25 ? 25 : 22), int: true, jr: x.cat === 'jr', base: x.base || '', dAr: '', dEn: '' });
+  });
+}
+const jrY = () => new Date().getFullYear() + 1;
+const jrAge = by => +by ? jrY() - (+by) : null;
+const isJrSk = n => { const k = SKILLS.find(x => x.n === n); return !!(k && k.jr); };
+
 
 const IL_CATS = {
  'Equipment and Tools':'المعدات والأدوات','Materials / Consumables':'المواد والمستهلكات','IT Hardware':'أجهزة الحاسب','IT Software':'البرمجيات',
@@ -367,7 +384,7 @@ const PHASES = [
 const opt = (list, v) => list.map(x => `<option value="${x[0]}" ${x[0] === v ? 'selected' : ''}>${esc(L() === 'ar' ? x[1] : x[2])}</option>`).join('');
 const lbl = (list, v) => { const x = list.find(i => i[0] === v); return x ? (L() === 'ar' ? x[1] : x[2]) : '—'; };
 const badge = (list, v) => { const x = list.find(i => i[0] === v); return x ? `<span class="badge ${x[3] || ''}">${esc(L() === 'ar' ? x[1] : x[2])}</span>` : '<span class="badge">—</span>'; };
-const skillOpts = (v, all) => (all ? `<option value="">${tx('كل المهارات','All skills')}</option>` : `<option value="">${tx('اختر المهارة','Select skill')}</option>`) + SKILLS.map(s => `<option value="${s.n}" ${s.n === v ? 'selected' : ''}>${s.n} — ${esc(skName(s))}</option>`).join('');
+const skillOpts = (v, all) => (all ? `<option value="">${tx('كل المهارات','All skills')}</option>` : `<option value="">${tx('اختر المهارة','Select skill')}</option>`) + SKILLS.filter(skVis).map(s => `<option value="${s.n}" ${s.n === v ? 'selected' : ''}>${s.n} — ${esc(skName(s))}</option>`).join('');
 
 /* ===== طبقة البيانات ===== */
 const COLS = ['experts', 'competitors', 'tasks', 'evals', 'plans', 'readiness', 'natlist', 'prices', 'boq', 'flow', 'audit'];
@@ -433,6 +450,7 @@ function route() { const h = (location.hash || '#home').slice(1); return h || 'h
 window.addEventListener('hashchange', () => { state.menu = false; render(); window.scrollTo(0, 0); });
 
 function render() {
+  try { skSetApply(); } catch (e) {}
   if (typeof pageRegister !== 'function') return;   /* round 50: the screens are defined in the second script; it renders once loaded (its last line) */
   const ae = document.activeElement; const focusId = ae && ae.id; const caret = ae && ae.selectionStart;
   document.documentElement.lang = L(); document.documentElement.dir = L() === 'ar' ? 'rtl' : 'ltr';
@@ -485,7 +503,7 @@ function footer() {
 function pageHome() {
   const EV = (typeof nextEv === 'function') ? nextEv() : null; const diff = EV ? Math.max(0, new Date(EV.start + 'T09:00:00+03:00') - new Date()) : 0;
   const d = Math.floor(diff / 864e5), h = Math.floor(diff / 36e5) % 24, m = Math.floor(diff / 6e4) % 60;
-  const sectorCount = Object.keys(SECTORS).map(k => [k, SKILLS.filter(s => s.sec === k).length]).filter(x => x[1]);
+  const sectorCount = Object.keys(SECTORS).map(k => [k, pubSk().filter(s => s.sec === k).length]).filter(x => x[1]);
   return `
   <section class="hero"><div class="wrap">
     <span class="eyebrow">${tx('الأمانة العامة للمسابقات الوطنية للمهارات','General Secretariat of the National Skills Competitions')}</span>
@@ -522,7 +540,7 @@ function pageHome() {
   </div></section>
 
   <section class="blk"><div class="wrap">
-    <h2 class="t">${tx('المهارات المستهدفة','Target skills')} <span class="badge b-green">${SKILLS.length}</span></h2>
+    <h2 class="t">${tx('المهارات المستهدفة','Target skills')} <span class="badge b-green">${pubSk().length}</span></h2>
     <p class="lead">${tx('المهارات التي شاركت فيها المملكة في مسابقة شنغهاي 2026، وتُعد محور الاستعداد للمسابقات القادمة.','The skills Saudi Arabia competed in at Shanghai 2026, now the focus of preparation for 2028.')}</p>
     <div class="grid g3">${sectorCount.map(([k, c]) => `<a class="card" href="#skills" onclick="state.sector='${k}'"><div class="stat">${c}</div><div class="stat-l">${esc(tx(SECTORS[k].ar, SECTORS[k].en))}</div></a>`).join('')}</div>
   </div></section>`;
@@ -537,7 +555,7 @@ function pageSaudi() {
     ['2023', 'المشاركة في مسابقة WorldSkills Asia الثانية في أبوظبي (27–29 نوفمبر)', 'Competed at the 2nd WorldSkills Asia in Abu Dhabi (27–29 November)', 'الشرق الأوسط / Arab News', 'Asharq Al-Awsat / Arab News'],
     ['2024', 'إطلاق المسابقة الوطنية للمهارات 2024 في عدة مناطق (10 ديسمبر)', 'Launched the Saudi Skills National Competition 2024 across several regions (10 December)', 'tvtc.gov.sa', 'tvtc.gov.sa'],
     ['2025', 'ست ميداليات في WorldSkills GCC الدوحة (26–30 أكتوبر) بوفد من نحو 20 متسابقًا', 'Six medals at WorldSkills GCC Doha (26–30 October) with a team of about 20 competitors', 'Arab News / واس', 'Arab News / SPA'],
-    ['2026', `المشاركة في مسابقة WorldSkills شنغهاي (22–27 سبتمبر) في ${SKILLS.length} مهارة`, `Competed at WorldSkills Shanghai (22–27 September) in ${SKILLS.length} skills`, 'النتائج الرسمية لمسابقة شنغهاي 2026', 'Official WorldSkills Shanghai 2026 results'],
+    ['2026', `المشاركة في مسابقة WorldSkills شنغهاي (22–27 سبتمبر) في ${pubSk().length} مهارة`, `Competed at WorldSkills Shanghai (22–27 September) in ${pubSk().length} skills`, 'النتائج الرسمية لمسابقة شنغهاي 2026', 'Official WorldSkills Shanghai 2026 results'],
   ];
   const FUT = [
     ['2027', 'مسابقة WorldSkills GCC — الكويت (25–27 أكتوبر 2027)', 'WorldSkills GCC — Kuwait (25–27 October 2027)'],
@@ -583,9 +601,9 @@ function pageSaudi() {
 /* ===== المهارات ===== */
 function pageSkills() {
   const q = (state.q.skills || '').trim().toLowerCase();
-  const list = SKILLS.filter(s => (state.sector === 'all' || s.sec === state.sector) && (!q || (s.ar + s.en + s.n).toLowerCase().includes(q)));
+  const list = pubSk().filter(s => (state.sector === 'all' || s.sec === state.sector) && (!q || (s.ar + s.en + s.n).toLowerCase().includes(q)));
   return `<section class="blk"><div class="wrap">
-    <h2 class="t">${tx('المهارات المستهدفة','Target skills')} <span class="badge b-green">${SKILLS.length}</span></h2>
+    <h2 class="t">${tx('المهارات المستهدفة','Target skills')} <span class="badge b-green">${pubSk().length}</span></h2>
     <p class="lead">${tx('لكل مهارة نبذة، والكفاءات التي تُقاس وأوزانها وفق المعايير المهنية لـWorldSkills، وشروط العمر ونوع المشاركة.','Each skill card shows a summary, the competencies assessed and their weightings under the WorldSkills Occupational Standards, the age limit and the participation type.')}</p>
     <div class="toolbar"><input id="q-skills" placeholder="${tx('بحث باسم المهارة أو رقمها','Search by name or number')}" value="${esc(state.q.skills || '')}" oninput="state.q.skills=this.value;render()"></div>
     <div class="filters"><button class="chip ${state.sector === 'all' ? 'on' : ''}" onclick="state.sector='all';render()">${tx('الكل','All')}</button>${Object.keys(SECTORS).map(k => `<button class="chip ${state.sector === k ? 'on' : ''}" onclick="state.sector='${k}';render()">${esc(tx(SECTORS[k].ar, SECTORS[k].en))}</button>`).join('')}</div>
@@ -1859,15 +1877,15 @@ pageHome = function () {
   let h = _pageHome0().replace('<section class="hero"><div class="wrap">', '<section class="hero"><span class="stripe"></span><div class="wrap">');
   const i = h.lastIndexOf('<section class="blk"><div class="wrap">');
   if (i > 0) h = h.slice(0, i) + `<section class="blk"><div class="wrap">
-    <h2 class="t">${tx('المهارات المستهدفة', 'Target skills')} <span class="badge b-green">${SKILLS.length}</span></h2>
+    <h2 class="t">${tx('المهارات المستهدفة', 'Target skills')} <span class="badge b-green">${pubSk().length}</span></h2>
     <p class="lead">${tx('المهارات التي شاركت فيها المملكة في مسابقة شنغهاي 2026، وتُعد محور الاستعداد للمسابقات القادمة.', 'The skills Saudi Arabia competed in at Shanghai 2026, now the focus of preparation for upcoming competitions.')}</p>
-    <div class="grid g3">${SKILLS.slice().sort((a, b) => a.n.localeCompare(b.n)).map(skCard).join('')}</div></div></section>`;
+    <div class="grid g3">${pubSk().sort((a, b) => a.n.localeCompare(b.n)).map(skCard).join('')}</div></div></section>`;
   return h;
 };
 const _pageSkills0 = pageSkills;
 pageSkills = function () {
   const q = (state.q.skills || '').trim().toLowerCase();
-  const list = SKILLS.filter(s => (state.sector === 'all' || s.sec === state.sector) && (!q || (s.ar + s.en + s.n).toLowerCase().includes(q))).sort((a, b) => a.n.localeCompare(b.n));
+  const list = pubSk().filter(s => (state.sector === 'all' || s.sec === state.sector) && (!q || (s.ar + s.en + s.n).toLowerCase().includes(q))).sort((a, b) => a.n.localeCompare(b.n));
   const h = _pageSkills0(); const i = h.indexOf('<div class="grid g3">');
   return i > 0 ? h.slice(0, i) + `<div class="grid g3">${list.map(skCard).join('') || `<div class="empty">${tx('لا توجد نتائج', 'No results')}</div>`}</div>\n  </div></section>` : h;
 };
@@ -2115,6 +2133,7 @@ function skillInfoHTML(n) {
 function eligibility(c) {
   const s = skill(c.skill), out = []; const minY = s && s.age === 25 ? 2003 : 2006;
   if (!c.saudi) out.push(tx('الجنسية: يشترط أن يكون المتسابق سعودي الجنسية.', 'Nationality: the competitor must be a Saudi national.'));
+  if (s && s.jr) { const a = jrAge(c.birthYear); if (a != null && (a < 14 || a > 16)) out.push(tx(`العمر: الناشئون من 14 إلى 16 سنة في ${jrY()} (مواليد ${jrY() - 16} إلى ${jrY() - 14}).`, `Age: juniors are 14–16 in ${jrY()} (born ${jrY() - 16}–${jrY() - 14}).`)); return out; }
   if (+c.birthYear && +c.birthYear < minY) out.push(tx(`العمر: يتجاوز الحد المسموح لهذه المهارة (مواليد ${minY} فما بعد).`, `Age: over the age limit for this skill (competitors must be born in ${minY} or later).`));
   return out;
 }
@@ -4445,10 +4464,45 @@ pageHome = function () { const r = route(); if (r === 'me-files') { const c = me
 const _pagePortal5 = pagePortal;
 pagePortal = function (sub) { let h = _pagePortal5(sub); if (ROLE.admin && !state.asExpert) return h; const n = state.flowSkill || viewerSkills()[0]; if (!n) return h; const k = filesList().filter(f => fileAud(f, 'exp', n) && !fileReads(f.id)[readKey('exp', n)]).length; return k ? h.replace(/(<a href="#portal-xfiles"[^>]*>[^<]*)/, `$1 <span class="badge b-amber">${k}</span>`) : h; };
 /* ---------- 8. الإعدادات ---------- */
+/* ---------- round 60: «المهارات» — the 21 public skills (read only) and the internal skills the administrator adds (juniors and others).
+   An internal skill appears at once in every internal management screen (experts, competitors, equipment, plans, participations),
+   never on the public pages or the public registration. Stopping one hides it; nothing is deleted. ---------- */
+function skSetDoc() { const d = Store.get('flow', 'skset') || {}; return Array.isArray(d.list) ? d.list.slice() : []; }
+async function skSetSave(L, note) { await Store.put('flow', 'skset', { list: L, updatedAt: new Date().toISOString() }); skSetApply.sig = null; skSetApply(); await auditLog('—', note); render(); }
+function skSetPage() {
+  const L = skSetDoc(), base = SKILLS.filter(s => !s.int).sort((a, b) => a.n.localeCompare(b.n)), cat = x => x.cat === 'jr' ? tx('ناشئين', 'Juniors') : tx('كبار', 'Seniors');
+  const intRows = L.map((x, i) => `<tr><td><b>${esc(x.n)}</b></td><td>${esc(x.ar || '')}<div class="stat-l" dir="ltr">${esc(x.en || '')}</div></td><td>${cat(x)}${x.base ? ` · ${tx('مرتبطة بـ', 'of')} ${esc(x.base)}` : ''}</td><td>${x.active === false ? `<span class="badge">${tx('موقوفة', 'Stopped')}</span>` : `<span class="badge b-green">${tx('مفعّلة', 'Active')}</span>`}</td>
+    <td><button class="btn sec sm" onclick="skSetEdit(${i})">${tx('تعديل', 'Edit')}</button> <button class="btn sec sm" onclick="skSetToggle(${i})">${x.active === false ? tx('تفعيل', 'Activate') : tx('إيقاف', 'Stop')}</button></td></tr>`).join('');
+  return `<div class="card"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><h3 style="margin:0">${tx('المهارات الداخلية', 'Internal skills')}</h3><button class="btn" onclick="skSetEdit(-1)">${tx('إضافة مهارة', 'Add a skill')}</button></div>
+    <p class="stat-l">${tx('للإدارة الداخلية فقط، ولا تظهر في الصفحات العامة ولا في التسجيل العام. تظهر المهارة المضافة تلقائياً في الخبراء والمتسابقين والتجهيزات والخطط والمشاركات. الناشئون: من 14 إلى 16 سنة في سنة المشاركة القادمة.', 'Internal management only; never on the public pages or registration.')}</p>
+    ${L.length ? `<div class="tbl-wrap"><table class="bq-tbl"><thead><tr><th>${tx('الرمز', 'Code')}</th><th>${tx('المهارة', 'Skill')}</th><th>${tx('الفئة', 'Category')}</th><th>${tx('الحالة', 'Status')}</th><th></th></tr></thead><tbody>${intRows}</tbody></table></div>` : `<p class="stat-l">${tx('لا توجد مهارات داخلية.', 'No internal skills.')}</p>`}</div>
+    <div class="card" style="margin-top:16px"><h3>${tx('المهارات المستهدفة (الصفحات العامة)', 'Target skills (public pages)')} <span class="badge">${base.length}</span></h3><div class="tbl-wrap"><table class="bq-tbl"><tbody>${base.map(s => `<tr><td><b>${s.n}</b></td><td>${skCell(s)}</td></tr>`).join('')}</tbody></table></div></div>`;
+}
+function skSetEdit(i) {
+  const L = skSetDoc(), x = i >= 0 ? L[i] : { cat: 'jr', team: 1, active: true }, base = SKILLS.filter(s => !s.int).sort((a, b) => a.n.localeCompare(b.n));
+  const f = (k, l, v, o) => `<div class="field${o && o.full ? ' full' : ''}"><label>${l}</label><input id="${k}" value="${esc(v || '')}"${o && o.ltr ? ' dir="ltr"' : ''}${o && o.ro ? ' readonly' : ''}></div>`;
+  modal(i >= 0 ? tx('تعديل مهارة', 'Edit skill') : tx('إضافة مهارة داخلية', 'Add an internal skill'), `<div class="form">
+    <div class="field"><label>${tx('الفئة', 'Category')}</label><select id="ss-cat" onchange="document.getElementById('ss-bw').style.display=this.value==='jr'?'':'none'"><option value="jr" ${x.cat === 'jr' ? 'selected' : ''}>${tx('ناشئين', 'Juniors')}</option><option value="sr" ${x.cat !== 'jr' ? 'selected' : ''}>${tx('كبار', 'Seniors')}</option></select></div>
+    <div class="field" id="ss-bw" style="${x.cat === 'jr' ? '' : 'display:none'}"><label>${tx('مهارة الكبار المرتبطة', 'Related senior skill')}</label><select id="ss-base"><option value="">—</option>${base.map(s => `<option value="${s.n}" ${s.n === x.base ? 'selected' : ''}>${s.n} ${esc(skName(s))}</option>`).join('')}</select></div>
+    ${f('ss-n', tx('الرمز (مثل 16J)', 'Code (e.g. 16J)'), x.n, { ltr: 1, ro: i >= 0 })}${f('ss-ar', tx('الاسم بالعربية', 'Arabic name'), x.ar)}${f('ss-en', tx('الاسم بالإنجليزية', 'English name'), x.en, { ltr: 1, full: 1 })}
+    <div class="field"><label>${tx('النوع', 'Type')}</label><select id="ss-team"><option value="1" ${x.team !== 2 ? 'selected' : ''}>${tx('فردية', 'Individual')}</option><option value="2" ${x.team === 2 ? 'selected' : ''}>${tx('جماعية', 'Team')}</option></select></div></div>`,
+    `<button class="btn sec" onclick="closeModal()">${tx('إلغاء', 'Cancel')}</button><button class="btn" onclick="skSetGo(${i})">${tx('حفظ', 'Save')}</button>`);
+}
+async function skSetGo(i) {
+  const v = k => (document.getElementById(k).value || '').trim(); const L = skSetDoc(), cat = v('ss-cat'), bs = cat === 'jr' ? v('ss-base') : '';
+  let n = v('ss-n').toUpperCase(); if (cat === 'jr' && n && !/J$/.test(n)) n += 'J';
+  if (!/^[A-Z0-9]{1,8}$/.test(n)) { toast(tx('الرمز: حروف إنجليزية وأرقام فقط', 'Code: letters and digits only')); return; }
+  if (!v('ss-ar')) { toast(tx('الاسم بالعربية مطلوب', 'Arabic name required')); return; } if (cat === 'jr' && !bs) { toast(tx('اختر مهارة الكبار المرتبطة', 'Choose the related senior skill')); return; }
+  if (i < 0 && (SKILLS.some(s => s.n === n) || L.some(x => x.n === n))) { toast(tx('هذا الرمز مستخدم', 'Code already used')); return; }
+  const b = skill(bs) || {}, x = Object.assign(i >= 0 ? L[i] : { active: true, createdAt: todayISO() }, { n, ar: v('ss-ar'), en: v('ss-en'), cat, base: bs, sec: b.sec || (i >= 0 ? L[i].sec : '') || '', team: v('ss-team') === '2' ? 2 : 1 });
+  if (i >= 0) L[i] = x; else L.push(x);
+  closeModal(); await skSetSave(L, (i >= 0 ? 'تعديل مهارة داخلية: ' : 'إضافة مهارة داخلية: ') + n + ' ' + x.ar);
+}
+async function skSetToggle(i) { const L = skSetDoc(), x = L[i]; if (!x) return; x.active = x.active === false; await skSetSave(L, (x.active ? 'تفعيل' : 'إيقاف') + ' مهارة داخلية: ' + x.n); }
 function admSettings() {
-  const T = admTabs('settings', [['reg', 'التسجيل والعداد', 'Registration & countdown'], ['train', 'إعدادات التدريب', 'Training settings'], ['roles', 'المستخدمون والأدوار', 'Users & roles'], ['tpl', 'القوالب', 'Templates'], ['log', 'سجل القرارات', 'Decision log']]);
+  const T = admTabs('settings', [['reg', 'التسجيل والعداد', 'Registration & countdown'], ['train', 'إعدادات التدريب', 'Training settings'], ['roles', 'المستخدمون والأدوار', 'Users & roles'], ['skills', 'المهارات', 'Skills'], ['tpl', 'القوالب', 'Templates'], ['log', 'سجل القرارات', 'Decision log']]);
   const r = Store.get('flow', 'roles') || {};
-  const body = T.cur === 'reg' ? stripPh(pRegCtl()) : T.cur === 'train' ? trSetCard() : T.cur === 'roles' ? `<div class="card"><h3>${tx('الممثل الرسمي', 'Official Delegate')}</h3><p class="stat-l">${tx('مدير نظام بكل الصلاحيات. يدخل بإيميله بعد حفظه.', 'Full system administrator; signs in with this email.')}</p><div class="toolbar"><input id="od-e" class="sel-status" dir="ltr" style="min-width:260px" type="email" placeholder="email@example.com" value="${esc(r.odEmail || '')}"><button class="btn sec" onclick="odSave()">${tx('حفظ', 'Save')}</button></div></div><div class="card" style="margin-top:16px"><h3>${tx('الخبراء', 'Experts')}</h3><p class="stat-l">${tx('يدخل كل خبير بالإيميل المسجّل له في تبويب «الخبراء ← المعتمدون».', 'Experts sign in with the email in Experts → Approved.')}</p><a class="btn sec" href="#portal-experts" onclick="state.admTab=Object.assign(state.admTab||{},{experts:'ok'})">${tx('الخبراء المعتمدون', 'Approved experts')}</a></div>`
+  const body = T.cur === 'skills' ? skSetPage() : T.cur === 'reg' ? stripPh(pRegCtl()) : T.cur === 'train' ? trSetCard() : T.cur === 'roles' ? `<div class="card"><h3>${tx('الممثل الرسمي', 'Official Delegate')}</h3><p class="stat-l">${tx('مدير نظام بكل الصلاحيات. يدخل بإيميله بعد حفظه.', 'Full system administrator; signs in with this email.')}</p><div class="toolbar"><input id="od-e" class="sel-status" dir="ltr" style="min-width:260px" type="email" placeholder="email@example.com" value="${esc(r.odEmail || '')}"><button class="btn sec" onclick="odSave()">${tx('حفظ', 'Save')}</button></div></div><div class="card" style="margin-top:16px"><h3>${tx('الخبراء', 'Experts')}</h3><p class="stat-l">${tx('يدخل كل خبير بالإيميل المسجّل له في تبويب «الخبراء ← المعتمدون».', 'Experts sign in with the email in Experts → Approved.')}</p><a class="btn sec" href="#portal-experts" onclick="state.admTab=Object.assign(state.admTab||{},{experts:'ok'})">${tx('الخبراء المعتمدون', 'Approved experts')}</a></div>`
     : T.cur === 'tpl' ? `<div class="card"><h3>${tx('قالب السيرة الذاتية للخبراء', 'Expert CV template')}</h3>${(Store.get('flow', 'tpl_cv') || {}).file ? `<div class="xl"><span>📄 ${fileLink(Store.get('flow', 'tpl_cv').file)}</span></div>` : `<p class="stat-l">${tx('لم يُرفع القالب بعد.', 'No template yet.')}</p>`}<div class="toolbar"><input type="file" id="tplcv-f" accept=".doc,.docx"><button class="btn sec" onclick="tplCvUp()">${tx('رفع القالب', 'Upload template')}</button></div></div>`
     : flowLog(allSk().map(s => s.n).concat(['—']));
   return admHead(tx('الإعدادات', 'Settings'), tx('التسجيل ومواعيد العداد، وإعدادات التدريب، والأدوار، والقوالب، وسجل القرارات.', 'Registration, training settings, roles, templates and log.')) + T.html + body;
@@ -4499,7 +4553,7 @@ function admParts() {
 function ptExpRec(e) { const X = curExpert(e.skill); return X.e && X.e.id === e.id ? { name: X.name, phone: X.phone, email: X.email } : { name: e.nameAr || '', phone: e.phone || '', email: e.email || '' }; }
 function ptExpLive(v, k) { if (v.xid === 'jr') { const j = jrExp(k); return j && j.name ? { name: j.name, phone: j.phone || '', email: j.email || '' } : null; } const r = Store.get('experts', v.xid); return r && (r.status === 'approved' || (r.full && !['rejected', 'withdrawn'].includes(r.status || ''))) ? ptExpRec(r) : null; }
 partExpEdit = function (ev, n) { const x = (partDoc(ev).skills[n] || {}).expert, base = /^E/.test(n) ? '' : jrBase(n), j = isJr(n) ? jrExp(n) : null;
-  const E = Store.list('experts').filter(e => e.status === 'approved' || (e.full && !['rejected', 'withdrawn'].includes(e.status || ''))).sort((a, b) => (a.status === 'approved' ? 0 : 1) - (b.status === 'approved' ? 0 : 1)), own = E.filter(e => base && e.skill === base), rest = E.filter(e => !own.includes(e)).sort((a, b) => String(a.skill || '').localeCompare(String(b.skill || '')) || String(a.nameAr || '').localeCompare(String(b.nameAr || '')));
+  const E = Store.list('experts').filter(e => e.status === 'approved' || (e.full && !['rejected', 'withdrawn'].includes(e.status || ''))).sort((a, b) => (a.status === 'approved' ? 0 : 1) - (b.status === 'approved' ? 0 : 1)), own = E.filter(e => e.skill === n).concat(E.filter(e => base && base !== n && e.skill === base)), rest   /* round 60: a juniors skill (16J) lists its own experts first */ = E.filter(e => !own.includes(e)).sort((a, b) => String(a.skill || '').localeCompare(String(b.skill || '')) || String(a.nameAr || '').localeCompare(String(b.nameAr || '')));
   const cur = x ? (x.none ? '' : x.xid && ptExpLive(x, n) ? x.xid : x.name ? '__legacy' : '') : (j && j.name ? 'jr' : own[0] ? own[0].id : '');
   const op = (v, t) => `<option value="${esc(v)}" ${v === cur ? 'selected' : ''}>${esc(t)}</option>`;
   const opts = op('', tx('— بدون خبير —', '— No expert —')) + (cur === '__legacy' ? op('__legacy', x.name + ' (' + tx('يدوي', 'Manual') + ')') : '') + own.map(e => op(e.id, `${e.skill} · ${ptExpRec(e).name}${e.status === 'approved' ? ' (' + tx('الخبير الرئيس', 'main expert') + ')' : ''}`)).join('') + (j && j.name ? op('jr', `${base} ${tx('ناشئين', 'Juniors')} · ${j.name}`) : '') + rest.map(e => op(e.id, `${e.skill || '—'} · ${ptExpRec(e).name}`)).join('');
@@ -4543,7 +4597,8 @@ async function nomGo(n) {
   if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(em)) { toast(tx('البريد الإلكتروني غير صحيح', 'Invalid email')); return; }
   if (!sa) { toast(tx('يشترط أن يكون المتسابق سعودي الجنسية', 'The competitor must be a Saudi national')); return; }
   const s = skill(n), minY = s && s.age === 25 ? 2003 : 2006, by = +bd.slice(0, 4);
-  if (by < minY) { toast(tx(`العمر يتجاوز الحد المسموح لهذه المهارة (مواليد ${minY} فما بعد)`, `Over the age limit (must be born in ${minY} or later)`)); return; }
+  if (s && s.jr) { const a = jrAge(by); if (a < 14 || a > 16) { toast(tx(`العمر: الناشئون من 14 إلى 16 سنة في ${jrY()} (مواليد ${jrY() - 16} إلى ${jrY() - 14})`, `Juniors are 14–16 in ${jrY()}`)); return; } }
+  else if (by < minY) { toast(tx(`العمر يتجاوز الحد المسموح لهذه المهارة (مواليد ${minY} فما بعد)`, `Over the age limit (must be born in ${minY} or later)`)); return; }
   if (!regState().live) { toast(tx('التسجيل مغلق حالياً', 'Registration is closed')); return; }
   if (nomList(n).length >= NOM_MAX) { toast(tx('بلغت الحد الأقصى: أربعة متسابقين', 'Limit reached')); closeModal(); return; }
   const dup = Store.list('competitors').find(x => x.phone === ph || (x.email || '').toLowerCase() === em.toLowerCase()); if (dup) { toast(tx('يوجد متسابق مسجل بنفس الجوال أو البريد الإلكتروني', 'A competitor with this mobile number or email already exists')); return; }
@@ -4575,10 +4630,10 @@ xProfile = function (c, ro) { let h = _xProfileN(c, ro); if (c.source !== 'exper
 
 /* ===== تعديل 30 نوفمبر: نموذج الخبير المختصر، وإضافة متسابقين من نموذج تسجيل الخبير (حد 4)، والأهلية العمرية لكل مسابقة ===== */
 const isAge25 = n => { const s = skill(n); return !!(s && s.age === 25); };
-const japanOk = c => +c.birthYear >= (isAge25(c.skill) ? 2003 : 2006);
-const asiaOk = c => +c.birthYear >= (isAge25(c.skill) ? 2002 : 2005);
+const japanOk = c => isJrSk(c.skill) ? (a => a != null && a >= 14 && a <= 15)(jrAge(c.birthYear)) : +c.birthYear >= (isAge25(c.skill) ? 2003 : 2006);
+const asiaOk = c => isJrSk(c.skill) ? japanOk(c) : +c.birthYear >= (isAge25(c.skill) ? 2002 : 2005);
 const nomMinY = n => isAge25(n) ? 2003 : 2005;
-function eligLine(c) { if (!c || !+c.birthYear || japanOk(c)) return ''; return asiaOk(c) ? `<div class="stat-l" style="color:#b45309">${tx('مؤهل للمهارات الآسيوية – الهند 2027 فقط؛ العمر لا يسمح بالمسابقة العالمية – اليابان 2028', 'Eligible for WorldSkills Asia 2027 only; over the age limit for Japan 2028')}</div>` : ''; }
+function eligLine(c) { if (!c || !+c.birthYear || japanOk(c)) return ''; if (isJrSk(c.skill)) return `<div class="stat-l" style="color:var(--red)">${tx(`عمره ${jrAge(c.birthYear)} سنة في ${jrY()}: لا يمكنه المشاركة في سنة المشاركة القادمة.`, `${jrAge(c.birthYear)} in ${jrY()}: cannot compete next year.`)}</div>`; return asiaOk(c) ? `<div class="stat-l" style="color:#b45309">${tx('مؤهل للمهارات الآسيوية – الهند 2027 فقط؛ العمر لا يسمح بالمسابقة العالمية – اليابان 2028', 'Eligible for WorldSkills Asia 2027 only; over the age limit for Japan 2028')}</div>` : ''; }
 /* نموذج تسجيل الخبير */
 const _expFieldsAll = _expFields1;
 expFields = function (e) { if (route() !== 'register') return _expFieldsAll(e);

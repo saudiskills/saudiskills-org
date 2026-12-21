@@ -159,14 +159,40 @@
      the equipment-filling right of a secondary expert, his sign-in account and an additional expert's granted screens.
      رئيسي = the approved record (one per skill); ثانوي = full; إضافي = the other accepted records (assoc account, screens granted by the administrator). */
   const XF_OUT = ['rejected', 'withdrawn'];
-  function xfCls(e) { const st = e.status || ''; if (st === 'approved') return 'main'; if (XF_OUT.includes(st)) return 'out'; if (e.full) return 'sec'; if (NOM.includes(st)) return 'req'; return 'add'; }
+  function xfCls(e) { const st = e.status || ''; if (st === 'approved') return 'main'; if (XF_OUT.includes(st)) return 'out'; if (st === 'inactive') return 'exc'; if (e.full) return 'sec'; if (NOM.includes(st)) return 'req'; return 'add'; }
   window.xfCls = xfCls;
-  const XF_L = { main: ['رئيسي', 'Main'], sec: ['ثانوي', 'Secondary'], add: ['إضافي', 'Additional'], req: ['طلب جديد', 'New request'], out: ['مرفوض / منسحب', 'Rejected / withdrawn'] };
+  const XF_L = { main: ['رئيسي', 'Main'], sec: ['ثانوي', 'Secondary'], add: ['إضافي', 'Additional'], req: ['طلب جديد', 'New request'], exc: ['مستبعد', 'Excluded'], out: ['مرفوض / منسحب', 'Rejected / withdrawn'] };
   const xfLbl = c => tx(XF_L[c][0], XF_L[c][1]);
   const xfRecs = e => { const em = String(e.email || '').toLowerCase(); return em ? Store.list('experts').filter(x => x.skill && String(x.email || '').toLowerCase() === em) : [e]; };
   const xfNewId = n => { const b = 'EX-' + String(n).padStart(3, '0'); for (let k = 0; k < 26; k++) { const id = b + String.fromCharCode(65 + k); if (!Store.get('experts', id)) return id; } return b + '-' + Math.random().toString(36).slice(2, 8); };
   const xfPut = async (id, patch, drop) => { const e = Store.get('experts', id); if (!e) return; const r = Object.assign({}, e, patch || {}); delete r.id; (drop || []).forEach(k => delete r[k]); await Store.put('experts', id, r); };
   const xfSync = async L => { for (const n of [...new Set(L)]) { try { if (window.SS_RPC) await window.SS_RPC('assoc_sync', { p_n: n }); } catch (err) {} } };
+  /* round 60: excluding an expert from a skill keeps the record (status inactive, with date, reason and his previous class); the account loses that skill,
+     and is disabled when no other skill remains. «إعادة» brings back the previous class (and enables the account again). The main expert is replaced first. */
+  window.xfExc = function (rid) {
+    const x = Store.get('experts', rid); if (!x) return;
+    if (xfCls(x) === 'main') { toast(tx('عيّن خبيراً رئيسياً آخر أولاً، ثم استبعد هذا الخبير.', 'Set another main expert first.')); return; }
+    modal(tx('استبعاد من المهارة', 'Exclude from the skill') + ` ${x.skill}`, `<p>${esc(x.nameAr || dn(x))}</p><div class="form"><div class="field full"><label>${tx('سبب الاستبعاد', 'Reason')}</label><textarea id="xe-w" rows="3"></textarea></div></div><p class="stat-l">${tx('يبقى سجله كاملاً، ويمكن إعادته لاحقاً.', 'The record is kept and can be restored.')}</p>`,
+      `<button class="btn sec" onclick="closeModal()">${tx('إلغاء', 'Cancel')}</button><button class="btn danger" id="xe-go" onclick="xfExcGo('${rid}')">${tx('استبعاد', 'Exclude')}</button>`);
+  };
+  const xfAccOf = async e => { if (window.ssLoadUsers) await window.ssLoadUsers(); const em = String(e.email || '').toLowerCase(); return em ? ((state.ssU && state.ssU.list) || []).find(u => String(u.email || '').toLowerCase() === em) : null; };
+  window.xfExcGo = async function (rid) {
+    const x = Store.get('experts', rid); if (!x || xfCls(x) === 'main') return; const w = ((document.getElementById('xe-w') || {}).value || '').trim();
+    if (!w) { toast(tx('اكتب سبب الاستبعاد', 'Enter the reason')); return; } const b = document.getElementById('xe-go'); if (b) b.disabled = true;
+    await xfPut(rid, { status: 'inactive', exclPrev: xfCls(x), exclAt: todayISO(), exclWhy: w.slice(0, 300) }, ['full', 'eq']);
+    await xfSync([x.skill]);
+    const left = xfRecs(x).filter(r => ['main', 'sec', 'add', 'req'].includes(xfCls(r))), acc = await xfAccOf(x);
+    if (!left.length && acc && acc.active) await window.ssUeAct(acc.id, false);
+    await auditLog(x.skill, `استبعاد ${x.nameAr || ''} من المهارة ${x.skill}: ${w}`); closeModal(); toast(tx('تم الاستبعاد', 'Excluded')); render();
+  };
+  window.xfRestore = async function (rid) {
+    const x = Store.get('experts', rid); if (!x || xfCls(x) !== 'exc') return; const pv = x.exclPrev || 'add';
+    if (!(await confirmBox(tx(`إعادة ${x.nameAr || ''} إلى المهارة ${x.skill} (${XF_L[pv === 'main' ? 'sec' : pv] ? XF_L[pv === 'main' ? 'sec' : pv][0] : 'إضافي'})؟`, 'Restore?')))) return;
+    const st = pv === 'req' ? 'new' : 'reserve';
+    await xfPut(rid, Object.assign({ status: st, restoredAt: todayISO() }, pv === 'sec' || pv === 'main' ? { full: true } : {}), ['exclPrev', 'exclAt', 'exclWhy']);
+    await xfSync([x.skill]); const acc = await xfAccOf(x); if (acc && !acc.active) await window.ssUeAct(acc.id, true);
+    await auditLog(x.skill, `إعادة ${x.nameAr || ''} إلى المهارة ${x.skill}`); toast(tx('تمت الإعادة', 'Restored')); if (state.xfId && document.querySelector('.modal')) xfOpen(state.xfId); else render();
+  };
   window.xfOpen = async function (id) {
     if (!isAdminView()) { openExpertProfile(id); return; }
     const e = Store.get('experts', id); if (!e) return; state.xfId = id;
@@ -178,7 +204,7 @@
       <div style="display:flex;justify-content:flex-end;margin-top:8px"><button class="btn sm" onclick="xfSave('${id}')">${tx('حفظ البيانات', 'Save details')}</button></div>`;
     const opt = (c, cur) => `<option value="${c}" ${c === cur ? 'selected' : ''}>${xfLbl(c)}</option>`;
     const rows = R.map(x => { const c = xfCls(x); return `<tr><td><b>${x.skill}</b> ${esc(skName(skill(x.skill)))}</td>
-      <td><select id="xf-c-${x.id}">${c === 'req' ? opt('req', c) : ''}${['main', 'sec', 'add'].map(k => opt(k, c)).join('')}</select> <button class="btn sec sm" onclick="xfSetCls('${x.id}')">${tx('تطبيق', 'Apply')}</button></td>
+      <td>${c === 'exc' ? `<span class="badge">${xfLbl('exc')}</span> <button class="btn sec sm" onclick="xfRestore('${x.id}')">${tx('إعادة', 'Restore')}</button>` : `<select id="xf-c-${x.id}">${c === 'req' ? opt('req', c) : ''}${['main', 'sec', 'add'].map(k => opt(k, c)).join('')}</select> <button class="btn sec sm" onclick="xfSetCls('${x.id}')">${tx('تطبيق', 'Apply')}</button>${c !== 'main' ? ` <button class="btn sec sm" style="color:var(--red)" onclick="xfExc('${x.id}')">${tx('استبعاد', 'Exclude')}</button>` : ''}`}</td>
       <td>${c === 'sec' ? `<label class="chk" style="gap:6px"><input type="checkbox" style="width:18px;height:18px" ${x.eq ? 'checked' : ''} onchange="xfEq('${x.id}',this.checked)"> ${tx('تعبئة التجهيزات وجداول الكميات', 'Fills equipment and BOQ')}</label>` : c === 'main' ? `<span class="stat-l">${tx('كل الشاشات والتعبئة', 'All screens and filling')}</span>` : c === 'add' ? `<span class="stat-l">${tx('الشاشات الممنوحة فقط', 'Granted screens only')}</span>` : ''}</td></tr>`; }).join('');
     const have = R.map(x => x.skill), skOpts = allSk().filter(k => !have.includes(k.n)).map(k => `<option value="${k.n}">${k.n} ${esc(skName(k))}</option>`).join('');
     const skills = `<div class="tbl-wrap"><table class="bq-tbl"><thead><tr><th>${tx('المهارة', 'Skill')}</th><th>${tx('التصنيف', 'Class')}</th><th>${tx('الصلاحيات', 'Access')}</th></tr></thead><tbody>${rows}</tbody></table></div>
@@ -258,12 +284,14 @@
       <div style="display:flex;flex-direction:column;gap:6px;font-size:14px">${X.phone ? `<span style="display:flex;gap:8px;align-items:center">${ic('<path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"></path>')}<span dir="ltr">${esc(X.phone)}</span></span>` : ''}${X.email ? `<span style="display:flex;gap:8px;align-items:center;min-width:0">${ic('<rect x="3" y="5" width="18" height="14" rx="2"></rect><path d="M3 7l9 6 9-6"></path>')}<span dir="ltr" style="overflow:hidden;text-overflow:ellipsis">${esc(X.email)}</span></span>` : ''}${org ? `<span style="display:flex;gap:8px;align-items:center">${ic('<path d="M4 21V7l8-4 8 4v14"></path><path d="M9 21v-6h6v6"></path>')}<span>${esc(org)}</span></span>` : ''}</div>`
       : `<span class="ex-chip ex-no">${tx('بلا خبير', 'No expert')}</span>`}
       ${isAdminView() ? `<div style="display:flex;gap:14px;margin-top:auto"><button type="button" class="ex-lnk" onclick="expChange('${n}')">${X.name ? tx('تغيير الخبير', 'Change expert') : tx('تعيين خبير', 'Assign expert')}</button>${X.e ? `<button type="button" class="ex-lnk" onclick="openExpertProfile('${X.e.id}')">${tx('السجل', 'Record')}</button>` : ''}</div>` : ''}</div>`;
-    const xfItem = (e, chip, cls) => `<button type="button" class="ex-it" onclick="${isAdminView() ? `xfOpen('${e.id}')` : `openExpertProfile('${e.id}')`}"><span>${esc(e.nameAr || dn(e))}</span><span class="ex-chip ${cls}">${chip}</span></button>`;
+    const xfItem = (e, chip, cls) => `<div style="display:flex;gap:6px;align-items:center"><button type="button" class="ex-it" style="flex:1" onclick="${isAdminView() ? `xfOpen('${e.id}')` : `openExpertProfile('${e.id}')`}"><span>${esc(e.nameAr || dn(e))}</span><span class="ex-chip ${cls}">${chip}</span></button>${isAdminView() ? `<button type="button" class="btn sec sm" title="${tx('استبعاد من المهارة', 'Exclude from the skill')}" aria-label="${tx('استبعاد من المهارة', 'Exclude from the skill')}" style="color:var(--red);padding:4px 10px" onclick="xfExc('${e.id}')">×</button>` : ''}</div>`;
+    const excL = E.filter(e => xfCls(e) === 'exc');
     const xfGrp = (t, L, chip, cls) => `<div style="display:flex;flex-direction:column;gap:6px"><span class="stat-l" style="font-size:12.5px;font-weight:700">${t}</span>${L.length ? L.map(e => xfItem(e, typeof chip === 'function' ? chip(e) : chip, cls)).join('') : `<span class="stat-l" style="font-size:13px">${tx('لا يوجد', 'None')}</span>`}</div>`;
     const extraCard = `<div class="ex-c"><b>${tx('خبراء المهارة', 'Skill experts')}</b>
       ${xfGrp(tx('الخبراء الثانويون', 'Secondary experts'), secL, e => e.eq ? tx('ثانوي · التجهيزات', 'Secondary · equipment') : tx('ثانوي', 'Secondary'), 'ex-ok')}
       ${xfGrp(tx('الخبراء الإضافيون', 'Additional experts'), addL, tx('إضافي', 'Additional'), 'ex-mut')}
       ${reqL.length ? `<div style="display:flex;flex-direction:column;gap:6px"><span class="stat-l" style="font-size:12.5px;font-weight:700">${tx('طلبات جديدة', 'New requests')}</span>${reqL.map(e => { const on = state.exOpt === e.id; return `<div style="display:flex;flex-direction:column;gap:6px"><button type="button" class="ex-it" aria-expanded="${on}" onclick="exOpt('${e.id}')"><span>${esc(e.nameAr || dn(e))}</span><span class="ex-chip ex-new">${tx('طلب جديد', 'New request')}</span></button>${on ? actBtns(e) : ''}</div>`; }).join('')}</div>` : ''}
+      ${excL.length && isAdminView() ? `<details><summary class="stat-l" style="cursor:pointer;font-size:12.5px;font-weight:700">${tx('المستبعدون', 'Excluded')} (${excL.length})</summary>${excL.map(e => `<div style="display:flex;justify-content:space-between;gap:8px;align-items:center;padding:6px 2px"><span>${esc(e.nameAr || dn(e))}${e.exclWhy ? ` <span class="stat-l" style="font-size:12px">— ${esc(e.exclWhy)}</span>` : ''}</span><button type="button" class="btn sec sm" onclick="xfRestore('${e.id}')">${tx('إعادة', 'Restore')}</button></div>`).join('')}</details>` : ''}
       ${isAdminView() ? `<button type="button" class="ex-lnk" style="margin-top:auto;align-self:flex-start" onclick="xfNew('${n}')">${tx('إضافة خبير للمهارة', 'Add an expert to the skill')}</button>` : ''}</div>`;
     const kpiCard = `<div class="ex-c"><b>${tx('تقييم الخبير', 'Expert rating')}</b><span style="font-size:32px;font-weight:700;line-height:1.1;color:${sc && sc.total != null ? col(sc.total) : 'var(--muted)'}">${sc && sc.total != null ? `<a href="${ACAD_PAGES[n]}#eval-x" style="color:inherit;text-decoration:none">${sc.total}%</a>` : '—'}</span>
       ${sc ? `<div style="display:flex;flex-direction:column;gap:7px">${sc.I.map(k => `<div class="ex-kp"><span>${k.t}</span><i${k.raw != null ? ' style="visibility:hidden"' : ''}>${k.v != null ? `<i style="width:${k.v}%;background:${col(k.v)}"></i>` : ''}</i><b style="text-align:end">${k.txt != null ? `<bdi dir="ltr" style="white-space:nowrap">${k.txt}</bdi>` : k.raw != null ? esc(k.raw) : k.v != null ? k.v + '%' : '—'}</b></div>`).join('')}</div>` : ''}</div>`;
