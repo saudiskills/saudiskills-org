@@ -1841,13 +1841,14 @@ footer{background:#1a1147;color:#cfc9ee}
 .sk .ph::after{content:'';position:absolute;left:-10%;right:-10%;bottom:-18px;height:40px;background:linear-gradient(90deg,#f7a21b,#ea5b1f);transform:rotate(-6deg)}
 .sk .no{position:absolute;top:12px;inset-inline-start:12px;background:rgba(26,17,71,.85);color:#fff;font-weight:700;font-size:13px;border-radius:8px;padding:3px 10px;z-index:1}
 .sk .bd{padding:18px 18px 20px;display:flex;flex-direction:column;gap:6px;flex:1}.sk h3{margin:0;font-size:17px;color:#1a1147}.sk .en{font-size:13px;color:var(--muted);direction:ltr;text-align:start}
-.sk .meta{display:flex;gap:6px;flex-wrap:wrap;margin-top:auto}`;
+.sk .meta{display:flex;gap:6px;flex-wrap:wrap;margin-top:auto}
+.sk .sk-born{font-size:11.5px;color:var(--muted);margin-top:-2px}`;
   document.head.appendChild(st);
 })();
 const SK_IMG = n => `assets/img/skill-${n}.jpg`;
 function skCard(s) {
   return `<a class="sk" href="#skill-${s.n}"><div class="ph" style="background-image:url(${SK_IMG(s.n)})"><span class="no">${tx('المهارة', 'Skill')} ${s.n}</span></div><div class="bd"><h3>${esc(skNameL(s))}</h3><div class="en">${L() === 'ar' ? esc(s.en) : esc(s.ar)}</div>
-    <div class="meta"><span class="badge">${esc(tx(SECTORS[s.sec].ar, SECTORS[s.sec].en))}</span><span class="badge ${s.team === 2 ? 'b-gold' : ''}">${s.team === 2 ? tx('فريق من متسابقَين اثنين', 'Team of two') : tx('فردية', 'Individual')}</span><span class="badge b-green">${tx('حتى', 'Up to')} ${s.age} ${tx('سنة', 'years')}</span></div></div></a>`;
+    <div class="meta"><span class="badge">${esc(tx(SECTORS[s.sec].ar, SECTORS[s.sec].en))}</span><span class="badge ${s.team === 2 ? 'b-gold' : ''}">${s.team === 2 ? tx('فريق من متسابقَين اثنين', 'Team of two') : tx('فردية', 'Individual')}</span><span class="badge b-green">${tx('حتى', 'Up to')} ${s.age} ${tx('سنة', 'years')}</span></div><div class="sk-born">${tx('مواليد', 'Born')} ${s.age === 25 ? 2003 : 2006} ${tx('فما بعد', 'or later')}</div></div></a>`;
 }
 const _header0 = header;
 header = function (r) {
@@ -2061,7 +2062,6 @@ function pageRegister() {
 function cvField(c) { return fld(tx('السيرة الذاتية (PDF، اختياري)', 'CV (PDF, optional)'), `<input name="cvFile" type="file" accept="application/pdf,.pdf">${c && c.cvName ? `<div class="hint">${tx('المرفق الحالي', 'Current file')}: ${c.cvUrl && /^\/_blob\/|^https:\/\//.test(c.cvUrl) ? `<a href="${esc(safeUrl(c.cvUrl))}" target="_blank" rel="noopener">${esc(c.cvName)}</a>` : esc(c.cvName)}</div>` : `<div class="hint">${tx('حتى 5 ميجابايت', 'Up to 5 MB')}</div>`}`); }
 function phoneField(v) { return fld(tx('رقم الجوال', 'Mobile'), `<input name="phone" dir="ltr" inputmode="numeric" required pattern="05[0-9]{8}" placeholder="05XXXXXXXX" title="${tx('رقم جوال سعودي من 10 أرقام يبدأ بـ 05', 'A 10-digit Saudi mobile number starting with 05')}" value="${esc(v)}">`, { req: 1 }); }
 function compFields(c) {
-  const s = skill(c.skill); const team = s && s.team === 2;
   return `<div class="form">
     ${fld(tx('الاسم الثلاثي بالعربية', 'Full Arabic name (three parts)'), `<input name="nameAr" required pattern="\\s*[\\u0600-\\u06FF]{2,}(\\s+[\\u0600-\\u06FF]{2,}){2,}\\s*" title="${tx('اكتب الاسم الثلاثي بالعربية: الاسم واسم الأب واللقب','Enter the three-part Arabic name')}" placeholder="${tx('الاسم واسم الأب واللقب','Name, father, family')}" value="${esc(c.nameAr)}">`, { req: 1 })}
     ${fld(tx('الاسم بالإنجليزية', 'Name (English)'), `<input name="nameEn" dir="ltr" value="${esc(c.nameEn)}">`)}
@@ -2074,13 +2074,6 @@ function compFields(c) {
     ${fld(tx('الجهة (الكلية / المعهد / الجامعة / جهة العمل)', 'Institution / employer'), `<input name="institution" required value="${esc(c.institution)}">`, { req: 1, full: 1 })}
     ${phoneField(c.phone)}
     ${fld(tx('البريد الإلكتروني', 'Email'), `<input name="email" type="email" dir="ltr" required value="${esc(c.email)}">`, { req: 1 })}
-    <div class="full" id="team-box" style="display:${team ? 'block' : 'none'};border:1px dashed var(--line);border-radius:10px;padding:12px">
-      <b style="font-size:14px">${tx('بيانات زميل الفريق', 'Teammate')}</b>
-      <div class="form" style="margin-top:8px">
-        ${fld(tx('اسم الزميل', 'Name'), `<input name="teamWith" value="${esc(c.teamWith)}" oninput="eligCheck()">`, { req: 1 })}
-        ${fld(tx('سنة ميلاد الزميل', 'Year of birth'), `<input name="teamBirthYear" type="number" min="1995" max="2015" value="${esc(c.teamBirthYear)}" oninput="eligCheck()">`, { req: 1 })}
-        ${fld(tx('جوال الزميل', 'Mobile'), `<input name="teamPhone" dir="ltr" inputmode="numeric" placeholder="05XXXXXXXX" value="${esc(c.teamPhone)}" oninput="eligCheck()">`, { req: 1 })}
-      </div></div>
     ${cvField(c)}
     <div class="full" style="display:grid;gap:8px">
       <label class="chk"><input type="checkbox" name="saudi" ${c.saudi === true || (c.id && c.saudi !== false) ? 'checked' : ''} onchange="eligCheck()"> ${tx('أقر بأنني سعودي الجنسية', 'I confirm I am a Saudi national')}</label>
@@ -2121,10 +2114,6 @@ function eligibility(c) {
   const s = skill(c.skill), out = []; const minY = s && s.age === 25 ? 2003 : 2006;
   if (!c.saudi) out.push(tx('الجنسية: يشترط أن يكون المتسابق سعودي الجنسية.', 'Nationality: the competitor must be a Saudi national.'));
   if (+c.birthYear && +c.birthYear < minY) out.push(tx(`العمر: يتجاوز الحد المسموح لهذه المهارة (مواليد ${minY} فما بعد).`, `Age: over the age limit for this skill (competitors must be born in ${minY} or later).`));
-  if (s && s.team === 2) {
-    if (!c.teamWith || !c.teamBirthYear || !c.teamPhone) out.push(tx('المهارة جماعية: أكمل بيانات زميل الفريق.', 'Team skill: complete your teammate\'s details.'));
-    else { if (+c.teamBirthYear < minY) out.push(tx(`عمر زميل الفريق يتجاوز الحد المسموح (مواليد ${minY} فما بعد).`, `Teammate is over the age limit (must be born in ${minY} or later).`)); if (!PHONE_RE.test(c.teamPhone)) out.push(tx('جوال زميل الفريق: 10 أرقام يبدأ بـ 05.', 'Teammate\'s mobile number: 10 digits starting with 05.')); }
-  }
   return out;
 }
 function eligCheck() {
@@ -3323,14 +3312,25 @@ X_PAGES.splice(0, X_PAGES.length, 'xhome', 'xprofile', 'xcomps', 'xstages', 'xtr
 const ADMIN_ONLY = ['xtasksadm'];
 /* «التجهيزات» عند الخبير: جدول الكميات المفتوح له فقط، بلا شاشات الاستعداد */
 const xbqMine = n => Store.list('boq').filter(d => d.n === n && ((d.asgKind || 'x') !== 'w' ? ['open', 'submitted', 'approved'].includes(d.status || '') : ['submitted', 'approved'].includes(d.status || '')));
+/* round 60: the national template of the skill once the administrator opens it, and everything the expert has to fill, in one screen */
+const xNlOpen = n => { const d = n && Store.get('natlist', n); return !!(d && ['open', 'submitted', 'approved'].includes(d.status || '')); };
+const xEqAny = n => !!n && (xbqMine(n).length > 0 || xNlOpen(n) || prepVisible(n));
+function xEqTop(n) {
+  const nl = n && Store.get('natlist', n), st = s => s === 'approved' ? `<span class="badge b-green">${tx('معتمد', 'Approved')}</span>` : s === 'submitted' || s === 'pending' ? `<span class="badge b-amber">${tx('بانتظار الاعتماد', 'Awaiting approval')}</span>` : `<span class="badge">${tx('مفتوح للتعبئة', 'Open to fill in')}</span>`;
+  const rows = [];
+  if (xNlOpen(n)) rows.push(`<div class="task"><span>${tx('القالب الوطني للتجهيزات: الكميات المرجعية لكل متسابق وخبير', 'National equipment template')} ${st(nl.status)}</span><a class="btn sec sm" href="#portal-equipment" onclick="state.tplOpen='${n}'">${tx('فتح', 'Open')}</a></div>`);
+  if (prepVisible(n)) { const p = prepDoc(n); rows.push(`<div class="task"><span>${tx('الاستعداد للمسابقة الوطنية: مشروع الاختبار ومخطط الدرجات', 'National competition preparation: Test Project and Marking Scheme')} ${st(p.status === 'draft' ? 'open' : p.status)}</span><a class="btn sec sm" href="#portal-xprep">${tx('فتح', 'Open')}</a></div>`); }
+  return rows.length ? `<div class="card" style="margin-bottom:16px">${rows.join('')}</div>` : '';
+}
 function pXBoq() {
   const sk = viewerSkills(); const n = state.flowSkill && sk.includes(state.flowSkill) ? state.flowSkill : sk[0]; const L = n ? xbqMine(n) : [];
-  if (!L.length) return `<div class="card"><p class="stat-l">${tx('لا توجد قائمة تجهيزات مسندة لك.', 'No equipment list is assigned to you.')}</p></div>`;
+  const top = xEqTop(n);
+  if (!L.length) return `<div class="ph"><div><h2>${tx('التجهيزات', 'Equipment')}</h2></div></div>` + (top || `<div class="card"><p class="stat-l">${tx('لا توجد قائمة تجهيزات مسندة لك.', 'No equipment list is assigned to you.')}</p></div>`);
   const key = state.xbq && L.some(d => d.id === state.xbq) ? state.xbq : L[0].id;
   const city = d => { const c = bqCtx(d.id); return c ? (c.city.name || '') : ''; };
   const tabs = L.length > 1 ? `<div class="xs-tabs">${L.map(d => `<button class="${d.id === key ? 'on' : ''}" onclick="state.xbq='${d.id}';state.bd=null;render()">${esc(city(d) || d.id)}</button>`).join('')}</div>` : '';
   const h = bqEditor(key).replace(/<a href="javascript:void 0" onclick="bqClose\(\)"[^>]*>[\s\S]*?<\/a>/, '').replace(/<div class="note">[\s\S]*?<\/div>\s*<\/div>\s*$/, '</div>').replace(/<[^>]*>[^<]*يفتح مدير النظام التعبئة للخبير[^<]*<\/[a-z]+>/, '');
-  return `<div class="ph"><div><h2>${tx('التجهيزات', 'Equipment')}</h2></div></div>` + tabs + h;
+  return `<div class="ph"><div><h2>${tx('التجهيزات', 'Equipment')}</h2></div></div>` + top + tabs + h;
 }
 function prepDoc(n) { return flowGet(`prep__${n}`, { open: false, from: '', status: 'draft', proj: null, projNote: '', scheme: [] }); }
 async function prepSave(n, d) { const b = JSON.parse(JSON.stringify(d)); delete b.id; await Store.put('flow', `prep__${n}`, b); }
@@ -3341,14 +3341,18 @@ pagePortal = function (sub) {
   if (!expView) { if (X_PAGES.includes(sub)) sub = 'overview'; return strip(_pagePortal1(sub), k => !X_PAGES.includes(k)); }
   const sk = viewerSkills(); const n = state.flowSkill && sk.includes(state.flowSkill) ? state.flowSkill : sk[0];
   if (!sk.length) return `<div class="wrap" style="padding:40px 0">${emptyBox(tx('بوابة الإدارة لفريق الأمانة والخبراء المكلفين', 'For the Secretariat and assigned experts'), tx('إن كنت خبيراً معتمداً فادخل بالبريد المسجل لدى الأمانة.', 'Approved experts sign in with the email registered with the Secretariat.'))}</div>`;
-  const vis = k => X_PAGES.includes(k) && (k !== 'xprep' || prepVisible(n)) && (k !== 'xboq' || xbqMine(n).length > 0) && (k !== 'xparts' || (typeof ptVisible === 'function' && ptVisible(n)));
-  const allowed = X_PAGES.filter(vis).concat(prepVisible(n) ? ['req', 'equipment'] : []);
+  /* round 60: «التجهيزات» is the expert's one place for the national template, the bills of quantities and the preparation requirements;
+     «الاستعداد للمسابقة الوطنية» stays reachable from it (and from the home tasks) but leaves the menu */
+  const vis = k => X_PAGES.includes(k) && k !== 'xprep' && (k !== 'xboq' || xEqAny(n)) && (k !== 'xparts' || (typeof ptVisible === 'function' && ptVisible(n)));
+  const allowed = X_PAGES.filter(k => vis(k) || (k === 'xprep' && prepVisible(n))).concat(prepVisible(n) || xNlOpen(n) ? ['equipment'] : [], prepVisible(n) ? ['req'] : []);
   if (!allowed.includes(sub)) sub = 'xhome';
   return strip(_pagePortal1(sub), vis);
 };
 
 /* ---------- بياناتي ---------- */
-function xpDoc(n) { return flowGet(`xprof__${n}`, null) || (() => { const e = Store.list('experts').find(x => x.skill === n && x.status === 'approved'); return { nameAr: e ? (e.nameAr || '') : '', nameEn: e ? (e.nameEn || '') : '', name2: !!(e && e.name2), phone: e ? (e.phone || '') : '', org: e ? (e.institution || e.org || '') : '', email: e ? (e.email || '') : '', parts: [] }; })(); }
+/* round 60: the main expert's details stay in xprof__<skill>; an expert with full screens beside him has his own page, xprof__<skill>__<record> */
+function xpKey(n) { const me = (typeof window.SS_ME === 'function' && window.SS_ME()) || null, em = String(me && me.email || '').toLowerCase(); if (!em || isAdminView()) return `xprof__${n}`; const main = Store.list('experts').find(x => x.skill === n && x.status === 'approved'); if (!main || String(main.email || '').toLowerCase() === em) return `xprof__${n}`; const mine = Store.list('experts').find(x => x.skill === n && String(x.email || '').toLowerCase() === em && x.full); return mine ? `xprof__${n}__${mine.id}` : `xprof__${n}`; }
+function xpDoc(n) { const k = xpKey(n); if (k !== `xprof__${n}`) { const mine = Store.get('experts', k.split('__')[2]) || {}; return flowGet(k, null) || { nameAr: mine.nameAr || '', nameEn: mine.nameEn || '', phone: mine.phone || '', org: mine.institution || mine.org || '', email: mine.email || '', parts: [] }; } return flowGet(`xprof__${n}`, null) || (() => { const e = Store.list('experts').find(x => x.skill === n && x.status === 'approved'); return { nameAr: e ? (e.nameAr || '') : '', nameEn: e ? (e.nameEn || '') : '', name2: !!(e && e.name2), phone: e ? (e.phone || '') : '', org: e ? (e.institution || e.org || '') : '', email: e ? (e.email || '') : '', parts: [] }; })(); }
 const XP_REQ = [['nameAr', 'الاسم بالعربي'], ['nameEn', 'الاسم بالإنجليزي'], ['phone', 'رقم الجوال'], ['org', 'الجهة'], ['cv', 'السيرة الذاتية']];
 const xpPct = d => Math.round(XP_REQ.filter(r => d[r[0]]).length / XP_REQ.length * 100);
 const monthsLeft = iso => iso ? (new Date(iso) - new Date(todayISO())) / (30.44 * 864e5) : null;
@@ -3398,7 +3402,7 @@ async function xpSave(n, form) {
   d.parts = [...form.querySelectorAll('.xp-part')].map(r => { const v = r.querySelectorAll('input,select'); return { comp: v[0].value.trim(), year: v[1].value.trim(), role: v[2].value }; }).filter(p => p.comp || p.year);
   try { const cf = form.elements.cvF.files[0]; if (cf) { if (!/\.(docx?|pdf)$/i.test(cf.name)) { toast(tx('السيرة الذاتية: ملف Word أو PDF', 'CV: Word or PDF')); return; } d.cv = await upAsset(cf); }
     const pf = form.elements.ppF.files[0]; if (pf) d.ppImg = await upAsset(pf); } catch (e) { toast(tx('تعذّر رفع الملف', 'Upload failed')); return; }
-  d.updated = todayISO(); await Store.put('flow', `xprof__${n}`, d); await auditLog(n, 'تحديث بيانات الخبير'); toast(tx('حُفظت البيانات', 'Saved')); render();
+  d.updated = todayISO(); await Store.put('flow', xpKey(n), d); await auditLog(n, 'تحديث بيانات الخبير'); toast(tx('حُفظت البيانات', 'Saved')); render();
 }
 
 /* ---------- مهام الخبراء: الإدارة ---------- */
@@ -4047,7 +4051,7 @@ function xaPage() {
   if (sel) return xaView(sel);
   if (!L.length) return `<div class="card"><p class="stat-l">${tx('لا يوجد خبراء إضافيون.', 'No additional experts.')}</p></div>`;
   return `<div class="tbl-wrap"><table class="bq-tbl"><thead><tr><th>${tx('المهارة', 'Skill')}</th><th>${tx('الخبير', 'Expert')}</th><th>${tx('الجهة', 'Organisation')}</th><th>${tx('الحالة', 'Status')}</th>${['المستمرون', 'حضورهم', 'متوسط المجموع', 'قائمة التدريب', 'حضوره'].map((x, i) => `<th style="font-size:12.5px">${tx(x, ['Active', 'Attendance', 'Average', 'Training list', 'Expert\'s attendance'][i])}</th>`).join('')}</tr></thead><tbody>
-    ${L.map(e => { const k = xaStat(e.skill, xaComps(e), [e.id]); return `<tr class="click" style="cursor:pointer" onclick="state.xaSel='${e.id}';state.xaComp=null;render()"><td><b>${e.skill}</b> ${skCell(skill(e.skill))}</td><td><b>${esc(e.nameAr || dn(e))}</b></td><td>${esc(e.institution || e.org || '—')}</td>
+    ${L.map(e => { const k = xaStat(e.skill, xaComps(e), [e.id]); return `<tr class="click" style="cursor:pointer" onclick="state.xaSel='${e.id}';state.xaComp=null;render()"><td><b>${e.skill}</b> ${skCell(skill(e.skill))}</td><td><b>${esc(e.nameAr || dn(e))}</b>${e.full ? ` <span class="badge b-green">${tx('صلاحيات كاملة', 'Full screens')}</span>` : ''}</td><td>${esc(e.institution || e.org || '—')}</td>
       <td style="white-space:nowrap">${kDot(k.st)} <b style="color:${kCol[k.st]}">${kWord(k.st)}</b></td>${k.E.map(x => `<td class="num" style="white-space:nowrap">${kDot(x.c, x.d)} <span class="stat-l" dir="ltr">${x.v}</span></td>`).join('')}</tr>`; }).join('')}</tbody></table></div>`;
 }
 function xaView(e) {
@@ -4055,9 +4059,9 @@ function xaView(e) {
   if (state.xaComp) { const c = Store.get('competitors', state.xaComp); if (c && xaOwns(e, c)) return xaBack(xProfile(c, true), 'xaComp', esc(e.nameAr || '')); state.xaComp = null; }
   return `<button class="btn sec" onclick="state.xaSel=null;render()" style="margin-bottom:12px">→ ${tx('الخبراء الإضافيون', 'Additional experts')}</button>
   <div class="card" style="border-inline-start:5px solid ${kCol[k.st]}"><div class="wk-h" style="align-items:flex-start"><div>
-      <h2 style="margin:0;font-size:24px">${esc(e.nameAr || dn(e))} <span class="badge" style="background:${kCol[k.st]}22;color:${kCol[k.st]};vertical-align:middle">${kWord(k.st)}</span> ${badge(EXP_STATUS, e.status)}</h2>
-      <div class="xc-info"><div><span>${tx('المهارة', 'Skill')}</span><b>${n} ${esc(skName(s))}</b></div><div><span>${tx('الجوال', 'Mobile')}</span><b dir="ltr">${esc(e.phone || '—')}</b></div><div><span>${tx('البريد', 'Email')}</span><b dir="ltr">${esc(e.email || '—')}</b></div><div><span>${tx('الجهة', 'Organisation')}</span><b>${esc(e.institution || e.org || '—')}</b></div><div><span>${tx('الخبير المعتمد', 'Approved expert')}</span><b>${esc(X.name || '—')}</b></div></div></div>
-    ${adm ? `<div style="display:flex;flex-direction:column;gap:8px;min-width:190px"><button class="btn" onclick="xaLink('${e.id}')">${tx('ربط المتسابقين', 'Link competitors')}</button><button class="btn sec" onclick="xaAccount('${e.id}')">${tx('إنشاء حساب الدخول', 'Create sign-in account')}</button><button class="btn sec" onclick="xaPromote('${e.id}')">${tx('تعيينه خبيراً معتمداً', 'Set as approved expert')}</button></div>` : ''}</div></div>
+      <h2 style="margin:0;font-size:24px">${esc(e.nameAr || dn(e))} <span class="badge" style="background:${kCol[k.st]}22;color:${kCol[k.st]};vertical-align:middle">${kWord(k.st)}</span> ${badge(EXP_STATUS, e.status)}${e.full ? ` <span class="badge b-green">${tx('صلاحيات كاملة', 'Full screens')}</span>` : ''}</h2>
+      <div class="xc-info"><div><span>${tx('المهارة', 'Skill')}</span><b>${n} ${esc(skName(s))}</b></div><div><span>${tx('الجوال', 'Mobile')}</span><b dir="ltr">${esc(e.phone || '—')}</b></div><div><span>${tx('البريد', 'Email')}</span><b dir="ltr">${esc(e.email || '—')}</b></div><div><span>${tx('الجهة', 'Organisation')}</span><b>${esc(e.institution || e.org || '—')}</b></div><div><span>${tx('الخبير الرئيس', 'Main expert')}</span><b>${esc(X.name || '—')}</b></div></div></div>
+    ${adm ? `<div style="display:flex;flex-direction:column;gap:8px;min-width:190px"><button class="btn" onclick="xaLink('${e.id}')">${tx('ربط المتسابقين', 'Link competitors')}</button><button class="btn sec" onclick="xaAccount('${e.id}')">${tx('إنشاء حساب الدخول', 'Create sign-in account')}</button><button class="btn sec" onclick="xaFull('${e.id}',${e.full ? 'false' : 'true'})">${e.full ? tx('سحب الصلاحيات الكاملة', 'Remove full screens') : tx('منحه صلاحيات كاملة', 'Give full screens')}</button><button class="btn sec" onclick="xaPromote('${e.id}')">${tx('تعيينه خبيراً رئيساً', 'Set as main expert')}</button></div>` : ''}</div></div>
   <div class="card" style="margin-top:16px"><h3>${tx('مؤشرات الخبير', 'Expert indicators')}</h3>${xaInd(k.E)}</div>
   <div class="card" style="margin-top:16px"><h3>${tx('مسار متسابقيه', 'Their competitors\' path')}</h3>${xaPath(n, L)}</div>
   <div class="card" style="margin-top:16px"><h3>${tx('متسابقوه', 'Their competitors')} <span class="badge">${L.length}</span></h3>${xaCards(n, L, 'xaComp')}</div>`;
@@ -4084,19 +4088,29 @@ async function xaReserve(id) {
   const e = Store.get('experts', id); if (!e) return;
   if (!['reserve', 'former'].includes(e.status)) { const r = Object.assign({}, e, { status: 'reserve' }); delete r.id; await Store.put('experts', id, r); await auditLog(e.skill, `قبول خبير إضافي: ${e.nameAr || ''}`); }
 }
+/* round 60: full screens for an expert beside the main expert; the database moves the account (expert_rec_sync → expert_acc_sync) */
+async function xaFull(id, on) {
+  const e = Store.get('experts', id); if (!e || !isAdminView()) return;
+  if (on && !e.email) { toast(tx('لا يوجد بريد إلكتروني في سجل الخبير', 'The expert record has no email')); return; }
+  if (!(await confirmBox(on ? tx(`منح ${e.nameAr || ''} صلاحيات الخبير الكاملة في المهارة ${e.skill}؟`, 'Give full expert screens?') : tx(`سحب الصلاحيات الكاملة من ${e.nameAr || ''}؟ يعود خبيراً إضافياً.`, 'Remove full screens?')))) return;
+  const r = Object.assign({}, e); delete r.id; if (on) { r.full = true; if (!['reserve', 'former'].includes(r.status || '')) r.status = 'reserve'; } else delete r.full;
+  await Store.put('experts', id, r);
+  try { if (window.SS_RPC) await window.SS_RPC('assoc_sync', { p_n: e.skill }); } catch (err) {}
+  await auditLog(e.skill, (on ? 'منح صلاحيات الخبير الكاملة: ' : 'سحب الصلاحيات الكاملة: ') + (e.nameAr || '')); toast(tx('تم الحفظ', 'Saved')); render();
+}
 function xaPromote(id) {
   const e = Store.get('experts', id); if (!e) return; const X = curExpert(e.skill);
-  modal(tx('تعيين خبير معتمد', 'Set as approved expert'), `<div class="xc-info" style="margin:0"><div><span>${tx('المهارة', 'Skill')}</span><b>${e.skill} ${esc(skName(skill(e.skill)))}</b></div><div><span>${tx('الخبير المعتمد الجديد', 'New approved expert')}</span><b>${esc(e.nameAr || '')}</b></div><div><span>${tx('ينتقل إلى الإضافيين', 'Moves to additional experts')}</span><b>${esc(X.name || '—')}</b></div></div>`,
+  modal(tx('تعيين خبير رئيس', 'Set as main expert'), `<div class="xc-info" style="margin:0"><div><span>${tx('المهارة', 'Skill')}</span><b>${e.skill} ${esc(skName(skill(e.skill)))}</b></div><div><span>${tx('الخبير الرئيس الجديد', 'New main expert')}</span><b>${esc(e.nameAr || '')}</b></div><div><span>${tx('يبقى خبيراً بصلاحيات كاملة', 'Stays an expert with full screens')}</span><b>${esc(X.name || '—')}</b></div></div>`,
     `<button class="btn sec" onclick="closeModal()">${tx('إلغاء', 'Cancel')}</button><button class="btn" id="xa-pg" onclick="xaPromoteGo('${id}')">${tx('تأكيد التعيين', 'Confirm')}</button>`);
 }
 async function xaPromoteGo(id) {
   const e = Store.get('experts', id); if (!e || !isAdminView()) return; const n = e.skill; const b = document.getElementById('xa-pg'); if (b) b.disabled = true;
   const prev = Store.list('experts').filter(x => x.skill === n && x.status === 'approved' && x.id !== id);
-  for (const x of prev) { const r = Object.assign({}, x, { status: 'former', formerAt: todayISO() }); delete r.id; await Store.put('experts', x.id, r); }
+  for (const x of prev) { const r = Object.assign({}, x, { status: 'reserve', full: true, formerAt: todayISO() }); delete r.id; await Store.put('experts', x.id, r); }   /* round 60: the previous main expert keeps full screens */
   const r = Object.assign({}, e, { status: 'approved', approvedAt: todayISO() }); delete r.id; await Store.put('experts', id, r);
   await Store.put('flow', `xprof__${n}`, { nameAr: e.nameAr || '', nameEn: e.nameEn || '', phone: e.phone || '', org: e.institution || e.org || '', email: e.email || '', parts: [] });
   try { if (window.SS_RPC) await window.SS_RPC('assoc_sync', { p_n: n }); } catch (err) {}
-  closeModal(); await auditLog(n, `تعيين خبير معتمد: ${e.nameAr || ''}${prev.length ? ' (بدلاً من ' + prev.map(x => x.nameAr || '').join('، ') + ')' : ''}`); state.xaSel = null; toast(tx('تم التعيين', 'Done')); render();
+  closeModal(); await auditLog(n, `تعيين خبير رئيس: ${e.nameAr || ''}${prev.length ? ' (بدلاً من ' + prev.map(x => x.nameAr || '').join('، ') + '، ويبقى بصلاحيات كاملة)' : ''}`); state.xaSel = null; toast(tx('تم التعيين', 'Done')); render();
 }
 
 /* --- شاشات الخبير الإضافي نفسه: الرئيسية، متسابقيّ، بياناتي --- */
@@ -4283,9 +4297,52 @@ function admTraining() {
 }
 /* ---------- 5. المسابقة الوطنية ---------- */
 function admNational() {
-  const T = admTabs('national', [['plan', 'منشئ خطة المسابقة', 'Plan builder'], ['tpl', 'القالب الوطني للتجهيزات', 'National template'], ['boq', 'جداول الكميات', 'Bills of quantities'], ['prep', 'إسناد الاستعداد', 'Preparation delegation']]);
-  let body = T.cur === 'plan' ? stripPh(pPlans()) : T.cur === 'tpl' ? stripPh(pEquipment()) : T.cur === 'boq' ? stripPh(pReq()) : admPrepPart();
+  /* round 60: the national template, the bills of quantities and the preparation delegation in one tab */
+  const T = admTabs('national', [['plan', 'منشئ خطة المسابقة', 'Plan builder'], ['eq', 'التجهيزات والإسناد', 'Equipment and delegation']]);
+  let body = T.cur === 'plan' ? stripPh(pPlans()) : admEqHub();
   return admHead(tx('المسابقة الوطنية', 'National competition'), tx('خطة المسابقة، والتجهيزات، وجداول الكميات، وإسناد متطلبات الاستعداد للخبراء.', 'Plan, equipment, quantities and delegation.')) + T.html + body;
+}
+/* ---------- round 60: «التجهيزات والإسناد» — one row per skill: the national template, its bills of quantities and the preparation
+   requirements, with the main expert and one «إسناد وفتح» that opens all three to the skill's experts. The editors open below the table. ---------- */
+const eqMain = n => { const e = Store.list('experts').find(x => x.skill === n && x.status === 'approved'); return e ? (e.nameAr || e.nameEn || '') : (CUR_EXPERTS[n] || ''); };
+function eqBqRows(n) { let rows = []; Store.list('plans').forEach(raw => { const p = upgradePlan(JSON.parse(JSON.stringify(raw))); p.id = raw.id; rows = rows.concat(bqRowsFor(p, raw.id).filter(r => r.sk.n === n)); }); return rows; }
+function eqOpenTpl(n) {
+  if (state.bd && state.bd.dirty) { confirmBox(tx('توجد تعديلات غير محفوظة. تجاهلها؟', 'Discard unsaved changes?')).then(ok => { if (ok) { state.bd = null; eqOpenTpl(n); } }); return; }
+  state.reqKey = null; state.boqOpen = null; state.bd = { kind: 'tpl', key: 'tpl:' + n, n, doc: JSON.parse(JSON.stringify(tGet(n))), dirty: false }; state.tplOpen = n;
+  render(); setTimeout(() => { const el = document.getElementById('bq-editor'); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 60);
+}
+function eqOpenBq(key) { state.tplOpen = null; if (state.bd && state.bd.kind === 'tpl') state.bd = null; const c = bqCtx(key); if (c && state.planId === c.pid) state.planId = null; bqOpen(key); }
+async function eqAssign(n) {
+  const ex = eqMain(n); if (!ex) { toast(tx('لا يوجد خبير رئيس للمهارة بعد', 'The skill has no main expert yet')); return; }
+  if (!(await confirmBox(tx(`إسناد التجهيزات للمهارة ${n} وفتحها لخبرائها؟ يُفتح القالب الوطني وجداول الكميات والاستعداد للمسابقة الوطنية.`, `Delegate skill ${n}'s equipment and open it to its experts?`)))) return;
+  const at = new Date().toISOString(), hi = (h, st) => (h || []).slice(-30).concat([{ s: st, at, by: 'admin', note: tx('إسناد من التجهيزات والإسناد', 'Delegated') }]);
+  const done = ['open', 'submitted', 'approved'];
+  const t = tGet(n);
+  if (!done.includes(t.status || 'seed')) {
+    await Store.put('natlist', n, { v: 2, n, items: (t.items || []).map(x => ({ k: x.k, src: x.src, key: x.key, en: x.en, ar: x.ar, spec: x.spec, unit: x.unit, ch: x.ch, b: x.b || 'comp', per: x.per === '' || x.per == null ? '' : n0(x.per), price: x.price, note: x.note || '' })), cons: t.cons || { per: '', note: '' }, assignee: t.assignee || ex, status: 'open', hist: hi(t.hist, 'open'), approvedAt: '' });
+  }
+  for (const r of eqBqRows(n)) {
+    const d = r.doc; if (done.includes(d.status || 'seed') || d.asgKind === 'w') continue;
+    await Store.put('boq', r.key, { plan: r.p.id, city: r.city.id, n, items: d.items, cons: d.cons || { amount: '', note: '' }, assignee: d.assignee || ex, asgKind: 'x', asgId: '', xFilled: !!d.xFilled, status: 'open', hist: hi(d.hist, 'open'), approvedAt: '' });
+  }
+  const pd = prepDoc(n); if (!pd.open || (pd.from && pd.from > todayISO())) { pd.open = true; pd.from = pd.from && pd.from <= todayISO() ? pd.from : todayISO(); await prepSave(n, pd); }
+  await auditLog(n, 'إسناد التجهيزات وفتحها للخبراء (القالب الوطني، جداول الكميات، الاستعداد)');
+  toast(tx('تم الإسناد والفتح', 'Delegated and opened')); render();
+}
+function admEqHub() {
+  const pst = p => p.status === 'approved' ? `<span class="badge b-green">${tx('معتمد', 'Approved')}</span>` : p.status === 'pending' ? `<span class="badge b-amber">${tx('بانتظار اعتمادك', 'Awaiting you')}</span>` : `<span class="badge">${tx('مسودة', 'Draft')}</span>`;
+  const rows = allSk().map(s => {
+    const n = s.n, t = tGet(n), B = eqBqRows(n), p = prepDoc(n), ex = eqMain(n);
+    const all = ['open', 'submitted', 'approved'], openAll = all.includes(t.status || 'seed') && B.every(r => all.includes(r.doc.status || 'seed') || r.doc.asgKind === 'w') && prepVisible(n);
+    return `<tr><td><b>${n}</b> ${skCell(s)}</td><td>${esc(ex || '—')}</td>
+      <td><a href="javascript:void 0" onclick="eqOpenTpl('${n}')">${bqBadge(t.status)}</a></td>
+      <td>${B.length ? B.map(r => `<a href="javascript:void 0" onclick="eqOpenBq('${r.key}')" style="display:inline-block;margin:2px 0">${esc(r.city.name || '—')} ${bqBadge(r.doc.status)}</a>`).join('<br>') : `<span class="stat-l">${tx('لا توجد في الخطط', 'Not in any plan')}</span>`}</td>
+      <td><label class="chk" style="gap:6px"><input type="checkbox" style="width:18px;height:18px" ${p.open ? 'checked' : ''} onchange="prepSet('${n}','open',this.checked)"> ${pst(p)}</label>${p.status === 'pending' ? ` <button class="btn sm" onclick="prepDecide('${n}',true)">${tx('اعتماد', 'Approve')}</button> <button class="btn sec sm" onclick="prepDecide('${n}',false)">${tx('إعادة', 'Return')}</button>` : ''}</td>
+      <td>${openAll ? `<span class="badge b-green">${tx('مفتوح للخبراء', 'Open to experts')}</span>` : `<button class="btn sm" onclick="eqAssign('${n}')">${tx('إسناد وفتح', 'Delegate and open')}</button>`}</td></tr>`;
+  }).join('');
+  return `<div class="card"><p class="stat-l">${tx('لكل مهارة: القالب الوطني وجداول كميات المدن والاستعداد للمسابقة الوطنية. «إسناد وفتح» يفتحها كلها لخبراء المهارة، والضغط على أي حالة يفتح الجدول أسفل الصفحة.', 'Per skill: national template, bills of quantities and preparation. «Delegate and open» opens all three to the skill\'s experts; click a status to open its table below.')}</p>
+    <div class="tbl-wrap"><table class="bq-tbl"><thead><tr><th>${tx('المهارة', 'Skill')}</th><th>${tx('الخبير الرئيس', 'Main expert')}</th><th>${tx('القالب الوطني', 'National template')}</th><th>${tx('جداول الكميات', 'Bills of quantities')}</th><th>${tx('الاستعداد للمسابقة الوطنية', 'National competition preparation')}</th><th></th></tr></thead><tbody>${rows}</tbody></table></div></div>
+    ${state.tplOpen ? tEditor(state.tplOpen) : ''}${state.reqKey ? bqEditor(state.reqKey) : ''}`;
 }
 function admPrepPart() {
   return `<div class="card"><p class="stat-l">${tx('تظهر شاشة الاستعداد للخبير من تاريخ الفتح، وتختفي عند إلغاء الإسناد.', 'Visible to the expert from the opening date.')}</p><div class="tbl-wrap"><table class="bq-tbl"><thead><tr><th>${tx('المهارة', 'Skill')}</th><th>${tx('الإسناد', 'Delegated')}</th><th>${tx('تاريخ الفتح', 'Opens on')}</th><th>${tx('الحالة', 'Status')}</th></tr></thead><tbody>${allSk().map(s => { const p = prepDoc(s.n); return `<tr><td>${s.n} ${skCell(s)}</td><td><input type="checkbox" style="width:18px;height:18px" ${p.open ? 'checked' : ''} onchange="prepSet('${s.n}','open',this.checked)"></td><td><input type="date" value="${esc(p.from || '')}" onchange="prepSet('${s.n}','from',this.value)"></td><td>${p.status === 'approved' ? `<span class="badge b-green">${tx('معتمد', 'Approved')}</span>` : p.status === 'pending' ? `<span class="badge b-amber">${tx('بانتظار اعتمادك', 'Awaiting you')}</span> <button class="btn sm" onclick="state.asExpert=null;state.flowSkill='${s.n}';location.hash='#portal-xprep'">${tx('مراجعة', 'Review')}</button> <button class="btn sm" onclick="prepDecide('${s.n}',true)">${tx('اعتماد', 'Approve')}</button> <button class="btn sec sm" onclick="prepDecide('${s.n}',false)">${tx('إعادة', 'Return')}</button>` : p.open ? `<span class="badge">${tx('مسودة', 'Draft')}</span>` : '—'}</td></tr>`; }).join('')}</tbody></table></div></div>`;
@@ -4430,16 +4487,17 @@ function admParts() {
       ${locked ? '' : `<button class="btn sec sm" style="margin-top:8px" onclick="partManAdd('${ev}','${k}')">+ ${tx('متسابق يدوي', 'Manually added competitor')}</button>`}</div>`; }).join('')}
   <p class="stat-l" style="margin-top:8px">${tx('الدرجة المعتمدة = 80% مؤشر الجاهزية في الأكاديمية + 20% حضور اللقاءات، كما حُسبت آخر مرة فُتحت فيها الأكاديمية. أي تعديل بعد الاعتماد يلغي اعتماد الممثلين.', 'Score used = 80% academy readiness + 20% session attendance, as last computed. Any edit after approval clears both approvals.')}</p>`;
 }
-/* round 59: the expert of a participation is chosen from the approved experts (status approved, whether or not the account is active):
+/* round 59: the expert of a participation is chosen from the approved experts (status approved, whether or not the account is active);
+   round 60: and the experts with full screens of the skill, after the main expert. The choice never changes anyone's site permissions:
    the skill's own expert first (juniors: the base skill's expert and the juniors expert), then the others by skill. No manual entry;
    {xid, name, phone, email} is saved (the name stays for the tiles and the export) and the live record is shown while it exists. */
 function ptExpRec(e) { const X = curExpert(e.skill); return X.e && X.e.id === e.id ? { name: X.name, phone: X.phone, email: X.email } : { name: e.nameAr || '', phone: e.phone || '', email: e.email || '' }; }
-function ptExpLive(v, k) { if (v.xid === 'jr') { const j = jrExp(k); return j && j.name ? { name: j.name, phone: j.phone || '', email: j.email || '' } : null; } const r = Store.get('experts', v.xid); return r && r.status === 'approved' ? ptExpRec(r) : null; }
+function ptExpLive(v, k) { if (v.xid === 'jr') { const j = jrExp(k); return j && j.name ? { name: j.name, phone: j.phone || '', email: j.email || '' } : null; } const r = Store.get('experts', v.xid); return r && (r.status === 'approved' || (r.full && !['rejected', 'withdrawn'].includes(r.status || ''))) ? ptExpRec(r) : null; }
 partExpEdit = function (ev, n) { const x = (partDoc(ev).skills[n] || {}).expert, base = /^E/.test(n) ? '' : jrBase(n), j = isJr(n) ? jrExp(n) : null;
-  const E = Store.list('experts').filter(e => e.status === 'approved'), own = E.filter(e => base && e.skill === base), rest = E.filter(e => !own.includes(e)).sort((a, b) => String(a.skill || '').localeCompare(String(b.skill || '')) || String(a.nameAr || '').localeCompare(String(b.nameAr || '')));
+  const E = Store.list('experts').filter(e => e.status === 'approved' || (e.full && !['rejected', 'withdrawn'].includes(e.status || ''))).sort((a, b) => (a.status === 'approved' ? 0 : 1) - (b.status === 'approved' ? 0 : 1)), own = E.filter(e => base && e.skill === base), rest = E.filter(e => !own.includes(e)).sort((a, b) => String(a.skill || '').localeCompare(String(b.skill || '')) || String(a.nameAr || '').localeCompare(String(b.nameAr || '')));
   const cur = x ? (x.none ? '' : x.xid && ptExpLive(x, n) ? x.xid : x.name ? '__legacy' : '') : (j && j.name ? 'jr' : own[0] ? own[0].id : '');
   const op = (v, t) => `<option value="${esc(v)}" ${v === cur ? 'selected' : ''}>${esc(t)}</option>`;
-  const opts = op('', tx('— بدون خبير —', '— No expert —')) + (cur === '__legacy' ? op('__legacy', x.name + ' (' + tx('يدوي', 'Manual') + ')') : '') + own.map(e => op(e.id, `${e.skill} · ${ptExpRec(e).name}`)).join('') + (j && j.name ? op('jr', `${base} ${tx('ناشئين', 'Juniors')} · ${j.name}`) : '') + rest.map(e => op(e.id, `${e.skill || '—'} · ${ptExpRec(e).name}`)).join('');
+  const opts = op('', tx('— بدون خبير —', '— No expert —')) + (cur === '__legacy' ? op('__legacy', x.name + ' (' + tx('يدوي', 'Manual') + ')') : '') + own.map(e => op(e.id, `${e.skill} · ${ptExpRec(e).name}${e.status === 'approved' ? ' (' + tx('الخبير الرئيس', 'main expert') + ')' : ''}`)).join('') + (j && j.name ? op('jr', `${base} ${tx('ناشئين', 'Juniors')} · ${j.name}`) : '') + rest.map(e => op(e.id, `${e.skill || '—'} · ${ptExpRec(e).name}`)).join('');
   modal(tx(`خبير ${/^E/.test(n) ? '' : base + ' '}${ptName(ev, n)} في هذه المسابقة`, `Expert for this competition`), `<div class="form">${fld(tx('الخبير', 'Expert'), `<select id="pe-x">${opts}</select>`, { full: 1 })}</div>`,
     `<button class="btn sec" onclick="closeModal()">${tx('إلغاء', 'Cancel')}</button><button class="btn" onclick="partExpGo('${ev}','${n}')">${tx('حفظ', 'Save')}</button>`); };
 partExpGo = async function (ev, n) { const id = (document.getElementById('pe-x') || {}).value || ''; if (id === '__legacy') { closeModal(); return; }

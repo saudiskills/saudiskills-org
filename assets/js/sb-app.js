@@ -560,11 +560,11 @@
   }
   function xConflict(ctx, C) {
     state.ssXc = Object.assign({ C }, ctx);
-    modal(tx('للمهارة خبير معتمد', 'This skill has an approved expert'), `<div class="xc-info" style="margin:0">${C.map(c => `<div><span>${tx('المهارة', 'Skill')}</span><b>${esc(c.skill)} ${esc(skName(skill(c.skill)) || '')}</b></div><div><span>${tx('الخبير المعتمد الحالي', 'Current approved expert')}</span><b>${esc(c.name || c.email || '—')}</b></div>`).join('')}<div><span>${tx('الحساب الجديد', 'New account')}</span><b>${esc(ctx.p.name || '')}</b></div></div>`,
-      `<button class="btn sec" onclick="closeModal()">${tx('إلغاء', 'Cancel')}</button><button class="btn sec" id="xc-x" onclick="ssXcGo('extra')">${tx('خبير إضافي', 'Additional expert')}</button><button class="btn" id="xc-r" onclick="ssXcGo('replace')">${tx('يحل محل الخبير الحالي', 'Replaces the current expert')}</button>`);
+    modal(tx('للمهارة خبير رئيس', 'This skill has a main expert'), `<div class="xc-info" style="margin:0">${C.map(c => `<div><span>${tx('المهارة', 'Skill')}</span><b>${esc(c.skill)} ${esc(skName(skill(c.skill)) || '')}</b></div><div><span>${tx('الخبير الرئيس الحالي', 'Current main expert')}</span><b>${esc(c.name || c.email || '—')}</b></div>`).join('')}<div><span>${tx('الحساب الجديد', 'New account')}</span><b>${esc(ctx.p.name || '')}</b></div></div>`,
+      `<button class="btn sec" onclick="closeModal()">${tx('إلغاء', 'Cancel')}</button><button class="btn sec" id="xc-x" onclick="ssXcGo('extra')">${tx('خبير إضافي (صلاحيات محدودة)', 'Additional expert (limited)')}</button><button class="btn sec" id="xc-r" onclick="ssXcGo('replace')">${tx('يحل محله خبيراً رئيساً', 'Becomes the main expert')}</button><button class="btn" id="xc-c" onclick="ssXcGo('co')">${tx('خبير بصلاحيات كاملة', 'Expert with full screens')}</button>`);   /* round 60: «co» keeps the main expert and adds the person with full screens */
   }
   window.ssXcGo = async function (mode) {
-    const X = state.ssXc; if (!X) return; const dis = v => ['xc-x', 'xc-r'].forEach(i => { const b = document.getElementById(i); if (b) b.disabled = v; }); dis(true);
+    const X = state.ssXc; if (!X) return; const dis = v => ['xc-x', 'xc-r', 'xc-c'].forEach(i => { const b = document.getElementById(i); if (b) b.disabled = v; }); dis(true);
     const cs = X.C.map(c => c.skill), p = Object.assign({}, X.p, { xmode: mode });
     if (mode === 'extra') { const rest = (p.skills || []).filter(n => !cs.includes(n)); p.xskills = cs; if (rest.length) p.skills = rest; else { p.role = 'assoc'; delete p.skills; } }
     const res = X.id ? await sb.rpc('account_update', { p_id: X.id, p }) : await sb.rpc('account_create', { p }); const d = res.data || {}; const err = res.error ? res.error.message : d.error;
