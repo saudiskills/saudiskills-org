@@ -242,3 +242,7 @@
   - nothing is deleted.
 - **Adding a removed skill again** brings back the archived records and accounts.
 - **Database:** the list `flow/skset` (codes and names only) is readable by every role (`docs_public_read`). The removal reason is kept in the audit log (supabase/security_hardening61.sql).
+- Round 61 follow-up:
+  - Excluded experts no longer show in the skill card or the expert file. They are listed with their reason and date, as reference, in Data archive → Excluded from skills, alongside the competitors archived with a removed skill. Restore is done from there.
+  - A new request has an × in the skill card and in the expert file; it rejects the request.
+  - The details form in the expert file uses aligned two-column fields with the label above each input.
