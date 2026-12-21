@@ -78,7 +78,7 @@
   const vNum = t => { const m = /^(\d{4}-\d{2}-\d{2})[T ](\d{2}:\d{2}:\d{2})(?:\.(\d+))?(.*)$/.exec(String(t || '')); if (!m) return 0; let z = m[4] || 'Z'; if (/^[+-]\d{2}$/.test(z)) z += ':00'; return Date.parse(m[1] + 'T' + m[2] + z) * 1000 + +((m[3] || '') + '000000').slice(0, 6); };
   const setVer = (col, id, t) => { if (!t) return; const k = vKey(col, id); if (!VER[k] || vNum(t) >= vNum(VER[k])) VER[k] = t; };
   /* shared lists and settings edited by several people: saved only over the version this page read */
-  const SHARED_IDS = ['files', 'hosts', 'roles__committees', 'events', 'roles', 'trset', 'kpiset', 'spset', 'evskills', 'jrexp', 'xtasks', 'reg', 'tpl_cv'];
+  const SHARED_IDS = ['files', 'hosts', 'roles__committees', 'events', 'roles', 'trset', 'kpiset', 'spset', 'evskills', 'xtasks', 'reg', 'tpl_cv'];
   const isShared = (col, id) => col === 'natlist' || col === 'boq' || (col === 'flow' && (/^(part|wsk|team)__/.test(id) || SHARED_IDS.includes(id)));
   const ID_OK = /^[^'"<>&\\`\s]{1,200}$/;   // a document id never carries quotes, markup or spaces
   // visitors' registration files live in their own bucket; older ones stay where they were

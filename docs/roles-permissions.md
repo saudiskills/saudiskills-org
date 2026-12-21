@@ -283,3 +283,6 @@
   - every expert list is an ordinary drop-down like the one in «المشاركات»: «— بدون خبير —», then this skill's experts (and the base skill's, for a juniors skill), the approved one marked «(الخبير الرئيس)», then the rest by skill number, as «NN · name»;
   - the lists hold approved experts only: the main expert, and secondary experts with full rights;
   - committee names suggest approved experts only.
+- Round 61 follow-up — one place for experts:
+  - The old «خبراء الناشئين» list (`flow/jrexp`) is retired; a juniors skill's expert comes from its skill card (participations included). Its one entry, for 23J, was moved into the expert records as the main expert of 23J.
+  - The expert who fills a bill of quantities is linked to his record (`asgId`), and the name shown is the record's current name, marked if he was excluded. The two existing bills (skills 08 and 10) were linked.
