@@ -279,3 +279,7 @@
   - the dialog first lists his skills and classes;
   - on deletion he is excluded from all of them (archived, restorable), and a main expert leaves his skill without one (`xfExcAll`).
 - **Data:** the main expert of skill 56, whose account was deleted on 21 Dec, was excluded and archived; skill 56 has no main expert.
+- Round 61 follow-up — choosing an expert:
+  - every expert list is an ordinary drop-down like the one in «المشاركات»: «— بدون خبير —», then this skill's experts (and the base skill's, for a juniors skill), the approved one marked «(الخبير الرئيس)», then the rest by skill number, as «NN · name»;
+  - the lists hold approved experts only: the main expert, and secondary experts with full rights;
+  - committee names suggest approved experts only.

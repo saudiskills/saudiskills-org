@@ -1778,7 +1778,7 @@ function tEditor(n) {
         <div class="stat-l">${d.items.length} ${tx('بنداً', 'lines')} · ${PR && unp ? `<span style="color:var(--red)">${unp} ${tx('بلا سعر', 'unpriced')}</span> · ` : ''}${bqBadge(st)}${d.approvedAt ? ' ' + fmtDate(d.approvedAt) : ''}</div></div>
       <div style="display:flex;gap:8px;flex-wrap:wrap">${actions}</div></div>
     <div class="form" style="margin-top:14px">
-      ${fld(tx('المسؤول عن التعبئة (خبير المهارة)', 'Responsible (skill expert)'), ROLE.admin && st !== 'approved' ? `${(() => { const L0 = [...new Set([CUR_EXPERTS[n], ...Store.list('experts').filter(e => e.skill === n && !XP_OUT.includes(e.status || '')).map(e => e.nameAr)].filter(Boolean))]; if (d.assignee && !L0.includes(d.assignee)) L0.unshift(d.assignee); return `<select id="tq-as" onchange="bqAssignee(this.value)"><option value="">${tx('— اختر —', '— choose —')}</option>${L0.map(nm => `<option value="${esc(nm)}" ${d.assignee === nm ? 'selected' : ''}>${esc(nm)}</option>`).join('')}</select>`; })()}` : `<input disabled value="${esc(d.assignee || '—')}">`)}
+      ${fld(tx('المسؤول عن التعبئة (خبير المهارة)', 'Responsible (skill expert)'), ROLE.admin && st !== 'approved' ? `${(() => { const L0 = Store.list('experts').filter(e => e.skill === n && xpApproved(e)).sort((x, y) => (x.status === 'approved' ? 0 : 1) - (y.status === 'approved' ? 0 : 1)); const names = L0.map(e => e.nameAr); return `<select id="tq-as" onchange="bqAssignee(this.value)"><option value="">${tx('— بدون خبير —', '— No expert —')}</option>${d.assignee && !names.includes(d.assignee) ? `<option value="${esc(d.assignee)}" selected>${esc(d.assignee)}</option>` : ''}${L0.map(e => `<option value="${esc(e.nameAr)}" ${d.assignee === e.nameAr ? 'selected' : ''}>${esc(n)} · ${esc(xpNm(e))}${e.status === 'approved' ? ' (' + tx('الخبير الرئيس', 'main expert') + ')' : ''}</option>`).join('')}</select>`; })()}` : `<input disabled value="${esc(d.assignee || '—')}">`)}
       ${last ? fld(tx('آخر ملاحظة', 'Last note'), `<input disabled value="${esc(last.note)}">`) : ''}
     </div>${info}
     <div class="tbl-wrap" style="margin-top:12px"><table><thead><tr><th>م</th><th>${tx('البند', 'Item')}</th><th>${tx('المواصفة', 'Specification')}</th><th>${tx('الوحدة', 'Unit')}</th><th>${tx('الكمية المرجعية', 'Reference quantity')}</th>${PR ? `<th>${tx('السعر الاسترشادي', 'Reference price')}</th>` : ''}<th>${tx('ملاحظات', 'Notes')}</th>${ed ? '<th></th>' : ''}</tr></thead><tbody>
@@ -3613,24 +3613,22 @@ function curExpert(n) { const e = Store.list('experts').find(x => x.skill === n 
 /* round 61: one way to choose an expert everywhere — every registered expert (archived ones left out), one line per person, this skill's experts first,
    with a search box. Choosing someone from another skill copies his record into this skill (xpCopyTo); typing a new person is the last, folded option. */
 const XP_OUT = ['rejected', 'withdrawn', 'inactive', 'former'];
-function xpPeople(n) {
-  const M = new Map(), key = e => String(e.email || '').toLowerCase().trim() || ('nm:' + String(e.nameAr || '').trim());
-  Store.list('experts').filter(e => !XP_OUT.includes(e.status || '') && (e.nameAr || e.nameEn)).forEach(e => {
-    const k = key(e), cur = M.get(k), sc = (e.skill === n ? 2 : 0) + (e.status === 'approved' || e.full ? 1 : 0);
-    const sks = new Set(cur ? cur.sks : []); sks.add(e.skill);
-    M.set(k, !cur || sc > cur.sc ? { e, sc, sks } : Object.assign(cur, { sks }));
-  });
-  return [...M.values()].sort((a, b) => (b.e.skill === n) - (a.e.skill === n) || String(a.e.nameAr || '').localeCompare(String(b.e.nameAr || ''), 'ar'));
+/* the approved experts (main, and secondary with full rights), as in «المشاركات»: this skill's first (a juniors skill also lists its base skill's), then the rest by skill */
+const xpApproved = e => !XP_OUT.includes(e.status || '') && (e.status === 'approved' || !!e.full);
+function xpList(n) {
+  const base = typeof jrBase === 'function' && /J$/.test(n) ? jrBase(n) : '';
+  const E = Store.list('experts').filter(xpApproved).sort((a, b) => (a.status === 'approved' ? 0 : 1) - (b.status === 'approved' ? 0 : 1));
+  const own = E.filter(e => e.skill === n).concat(E.filter(e => base && base !== n && e.skill === base));
+  const rest = E.filter(e => !own.includes(e)).sort((a, b) => String(a.skill || '').localeCompare(String(b.skill || '')) || String(a.nameAr || '').localeCompare(String(b.nameAr || ''), 'ar'));
+  return { own, rest };
 }
+const xpNm = e => { try { return (typeof ptExpRec === 'function' && ptExpRec(e).name) || e.nameAr || dn(e); } catch (er) { return e.nameAr || dn(e); } };
 function xpPicker(id, n, o) {
-  o = o || {}; const L = xpPeople(n).filter(p => !(o.notIn && p.sks.has(n)));
-  const opt = p => `<option value="${p.e.id}" ${o.sel === p.e.id ? 'selected' : ''}>${esc(p.e.nameAr || dn(p.e))} — ${[...p.sks].sort().join('، ')}${p.e.skill === n ? ' · ' + esc(lbl(EXP_STATUS, p.e.status) || '') : ''}</option>`;
-  const own = L.filter(p => p.e.skill === n), oth = L.filter(p => p.e.skill !== n);
-  if (!L.length) return `<p class="stat-l" style="margin:0">${tx('لا يوجد خبراء مسجلون بعد.', 'No registered experts yet.')}</p><input type="hidden" id="${id}" value="">`;
-  return `<input type="search" placeholder="${tx('بحث بالاسم أو رقم المهارة', 'Search by name or skill number')}" aria-label="${tx('بحث', 'Search')}" oninput="xpFilter(this,'${id}')" style="margin-bottom:6px;width:100%">
-    <select id="${id}" size="${Math.min(9, L.length + (own.length ? 1 : 0) + (oth.length ? 1 : 0) + 1)}" style="width:100%"><option value="">${tx('— لا أحد —', '— none —')}</option>${own.length ? `<optgroup label="${tx('خبراء المهارة', 'This skill')} ${n}">${own.map(opt).join('')}</optgroup>` : ''}${oth.length ? `<optgroup label="${tx('خبراء المهارات الأخرى', 'Other skills')}">${oth.map(opt).join('')}</optgroup>` : ''}</select>`;
+  o = o || {}; let { own, rest } = xpList(n);
+  if (o.notIn) { const inN = new Set(Store.list('experts').filter(e => e.skill === n && !XP_OUT.includes(e.status || '')).map(e => String(e.email || '').toLowerCase()).filter(Boolean)); const keep = e => !(e.skill === n || inN.has(String(e.email || '').toLowerCase())); own = own.filter(keep); rest = rest.filter(keep); }
+  const op = (e, main) => `<option value="${e.id}" ${o.sel === e.id ? 'selected' : ''}>${esc(e.skill || '—')} · ${esc(xpNm(e))}${main && e.status === 'approved' ? ' (' + tx('الخبير الرئيس', 'main expert') + ')' : ''}</option>`;
+  return `<select id="${id}"><option value="">${tx('— بدون خبير —', '— No expert —')}</option>${own.map(e => op(e, 1)).join('')}${rest.map(e => op(e, 0)).join('')}</select>`;
 }
-function xpFilter(inp, id) { const q = inp.value.trim().toLowerCase(), s = document.getElementById(id); if (!s || !s.options) return; [...s.options].forEach(op => { if (!op.value) return; const hit = !q || op.text.toLowerCase().includes(q); op.hidden = !hit; op.disabled = !hit; }); }
 /* copy a registered expert into skill n (his record there, if he already has a live one, is used as it is) */
 async function xpCopyTo(srcId, n, extra) {
   const s = Store.get('experts', srcId); if (!s) return null; if (s.skill === n) return s.id;
