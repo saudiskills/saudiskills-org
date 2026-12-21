@@ -717,22 +717,6 @@
 
   /* add the page to the administrator menu */
   if (Array.isArray(PORTAL) && !PORTAL.some(p => p[0] === 'users')) { const i = PORTAL.findIndex(p => p[0] === 'settings'); PORTAL.splice(i < 0 ? PORTAL.length : i, 0, ['users', 'الصلاحيات', 'Permissions']); }
-  /* ---------- Hosting venues of the local competition (flow/hosts): set by the administrator or the delegate,
-     shown to the skill expert and to the competitor on their home page ---------- */
-  const hostDoc = () => flowGet('hosts', { map: {} });
-  window.hostSet = async function (n, k, v) {
-    const d = JSON.parse(JSON.stringify(hostDoc())); delete d.id; d.map = d.map || {}; d.map[n] = Object.assign({}, d.map[n] || {}, { [k]: String(v || '').trim() });
-    if (!d.map[n].host && !d.map[n].region) delete d.map[n];
-    await Store.put('flow', 'hosts', d); render();
-  };
-  function admHostPart() {
-    const m = hostDoc().map || {}; const names = [...new Set(Object.values(m).map(x => x.host).filter(Boolean))];
-    const by = {}; Object.keys(m).forEach(n => { if (m[n].host) (by[m[n].host] = by[m[n].host] || []).push(n); });
-    return `<div class="card">
-      ${Object.keys(by).length ? `<div class="toolbar" style="flex-wrap:wrap">${Object.keys(by).map(h => `<span class="badge b-blue" style="font-size:13px;padding:5px 10px">${esc(h)}: ${by[h].sort().join('، ')}</span>`).join('')}</div>` : ''}
-      <datalist id="host-dl">${names.map(h => `<option value="${esc(h)}">`).join('')}</datalist>
-      <div class="tbl-wrap"><table class="bq-tbl"><thead><tr><th>${tx('المهارة', 'Skill')}</th><th>${tx('مقر الاستضافة', 'Hosting venue')}</th><th>${tx('المنطقة', 'Region')}</th></tr></thead><tbody>${allSk().map(s => { const x = m[s.n] || {}; return `<tr><td>${s.n} ${skCell(s)}</td><td><input list="host-dl" value="${esc(x.host || '')}" style="min-width:220px" placeholder="${tx('مثال: الكلية التقنية بـ…', 'e.g. Technical College of …')}" onchange="hostSet('${s.n}','host',this.value)"></td><td><select onchange="hostSet('${s.n}','region',this.value)"><option value="">—</option>${REGIONS.map(r => `<option value="${r[0]}" ${x.region === r[0] ? 'selected' : ''}>${tx(r[1], r[2])}</option>`).join('')}</select></td></tr>`; }).join('')}</tbody></table></div></div>`;
-  }
   /* ---------- Committees (flow/roles__committees): one national formation for all plans; administrator and
      official delegate only (the "roles" prefix is not readable by experts or competitors). Names live in the
      database only; this file carries roles and duties, never names. ---------- */
@@ -789,7 +773,7 @@
   const cmtDoc = () => state.cmtDraft ? state.cmtDraft : JSON.parse(JSON.stringify(cmtSaved()));
   const cmtC = (d, k) => { const def = CMT_DEF.find(x => x.k === k); const c = d.c[k] || {}; return { members: c.members || def.roles.map(r => ({ name: '', role: r, note: '' })), tasks: c.tasks != null ? c.tasks : def.tasks }; };
   const cmtSkills = () => { const set = new Set(); Store.list('plans').forEach(raw => { const p = upgradePlan(raw); (p.cities || []).forEach(c => (c.skills || []).forEach(k => set.add(k.n))); }); const all = allSk(); return set.size ? all.filter(s => set.has(s.n)) : all; };
-  const cmtHosts = () => [...new Set(Object.values(hostDoc().map || {}).map(x => x.host).filter(Boolean))];
+  const cmtHosts = () => [...new Set(Store.list('plans').flatMap(p => (p.cities || []).map(c => c.host)).filter(Boolean))];   /* round 61: the venues come from the plan builder's cities */
   const cmtChief = (d, n) => { const o = (d.sk[n] || {}).chief; return o != null && o !== '' ? o : (curExpert(n).name || ''); };
   async function cmtSave(d) { state.cmtDraft = d; render(); }
   window.cmtCommit = async function () { const d = state.cmtDraft; if (!d) return; document.querySelectorAll('[id^="cmt-t-"]').forEach(el => { const k = el.id.slice(6); const c = cmtC(d, k); c.tasks = el.value.replace(/[<>]/g, ''); d.c[k] = c; });
@@ -837,10 +821,10 @@
   };
   admNational = function () {
     /* round 61: the national template, the bills of quantities and the preparation delegation are one tab «التجهيزات والإسناد» (admEqHub) */
-    const T = admTabs('national', [['plan', 'منشئ خطة المسابقة', 'Plan builder'], ['host', 'مقرات الاستضافة', 'Hosting venues'], ['cmt', 'اللجان', 'Committees'], ['eq', 'التجهيزات والإسناد', 'Equipment and delegation']]);
+    const T = admTabs('national', [['plan', 'منشئ خطة المسابقة', 'Plan builder'], ['cmt', 'اللجان', 'Committees'], ['eq', 'التجهيزات والإسناد', 'Equipment and delegation']]);
     /* the plan page keeps its own header: it carries «خطة جديدة», the back link and the save buttons */
-    const body = T.cur === 'plan' ? pPlans() : T.cur === 'host' ? admHostPart() : T.cur === 'cmt' ? admCmtPart() : admEqHub();
-    return admHead(tx('المسابقة الوطنية', 'National competition'), tx('خطة المسابقة، ومقرات الاستضافة، والتجهيزات، وجداول الكميات، وإسناد متطلبات الاستعداد للخبراء.', 'Plan, venues, equipment, quantities and delegation.')) + T.html + body;
+    const body = T.cur === 'plan' ? pPlans() : T.cur === 'cmt' ? admCmtPart() : admEqHub();
+    return admHead(tx('المسابقة الوطنية', 'National competition'), tx('خطة المسابقة، واللجان، والتجهيزات، وجداول الكميات، وإسناد متطلبات الاستعداد للخبراء.', 'Plan, committees, equipment, quantities and delegation.')) + T.html + body;
   };
   if (typeof ADM_PAGES === 'object' && ADM_PAGES) ADM_PAGES.national = admNational;
   if (typeof ADM_PAGES === 'object' && ADM_PAGES && ADM_PAGES.settings) {
