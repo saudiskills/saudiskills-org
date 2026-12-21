@@ -368,7 +368,7 @@ const num = n => Number(n).toLocaleString(L() === 'ar' ? 'ar-SA-u-nu-latn' : 'en
 /* ===== القوائم المرجعية ===== */
 const REGIONS = [['west','المنطقة الغربية','Western Region'],['central','المنطقة الوسطى','Central Region'],['east','المنطقة الشرقية','Eastern Region'],['north','المنطقة الشمالية','Northern Region'],['south','المنطقة الجنوبية','Southern Region']];
 const EXP_ROLES = [['chief','كبير خبراء','Chief Expert'],['expert','خبير','Expert'],['trainer','مدرب','Trainer'],['assessor','مقيّم','Assessor']];
-const EXP_STATUS = [['nominated','مرشح','Nominated','b-blue'],['review','قيد المراجعة','Under review','b-amber'],['approved','معتمد','Approved','b-green'],['reserve','بديل','Reserve','b-gold'],['withdrawn','معتذر','Withdrawn','b-red']];
+const EXP_STATUS = [['nominated','مرشح','Nominated','b-blue'],['new','طلب جديد','New request','b-blue'],['review','قيد المراجعة','Under review','b-amber'],['approved','معتمد','Approved','b-green'],['reserve','بديل','Reserve','b-gold'],['withdrawn','معتذر','Withdrawn','b-red'],['inactive','مستبعد','Excluded','b-red'],['former','سابق','Former','b-red']];
 const COMP_STAGES = [['eligibility','التحقق من الأهلية','Eligibility check'],['intro','ورش العمل التعريفية','Introductory workshops'],['knowledge','الاختبار المعرفي','Knowledge test'],['special','ورش العمل التخصصية','Specialised workshops'],['practical','الاختبار العملي','Practical test'],['qualified','متأهل','Qualified']];
 const COMP_STATUS = [['active','نشط','Active','b-green'],['reserve','بديل','Reserve','b-gold'],['ineligible','غير مستوفٍ','Not eligible','b-red'],['withdrawn','منسحب','Withdrawn','b-red']];
 const TASK_STATUS = [['todo','لم يبدأ','Not started','b-blue'],['doing','جارٍ التنفيذ','In progress','b-amber'],['approval','بانتظار الاعتماد','Awaiting approval','b-gold'],['done','مكتمل','Completed','b-green']];
@@ -713,32 +713,7 @@ function levelBadge(total) {
   return `<span class="badge b-red">${tx('يحتاج إجراءً تصحيحيًا','Needs corrective action')}</span>`;
 }
 
-function pOverview() {
-  const E = Store.list('experts'), C = Store.list('competitors'), T = Store.list('tasks'), P = Store.list('plans');
-  const open = T.filter(t => t.status !== 'done'), over = T.filter(isOverdue);
-  const hasDemo = COLS.some(c => Store.list(c).some(x => x.demo));
-  const rows = SKILLS.map(s => {
-    const ce = E.filter(e => e.skill === s.n), cc = C.filter(c => c.skill === s.n && c.status !== 'withdrawn' && c.status !== 'ineligible');
-    const scores = cc.map(c => lastEval(c.id)).filter(Boolean).map(e => e.total);
-    const avg = scores.length ? Math.round(scores.reduce((a, b) => a + b, 0) / scores.length) : null;
-    const chief = ce.find(e => e.role === 'chief' && e.status === 'approved');
-    return { s, ce, cc, avg, chief };
-  });
-  return `<div class="ph"><div><h2>${tx('نظرة عامة','Overview')}</h2><p>${tx('ملخص الخبراء والمتسابقين والمهام على مستوى المهارات.','Summary of experts, competitors and tasks across skills.')}</p></div>
-    <div style="display:flex;gap:8px">${Store.canWrite ? (hasDemo ? `<button class="btn sec sm" onclick="clearDemo()">${tx('حذف البيانات التجريبية','Remove demo data')}</button>` : `<button class="btn sec sm" onclick="seedDemo()">${tx('إضافة بيانات تجريبية للعرض','Add demo data')}</button>`) : ''}</div></div>
-    <div class="grid g4">
-      <div class="card"><div class="stat">${E.filter(e => e.status === 'approved').length}<span style="font-size:15px;color:var(--muted)"> / ${E.length}</span></div><div class="stat-l">${tx('خبير معتمد / إجمالي الخبراء','Approved / total experts')}</div></div>
-      <div class="card"><div class="stat">${C.filter(c => c.status === 'active').length}<span style="font-size:15px;color:var(--muted)"> / ${C.length}</span></div><div class="stat-l">${tx('متسابق نشط / إجمالي المسجلين','Active / total competitors')}</div></div>
-      <div class="card"><div class="stat">${open.length}</div><div class="stat-l">${tx('مهمة مفتوحة','Open tasks')} ${over.length ? `<span class="badge b-red">${over.length} ${tx('متأخرة','overdue')}</span>` : ''}</div></div>
-      <div class="card"><div class="stat">${P.length}</div><div class="stat-l">${tx('خطة مسابقة','Competition plans')}</div></div>
-    </div>
-    <div class="card" style="margin-top:16px"><h3>${tx('مراحل المتسابقين','Competitor stages')}</h3><div class="stages" style="margin-top:10px">${COMP_STAGES.map(s => { const k = C.filter(c => c.stage === s[0] && c.status !== 'withdrawn' && c.status !== 'ineligible').length; return `<div class="stg ${k ? 'done' : ''}"><b style="font-size:18px;display:block">${k}</b>${esc(L() === 'ar' ? s[1] : s[2])}</div>`; }).join('')}</div></div>
-    <h3 style="margin:22px 0 10px">${tx('حالة المهارات','Skills status')}</h3>
-    <div class="tbl-wrap"><table><thead><tr><th>${tx('المهارة','Skill')}</th><th>${tx('كبير الخبراء','Chief Expert')}</th><th>${tx('الخبراء','Experts')}</th><th>${tx('المتسابقون','Competitors')}</th><th>${tx('متوسط آخر تقييم','Avg. latest score')}</th><th>${tx('التجهيزات','Infrastructure List')}</th></tr></thead><tbody>
-    ${rows.map(r => `<tr class="click" onclick="location.hash='skill-${r.s.n}'"><td><b>${r.s.n}</b> ${skCell(r.s)}</td><td>${r.chief ? dn(r.chief) : `<span class="badge b-amber">${tx('لم يُكلَّف','Not assigned')}</span>`}</td><td>${r.ce.length}</td><td>${r.cc.length}</td><td>${r.avg != null ? r.avg + '% ' + levelBadge(r.avg) : '—'}</td><td>${IL[r.s.n] ? `<span class="badge b-green">${num(IL[r.s.n].items.length)} ${tx('بندًا','items')}</span>` : `<span class="badge">${tx('لم تُرفع','Not added')}</span>`}</td></tr>`).join('')}
-    </tbody></table></div>
-    <div class="note">${tx('حدود مستوى الجاهزية (80% فأعلى جاهز، 60–79% قيد التطوير، أقل من 60% يحتاج إجراءً تصحيحيًا) مقترحة وتحتاج إلى اعتماد.','Readiness thresholds (80%+ ready, 60–79% developing, below 60% corrective action) are proposed and need approval.')}</div>`;
-}
+function pOverview() {}
 
 function filterBar(id, items) { return `<div class="toolbar">${items.join('')}</div>`; }
 function pExperts() {
@@ -892,7 +867,6 @@ const FIN = [['asset','أصل يُعاد استخدامه','Reusable asset'],['c
 const SRC = [['buy','شراء','Purchase'],['host','متاح لدى الجهة','Available at host'],['loan','استعارة','Loan'],['sponsor','راعٍ','Sponsor']];
 const CAT_FIN = { 'Equipment and Tools':'asset','IT Hardware':'asset','Furniture':'asset','IT Software':'lic','Materials / Consumables':'cons','Health and Safety':'cons','Stationery':'cons','Mandatory Assessment Materials':'cons','Familiarization materials':'cons' };
 const ALL_CATS = Object.keys(IL_CATS);
-const catName = c => L() === 'ar' ? (IL_CATS[c] || c) : c;
 const sar = v => (v == null || isNaN(v)) ? '—' : Math.round(v).toLocaleString(L() === 'ar' ? 'ar-SA-u-nu-latn' : 'en-GB') + (L() === 'ar' ? ' ر.س' : ' SAR');
 const n0 = v => +v || 0;
 function hashKey(s) { let h = 5381; for (let i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) >>> 0; return 'p' + h.toString(36); }
@@ -905,35 +879,6 @@ function parseQty(q) {
   const a = q.match(/\+\s*([\d.]+)\s*[a-zA-Z]*\s*additional/i);
   const w = m[4].toLowerCase();
   return { n: +m[1], unit: m[2] || '', g: m[3] ? +m[3] : 1, who: w.startsWith('comp') ? 'comp' : w.startsWith('exp') ? 'expert' : 'skill', add: a ? +a[1] : 0 };
-}
-function defaultRule(it, ref) {
-  const p = parseQty(it[1]); const fin = CAT_FIN[it[0]] || 'cons';
-  if (!p) return { inc: false, basis: 'fixed', per: 0, group: 1, spare: 0, fin, src: 'buy', need: true };
-  const spare = p.add ? 1 : 0;
-  if (p.who === 'comp') return { inc: true, basis: p.g > 1 ? 'group' : 'comp', per: p.n, group: p.g, spare, fin, src: 'buy' };
-  if (p.who === 'expert') return { inc: true, basis: 'expert', per: p.n, group: p.g, spare, fin, src: 'buy' };
-  return { inc: true, basis: 'prop', per: Math.round(p.n / (ref || REF_DEFAULT) * 1000) / 1000, group: 1, spare, fin, src: 'buy' };
-}
-function tmplDoc(n) { return Store.get('natlist', n) || { ref: REF_DEFAULT, items: {}, status: 'draft' }; }
-function ruleFor(n, idx, doc) {
-  doc = doc || tmplDoc(n); const it = IL[n].items[idx];
-  const d = defaultRule(it, doc.ref || REF_DEFAULT); const o = (doc.items || {})[idx];
-  return o ? Object.assign({}, d, o, { proposed: false }) : Object.assign(d, { proposed: true });
-}
-function calcQty(r, C, E) {
-  if (!r.inc) return 0; let q = 0; const per = n0(r.per), g = Math.max(1, n0(r.group) || 1);
-  if (r.basis === 'comp') q = Math.ceil(per * C);
-  else if (r.basis === 'group') q = Math.ceil(C / g) * per;
-  else if (r.basis === 'expert') q = Math.ceil(E / g) * per;
-  else if (r.basis === 'fixed') q = per;
-  else if (r.basis === 'prop') q = C > 0 ? Math.max(1, Math.ceil(per * C)) : 0;
-  return Math.ceil(q + n0(r.spare));
-}
-function basisText(r) {
-  const b = lbl(BASES, r.basis);
-  if (r.basis === 'group') return `${r.per} ${tx('لكل','per')} ${r.group} ${tx('متسابقين','competitors')}`;
-  if (r.basis === 'prop') return `${tx('تناسبي','Proportional')} (${r.per} ${tx('لكل متسابق','per competitor')})`;
-  return `${r.per} ${b}`;
 }
 
 /* ===== حساب الخطة ===== */
@@ -960,8 +905,6 @@ function upgradePlan(p) {
   q.cities = [c]; return q;
 }
 const addDays = (iso, k) => { if (!iso) return ''; const d = new Date(iso + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + k); return d.toISOString().slice(0, 10); };   /* round 50: no day lost east of UTC */
-const dayName = iso => iso ? new Date(iso + 'T00:00:00').toLocaleDateString(L() === 'ar' ? 'ar-SA-u-ca-gregory-nu-latn' : 'en-GB', { weekday: 'long' }) : '';
-function readyDoc(pid, cid, n) { return Store.get('readiness', pid + '__' + cid + '__' + n); }
 
 function staffCount(s, city) { const C = city.skills.reduce((a, k) => a + n0(k.c), 0); if (s.basis === 'skill') return n0(s.per) * city.skills.length; if (s.basis === 'comp') return C ? Math.ceil(C / Math.max(1, n0(s.per))) : 0; return n0(s.per); }
 
@@ -1016,95 +959,7 @@ function computePlan(p, override) {
 }
 
 /* ===== صفحة التجهيزات والقالب الوطني ===== */
-function tmplView() {
-  const n = state.equipSkill || '05'; const il = IL[n]; const s = skill(n);
-  const saved = tmplDoc(n);
-  if (!state.tdraft || state.tdraft.n !== n) state.tdraft = { n, ref: saved.ref || REF_DEFAULT, items: JSON.parse(JSON.stringify(saved.items || {})), prices: {}, dirty: false };
-  const D = state.tdraft; const C = n0(state.prevC ?? 1), E = n0(state.prevE ?? 1);
-  const doc = { ref: D.ref, items: D.items };
-  const cat = state.equipCat || '', q = (state.equipQ || '').toLowerCase();
-  const rows = il.items.map((it, idx) => ({ it, idx })).filter(r => (!cat || r.it[0] === cat) && (!q || (r.it[2] + ' ' + r.it[4] + ' ' + r.it[5]).toLowerCase().includes(q)));
-  let inc = 0, prop = 0, need = 0; il.items.forEach((it, i) => { const r = ruleFor(n, i, doc); if (r.inc) inc++; if (r.proposed) prop++; if (r.need && !(D.items[i])) need++; });
-  const cats = [...new Set(il.items.map(i => i[0]))];
-  const ed = Store.canWrite;
-  return `<div class="toolbar"><select onchange="state.equipSkill=this.value;state.tdraft=null;state.equipCat='';render()">${SKILLS.map(x => `<option value="${x.n}" ${x.n === n ? 'selected' : ''}>${x.n} — ${esc(skName(x))}</option>`).join('')}</select>
-    <span class="badge ${saved.status === 'approved' ? 'b-green' : 'b-amber'}">${saved.status === 'approved' ? tx('معتمد','Approved') + (saved.approvedBy ? ' — ' + esc(saved.approvedBy) : '') : tx('مسودة','Draft')}</span></div>
-  <div class="grid g4" style="margin-bottom:14px">
-    <div class="card"><div class="stat">${num(il.items.length)}</div><div class="stat-l">${tx('بنود القائمة العالمية','WorldSkills list items')}</div></div>
-    <div class="card"><div class="stat">${num(inc)}</div><div class="stat-l">${tx('مدرجة في القالب الوطني','In national template')}</div></div>
-    <div class="card"><div class="stat" style="color:var(--amber)">${num(prop)}</div><div class="stat-l">${tx('بكمية مقترحة لم تُراجع','Proposed, not yet reviewed')}</div></div>
-    <div class="card"><div class="stat" style="color:var(--red)">${num(need)}</div><div class="stat-l">${tx('بلا كمية — تحتاج تحديد','No quantity — needs a decision')}</div></div>
-  </div>
-  <div class="card" style="margin-bottom:14px;display:flex;gap:16px;flex-wrap:wrap;align-items:flex-end">
-    <div class="fld" style="width:150px"><label>${tx('معاينة: عدد المتسابقين','Preview: competitors')}</label><input type="number" min="0" value="${C}" onchange="state.prevC=+this.value;render()"></div>
-    <div class="fld" style="width:150px"><label>${tx('معاينة: عدد الخبراء','Preview: experts')}</label><input type="number" min="0" value="${E}" onchange="state.prevE=+this.value;render()"></div>
-    <div class="fld" style="width:220px"><label>${tx('عدد متسابقي المرجع العالمي','WorldSkills reference competitor count')}</label><input type="number" min="1" value="${D.ref}" ${ed ? '' : 'disabled'} onchange="state.tdraft.ref=+this.value||${REF_DEFAULT};state.tdraft.dirty=true;render()"><div class="hint">${tx('يُستخدم لاقتراح الكميات التناسبية للبنود الثابتة','Used to propose proportional quantities for fixed items')}</div></div>
-    <div style="margin-inline-start:auto;display:flex;gap:8px;flex-wrap:wrap">${ed ? `<button class="btn" id="t-save" ${D.dirty ? '' : 'disabled'} onclick="saveTmpl()">${tx('حفظ القالب','Save template')}</button><button class="btn sec" onclick="approveTmpl()">${saved.status === 'approved' ? tx('إعادة إلى مسودة','Back to draft') : tx('اعتماد القالب','Approve template')}</button>` : ''}</div>
-  </div>
-  <div class="toolbar"><input id="q-tm" placeholder="${tx('بحث في البنود','Search items')}" value="${esc(state.equipQ || '')}" oninput="state.equipQ=this.value;render()"><select onchange="state.equipCat=this.value;render()"><option value="">${tx('كل الفئات','All categories')}</option>${cats.map(c => `<option value="${esc(c)}" ${cat === c ? 'selected' : ''}>${esc(catName(c))}</option>`).join('')}</select><span class="stat-l">${num(rows.length)} ${tx('بندًا','items')}</span></div>
-  <div class="tbl-wrap" style="max-height:640px"><table class="tm"><thead><tr><th>${tx('مدرج','In')}</th><th>${tx('البند','Item')}</th><th>${tx('الكمية العالمية','WorldSkills qty')}</th><th>${tx('أساس الكمية','Basis')}</th><th>${tx('الكمية','Qty')}</th><th>${tx('كل','Every')}</th><th>${tx('احتياط','Spare')}</th><th>${tx('التصنيف المالي','Cost class')}</th><th>${tx('سعر الوحدة','Unit price')}</th><th>${tx('الكمية للمعاينة','Preview qty')}</th></tr></thead><tbody>
-  ${rows.map(({ it, idx }) => { const r = ruleFor(n, idx, doc); const pr = D.prices[priceKey(it)] ?? (priceOf(it) ?? ''); const dis = ed ? '' : 'disabled';
-    return `<tr class="${r.inc ? '' : 'off'}"><td><input type="checkbox" ${r.inc ? 'checked' : ''} ${dis} onchange="tSet(${idx},'inc',this.checked)"></td>
-    <td class="ltr" style="min-width:200px">${esc(it[2])}<div class="stat-l">${esc(catName(it[0]))}${r.proposed ? ` · <span style="color:var(--amber)">${tx('مقترح','proposed')}</span>` : ''}${r.need && !D.items[idx] ? ` · <span style="color:var(--red)">${tx('يحتاج تحديد','needs decision')}</span>` : ''}</div></td>
-    <td class="ltr" style="font-size:12px;min-width:120px">${esc(it[1] || '—')}</td>
-    <td><select class="sel-status" ${dis} onchange="tSet(${idx},'basis',this.value)">${opt(BASES, r.basis)}</select></td>
-    <td><input class="sel-status" style="width:70px" type="number" step="any" min="0" value="${r.per}" ${dis} onchange="tSet(${idx},'per',+this.value)"></td>
-    <td><input class="sel-status" style="width:56px" type="number" min="1" value="${r.group}" ${dis || (r.basis === 'group' || r.basis === 'expert' ? '' : 'disabled')} onchange="tSet(${idx},'group',+this.value)"></td>
-    <td><input class="sel-status" style="width:56px" type="number" min="0" value="${r.spare}" ${dis} onchange="tSet(${idx},'spare',+this.value)"></td>
-    <td><select class="sel-status" ${dis} onchange="tSet(${idx},'fin',this.value)">${opt(FIN, r.fin)}</select></td>
-    <td><input class="sel-status" style="width:90px" type="number" min="0" step="any" value="${esc(pr)}" ${dis} onchange="tPrice(${idx},this.value)"></td>
-    <td><b id="pq-${idx}">${num(calcQty(r, C, E))}</b></td></tr>`; }).join('')}
-  </tbody></table></div>
-  <div class="note">${tx('أساس «تناسبي» يُقترح للبنود الثابتة في القائمة العالمية: الكمية العالمية مقسومة على عدد متسابقي المرجع، ثم تُضرب في عدد المتسابقين وتُقرَّب للأعلى بحد أدنى وحدة واحدة. يراجع كبير الخبراء كل بند مقترح ويعتمد القالب. سعر الوحدة يُحفظ في دليل أسعار موحد يُستخدم في كل المهارات التي تحتوي البند نفسه.','"Proportional" is proposed for fixed WorldSkills items: WorldSkills quantity ÷ reference competitors × competitors, rounded up, minimum one. The Chief Expert reviews each proposed item and approves the template. Unit prices go into a shared price list used by every skill with the same item.')}</div>`;
-}
-function tSet(idx, k, v) {
-  const D = state.tdraft; const n = D.n; const cur = ruleFor(n, idx, { ref: D.ref, items: D.items });
-  const o = Object.assign({ inc: cur.inc, basis: cur.basis, per: cur.per, group: cur.group, spare: cur.spare, fin: cur.fin, src: cur.src }, D.items[idx] || {}, { [k]: v });
-  D.items[idx] = o; D.dirty = true;
-  if (k === 'basis' || k === 'inc') render(); else { const el = document.getElementById('pq-' + idx); if (el) el.textContent = num(calcQty(Object.assign({}, cur, o), n0(state.prevC ?? 1), n0(state.prevE ?? 1))); const b = $('#t-save'); if (b) b.disabled = false; }
-}
-function tPrice(idx, v) { const D = state.tdraft; D.prices[priceKey(IL[D.n].items[idx])] = v === '' ? '' : +v; D.dirty = true; const b = $('#t-save'); if (b) b.disabled = false; }
-async function saveTmpl() {
-  const D = state.tdraft; const prev = tmplDoc(D.n);
-  try {
-    await Store.put('natlist', D.n, { ref: D.ref, items: D.items, status: prev.status === 'approved' ? 'draft' : (prev.status || 'draft'), approvedBy: '', approvedAt: '' });
-    for (const [k, v] of Object.entries(D.prices)) { const it = IL[D.n].items.find(x => priceKey(x) === k); await Store.put('prices', k, { price: v, product: it ? it[2] : '', make: it ? [it[4], it[5]].filter(Boolean).join(' ') : '', date: todayISO() }); }
-    D.prices = {}; D.dirty = false; toast(tx('تم حفظ القالب (عاد إلى مسودة إن كان معتمدًا)', 'Template saved (returned to draft if it was approved)')); render();
-  } catch (e) {}
-}
-async function approveTmpl() {
-  const D = state.tdraft; const prev = tmplDoc(D.n);
-  if (D.dirty) { toast(tx('احفظ التعديلات أولًا', 'Save your changes first')); return; }
-  if (prev.status === 'approved') { await Store.put('natlist', D.n, Object.assign({}, prev, { status: 'draft' })); render(); return; }
-  modal(tx('اعتماد القالب الوطني','Approve national template'), `<div class="fld"><label>${tx('اسم المعتمِد (كبير الخبراء)','Approved by (Chief Expert)')}</label><input id="appr-name"></div>`, `<button class="btn sec" onclick="closeModal()">${tx('إلغاء','Cancel')}</button><button class="btn" onclick="doApprove()">${tx('اعتماد','Approve')}</button>`);
-}
-async function doApprove() { const D = state.tdraft; const prev = tmplDoc(D.n); const nm = ($('#appr-name').value || '').trim(); if (!nm) return; await Store.put('natlist', D.n, Object.assign({ ref: D.ref, items: D.items }, prev, { status: 'approved', approvedBy: nm, approvedAt: todayISO() })); closeModal(); toast(tx('تم اعتماد القالب', 'Template approved')); render(); }
 
-function readyView() {
-  const plans = Store.list('plans').map(upgradePlan);
-  const opts = []; plans.forEach(p => (p.cities || []).forEach(c => opts.push([p.id + '|' + c.id, `${p.name} — ${c.name || tx('مدينة','city')}`])));
-  if (!opts.length) return emptyBox(tx('لا توجد خطط','No plans'), tx('أنشئ خطة مسابقة وحدد مدنها ومهاراتها من «منشئ خطة المسابقة» ثم عد هنا لحصر المتاح لدى الجهة المستضيفة.','Create a plan with cities and skills in the plan builder, then come back to record host availability.'));
-  const sel = state.rdSel && opts.find(o => o[0] === state.rdSel) ? state.rdSel : opts[0][0]; state.rdSel = sel;
-  const [pid, cid] = sel.split('|'); const raw = Store.get('plans', pid); const p = upgradePlan(Object.assign({}, raw)); p.id = pid; const city = p.cities.find(c => c.id === cid);
-  const sks = city.skills; const n = sks.find(k => k.n === state.rdSkill) ? state.rdSkill : (sks[0] || {}).n; state.rdSkill = n;
-  if (!n) return `<div class="toolbar"><select onchange="state.rdSel=this.value;render()">${opts.map(o => `<option value="${o[0]}" ${o[0] === sel ? 'selected' : ''}>${esc(o[1])}</option>`).join('')}</select></div>` + emptyBox(tx('لا توجد مهارات في هذه المدينة','No skills in this city'), '');
-  const sk = sks.find(k => k.n === n); const key = pid + '__' + cid + '__' + n; const saved = Store.get('readiness', key) || { items: {} };
-  if (!state.rdraft || state.rdraft.key !== key) state.rdraft = { key, items: JSON.parse(JSON.stringify(saved.items || {})), dirty: false };
-  const doc = tmplDoc(n); const cats = new Set(p.cats || ALL_CATS);
-  const rows = IL[n].items.map((it, idx) => ({ it, idx, r: ruleFor(n, idx, doc) })).filter(x => x.r.inc && cats.has(x.it[0])).map(x => Object.assign(x, { q: calcQty(x.r, n0(sk.c), n0(sk.e)) })).filter(x => x.q > 0);
-  let full = 0, part = 0; rows.forEach(x => { const a = n0((state.rdraft.items[x.idx] || {}).a); if (a >= x.q) full++; else if (a > 0) part++; });
-  const pct = rows.length ? Math.round(full / rows.length * 100) : 0;
-  return `<div class="toolbar"><select onchange="state.rdSel=this.value;state.rdraft=null;render()">${opts.map(o => `<option value="${o[0]}" ${o[0] === sel ? 'selected' : ''}>${esc(o[1])}</option>`).join('')}</select>
-    <select onchange="state.rdSkill=this.value;state.rdraft=null;render()">${sks.map(k => `<option value="${k.n}" ${k.n === n ? 'selected' : ''}>${k.n} — ${esc(skName(skill(k.n)))} (${k.c} ${tx('متسابق','comp.')})</option>`).join('')}</select>
-    ${Store.canWrite ? `<button class="btn" id="r-save" ${state.rdraft.dirty ? '' : 'disabled'} onclick="saveReady()">${tx('حفظ','Save')}</button>` : ''}</div>
-  <div class="grid g3" style="margin-bottom:14px"><div class="card"><div class="stat">${pct}%</div><div class="stat-l">${tx('بنود متوفرة بالكامل','Items fully available')}</div><div class="prog" style="margin-top:8px"><i style="width:${pct}%"></i></div></div><div class="card"><div class="stat" style="color:var(--amber)">${part}</div><div class="stat-l">${tx('متوفرة جزئيًا','Partly available')}</div></div><div class="card"><div class="stat" style="color:var(--red)">${rows.length - full - part}</div><div class="stat-l">${tx('غير متوفرة','Not available')}</div></div></div>
-  <div class="tbl-wrap" style="max-height:620px"><table><thead><tr><th>${tx('البند','Item')}</th><th>${tx('الفئة','Category')}</th><th>${tx('المطلوب','Required')}</th><th>${tx('المتاح لدى الجهة','Available at host')}</th><th>${tx('المطلوب توفيره','To provide')}</th><th>${tx('المسؤول','Owner')}</th><th>${tx('موعد الاستكمال','Due')}</th></tr></thead><tbody>
-  ${rows.map(x => { const d = state.rdraft.items[x.idx] || {}; const dis = Store.canWrite ? '' : 'disabled'; return `<tr><td class="ltr">${esc(x.it[2])}</td><td>${esc(catName(x.it[0]))}</td><td><b>${num(x.q)}</b></td><td><input class="sel-status" style="width:70px" type="number" min="0" value="${esc(d.a ?? '')}" ${dis} onchange="rSet(${x.idx},'a',this.value===''?'':+this.value)"></td><td>${num(Math.max(0, x.q - n0(d.a)))}</td><td><input class="sel-status" style="width:120px" value="${esc(d.o || '')}" ${dis} onchange="rSet(${x.idx},'o',this.value)"></td><td><input class="sel-status" type="date" value="${esc(d.d || '')}" ${dis} onchange="rSet(${x.idx},'d',this.value)"></td></tr>`; }).join('')}
-  </tbody></table></div>
-  <div class="note">${tx('الكميات المطلوبة محسوبة من القالب الوطني وعدد المتسابقين والخبراء في الخطة، ومقتصرة على أنواع التجهيزات المختارة في الخطة.','Required quantities come from the national template and the plan\'s competitor and expert numbers, limited to the equipment types selected in the plan.')}</div>`;
-}
-function rSet(idx, k, v) { const d = state.rdraft; d.items[idx] = Object.assign({}, d.items[idx] || {}, { [k]: v }); d.dirty = true; if (k === 'a') render(); else { const b = $('#r-save'); if (b) b.disabled = false; } }
-async function saveReady() { const d = state.rdraft; const clean = {}; Object.entries(d.items).forEach(([k, v]) => { if (v.a !== '' && v.a != null || v.o || v.d) clean[k] = v; }); const [pid, cid, n] = d.key.split('__'); try { await Store.put('readiness', d.key, { plan: pid, city: cid, skill: n, items: clean }); d.dirty = false; toast(tx('تم الحفظ', 'Saved')); render(); } catch (e) {} }
 
 /* ===== منشئ خطة المسابقة ===== */
 function pPlans() {
@@ -1195,7 +1050,6 @@ function bCities() {
 function addSkill(cid) { const v = $('#add-' + cid).value; if (!v) return; cityOf(cid).skills.push({ n: v, c: 1, e: 1, hours: P().hours || 6, local: '' }); pmark(); render(); }
 async function removeCity(cid) { if (!(await confirmBox(tx('حذف هذه المدينة ومهاراتها من الخطة؟', 'Remove this city and its skills from the plan?')))) return; P().cities = P().cities.filter(c => c.id !== cid); pmark(); render(); }
 
-function toggleCat(c) { const s = new Set(P().cats || []); s.has(c) ? s.delete(c) : s.add(c); P().cats = ALL_CATS.filter(x => s.has(x)); pmark(); render(); }
 
 function bCost() {
   const p = P(); const R = computePlan(p);
@@ -1266,10 +1120,6 @@ async function saveFile(name, data) {
   const blob = data instanceof Blob ? data : new Blob([data]); const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); a.remove();
 }
 const fileBase = () => (P().name || 'plan').replace(/[\\/:*?"<>|]+/g, ' ').trim().slice(0, 80) || 'plan';
-async function exportHTML() {
-  const html = `<!DOCTYPE html><html lang="${L()}" dir="${L() === 'ar' ? 'rtl' : 'ltr'}"><head><meta charset="utf-8"><title>${esc(P().name)}</title><link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;600;700&display=swap" rel="stylesheet"><style>body{margin:0}${REP_CSS}@page{size:A4;margin:12mm}@media print{.rep .pg{padding:0}}</style></head><body><div class="rep">${buildReport(P(), computePlan(P()))}</div></body></html>`;
-  await saveFile(fileBase() + '.html', html);
-}
 async function exportPDF() {
   toast(tx('جارٍ إعداد ملف PDF…', 'Preparing PDF…'));
   try { await loadScript('assets/js/html2canvas.min.js'); await loadScript('assets/js/jspdf.umd.min.js'); }   /* round 50: local copies (same versions); the content policy blocks other hosts */
@@ -1364,12 +1214,6 @@ function bqSpec(it) {
   if (!/(\d\s?(gb|tb|g|w|wh|mm|cm|kg|v|hz|lm|inch|in|"|t|kw|l|bar|mp|k)\b)|\/|\d+\s?x\s?\d+/i.test(s)) return '';
   if (s.length > 90) s = s.slice(0, 90) + '…';
   return s + ' أو ما يعادله';
-}
-function bqSug(it, C, E) {
-  const p = parseQty(it[1]); if (!p) return 1;
-  if (p.who === 'comp') return p.g > 1 ? Math.ceil(C / p.g) * p.n : Math.ceil(p.n * C);
-  if (p.who === 'expert') return Math.ceil(E / Math.max(1, p.g)) * p.n;
-  return C > 0 ? Math.max(1, Math.ceil(p.n * C / REF_DEFAULT)) : 0;
 }
 function bqConsList(n) { const m = new Map(); (IL[n] ? IL[n].items : []).forEach(it => { if (bqClass(it) === 'cons') { const k = bqNorm(it[2]); if (!m.has(k)) m.set(k, { en: it[2].trim(), ar: AR[k] || '' }); } }); return [...m.values()]; }
 const r2 = x => Math.round(x * 100) / 100;
@@ -2192,7 +2036,7 @@ async function regSubmit(ev, kind, pub, id) { { const f0 = ev && ev.target, nm =
   return false;
 }
 function submitComp(ev, pub, id) { regSubmit(ev, 'comp', pub, id); return false; }
-function submitExp(ev, pub, id) { regSubmit(ev, 'exp', pub, id); return false; }
+function submitExp(ev, pub, id) {}
 window.addEventListener('hashchange', () => { if (!(location.hash || '').startsWith('#register')) state.regDone = null; });
 
 /* ===== متابعة المتسابقين ومراحلهم — 26 نوفمبر 2026 ===== */
@@ -2282,7 +2126,6 @@ function flowWS(n) {
 }
 async function wsAddS(n, st) { const d = wsDoc(n, st); const dt = document.getElementById('ws-d').value; const lb = document.getElementById('ws-l').value.trim(); d.sessions = (d.sessions || []).concat([{ id: rid(), date: dt, label: lb, open: false }]); d.sessions.sort((a, b) => (a.date || '').localeCompare(b.date || '')); await wsSave(n, st, d); render(); }
 async function wsDelS(n, st, i) { const d = wsDoc(n, st); d.sessions.splice(i, 1); await wsSave(n, st, d); render(); }
-async function wsToggle(n, st, i) { const d = wsDoc(n, st); d.sessions[i].open = !d.sessions[i].open; await wsSave(n, st, d); render(); }
 async function wsMark(n, st, cid, sid, v) { const d = wsDoc(n, st); d.att = Object.assign({}, d.att || {}); d.att[cid] = Object.assign({}, d.att[cid] || {}); if (v) d.att[cid][sid] = 1; else delete d.att[cid][sid]; await wsSave(n, st, d); render(); }
 function exAsk(cid, st) {
   modal(isAdminView() ? tx('منح استثناء من شرط الحضور', 'Grant an attendance exception') : tx('طلب استثناء من شرط الحضور', 'Request an attendance exception'), fld(tx('السبب', 'Reason'), '<textarea id="ex-n" placeholder="' + tx('مثال: عذر طبي موثق', 'e.g. documented medical excuse') + '"></textarea>', { full: 1 }),
@@ -2525,15 +2368,6 @@ pageHome = function () { const r = route(); if (r === 'track') return pageTrack(
 const _header1 = header;
 header = function (r) { let h = _header1(r); const on = r === 'track' ? ' class="on"' : ''; h = h.replace(/(<a [^>]*href="#register"[^>]*>[\s\S]*?<\/a>)/, `$1<a href="#track"${on}>${tx('متابعة الطلب', 'Track application')}</a>`); return h; };
 const _pagePortal1 = pagePortal;
-pagePortal = function (sub) {
-  if (ROLE.admin) return _pagePortal1(sub);
-  const sk = viewerSkills(); const allowed = ['flow', 'req', 'equipment'];
-  if (!sk.length) return `<div class="wrap" style="padding:40px 0">${emptyBox(tx('بوابة الإدارة لفريق الأمانة والخبراء المكلفين', 'For the Secretariat and assigned experts'), tx('إن كنت خبيراً معتمداً فادخل بالبريد المسجل لدى الأمانة.', 'Approved experts sign in with the email registered with the Secretariat.'))}</div>`;
-  if (!allowed.includes(sub)) sub = 'flow';
-  let h = _pagePortal1(sub);
-  h = h.replace(/<aside class="side">[\s\S]*?<\/aside>/, m => m.replace(/<a href="#portal-([a-z]+)"[^>]*>[\s\S]*?<\/a>/g, (a, k) => allowed.includes(k) ? a : ''));
-  return h;
-};
 
 /* ===== الجوائز والفرص — 26 نوفمبر 2026 ===== */
 (function () { const st = document.createElement('style'); st.textContent = `
@@ -2580,14 +2414,6 @@ function awardsHTML() {
     <div class="aw-path">${AW_PATH.map(x => `<div class="aw-step ${x[7]}"><span class="k">${x[0]}</span><h4>${esc(tx(x[1], x[2]))}</h4><div class="d">${esc(tx(x[3], x[4]))}</div>${x[5] ? awFoot(x) : ''}</div>`).join('')}</div>
     <div class="aw-grid">${AW_CARDS.map(x => `<div class="aw-card ${x[5] === 'big' ? 'big' : ''}"><div class="aw-ic">${x[0]}</div><div><h4>${esc(tx(x[1], x[2]))}</h4><p>${esc(tx(x[3], x[4]))}</p>${x[5] === 'medals' ? `<div class="medals"><span style="background:#d4a017">1</span><span style="background:#9aa3ad">2</span><span style="background:#b0703a">3</span></div>` : ''}</div></div>`).join('')}</div>
     <div class="aw-cta"><b>${tx('مهارتك قد تكون طريقك إلى المنتخب', 'Your skill could be your path to the national team')}</b><a class="btn" href="#register">${tx('سجّل الآن', 'Register now')}</a></div>
-  </div></section>`;
-}
-function awardsTeaser() {
-  return `<section class="blk" style="background:#f7f6fb;border-block:1px solid var(--line)"><div class="wrap aw-teaser">
-    <div><span class="eyebrow" style="color:#ea5b1f">${tx('الجوائز والفرص', 'Awards and opportunities')}</span><h2 class="t" style="margin-top:4px">${tx('تنافس محلياً، وتأهّل لتمثيل المملكة', 'Compete nationally, qualify to represent the Kingdom')}</h2>
-      <p class="lead">${tx('ميداليات، وتجهيز للمتسابق وتدريب مع خبير المهارة، وفرصة الانضمام للمنتخب في الكويت والهند واليابان.', 'Medals, equipment and expert training, plus a place on the national team competing in Kuwait, India and Japan.')}</p>
-      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px"><a class="btn" href="#register">${tx('سجّل الآن', 'Register now')}</a><a class="btn sec" href="#saudi" onclick="setTimeout(()=>{const e=document.getElementById('awards');e&&e.scrollIntoView({behavior:'smooth'})},120)">${tx('تفاصيل الجوائز', 'Award details')}</a></div></div>
-    <div class="chips">${[tx('الميداليات الثلاث', 'Three medals'), tx('تجهيز المتسابق', 'Competitor equipment'), tx('أفضل متسابق', 'Best Competitor'), tx('شهادة التميز', 'Certificate of Excellence'), tx('الكويت 2027', 'Kuwait 2027'), tx('الهند 2027', 'India 2027'), tx('اليابان 2028', 'Japan 2028')].map(c => `<span>${c}</span>`).join('')}</div>
   </div></section>`;
 }
 const _pageHome2 = pageHome;
@@ -2691,22 +2517,9 @@ const ptTrainees = n => trainees(n);
 
 /* ---------- البرنامج التدريبي ---------- */
 function trDoc(n) { return flowGet(`train__${n}`, { weeks: [], status: 'draft', hist: [] }); }
-async function trSave(n, d, keepStatus) { const b = JSON.parse(JSON.stringify(d)); delete b.id; if (!keepStatus && b.status === 'approved') { b.status = 'draft'; b.hist = (b.hist || []).concat([{ at: todayISO(), t: 'تعديل بعد الاعتماد — يلزم اعتماد جديد' }]); } else if (!keepStatus && b.status === 'pending') b.status = 'draft'; await Store.put('flow', `train__${n}`, b); render(); }
 const trItems = d => (d.weeks || []).flatMap(w => (w.items || []).map(it => Object.assign({ wk: w.id }, it)));
-async function trAddWeek(n) { const d = trDoc(n); d.weeks = (d.weeks || []).concat([{ id: rid(), title: '', from: '', items: [] }]); await trSave(n, d); }
-async function trDelWeek(n, wi) { if (!(await confirmBox(tx('حذف الأسبوع وتمارينه؟', 'Delete the week and its exercises?')))) return; const d = trDoc(n); d.weeks.splice(wi, 1); await trSave(n, d); }
-async function trSetW(n, wi, k, v) { const d = trDoc(n); d.weeks[wi][k] = v; await trSave(n, d); }
-async function trAddItem(n, wi) { const d = trDoc(n); d.weeks[wi].items = (d.weeks[wi].items || []).concat([{ id: rid(), title: '', sec: 0, hours: '', criteria: '' }]); await trSave(n, d); }
-async function trDelItem(n, wi, ii) { const d = trDoc(n); d.weeks[wi].items.splice(ii, 1); await trSave(n, d); }
-async function trSetI(n, wi, ii, k, v) { const d = trDoc(n); d.weeks[wi].items[ii][k] = v; await trSave(n, d); }
-async function trSubmit(n) { const d = trDoc(n); d.status = 'pending'; d.hist = (d.hist || []).concat([{ at: todayISO(), t: 'أُرسل للاعتماد' }]); await trSave(n, d, true); await auditLog(n, 'إرسال البرنامج التدريبي للاعتماد'); toast(tx('أُرسل للاعتماد', 'Sent for approval')); }
-async function trReturn(n) { const d = trDoc(n); d.status = 'draft'; await trSave(n, d, true); await auditLog(n, 'إعادة البرنامج التدريبي للخبير'); }
-async function trApprove(n) { if (!(await confirmBox(tx('اعتماد البرنامج التدريبي لهذه المهارة؟', 'Approve this skill\'s training programme?')))) return; const d = trDoc(n); d.status = 'approved'; d.approvedBy = 'الممثل الفني'; d.approvedAt = todayISO(); d.hist = (d.hist || []).concat([{ at: todayISO(), t: 'اعتماد الممثل الفني' }]); await trSave(n, d, true); await auditLog(n, 'اعتماد البرنامج التدريبي'); }
 
 /* ---------- تقدم المتسابقين ---------- */
-function grDoc(n) { return flowGet(`grade__${n}`, { g: {} }); }
-async function grSet(n, iid, cid, k, v) { const d = grDoc(n); d.g = d.g || {}; d.g[iid] = Object.assign({}, d.g[iid] || {}); d.g[iid][cid] = Object.assign({}, d.g[iid][cid] || {}, { [k]: k === 's' ? (v === '' ? '' : Math.max(0, Math.min(100, +v))) : v, at: todayISO() }); const b = Object.assign({}, d); delete b.id; await Store.put('flow', `grade__${n}`, b); render(); }
-function grAvg(d, items, cid) { const v = items.map(it => d.g && d.g[it.id] && d.g[it.id][cid] && d.g[it.id][cid].s).filter(x => x !== undefined && x !== ''); return v.length ? v.reduce((a, b) => a + +b, 0) / v.length : null; }
 
 /* ---------- الإعلانات ---------- */
 function annDoc(n) { return flowGet(`ann__${n}`, { list: [] }); }
@@ -2798,15 +2611,6 @@ async function tfUpload(n, st) {
   const d = cutDoc(n, st); d.file = info; await cutSave(n, st, d); await auditLog(n, `رفع ملف ${stgName(st)}`); render();
 }
 /* صلاحيات الخبير في البوابة */
-pagePortal = function (sub) {
-  if (ROLE.admin && !state.asExpert) return _pagePortal1(sub);
-  const sk = viewerSkills(); const allowed = ['xhome', 'flow', 'train', 'progress', 'announce', 'req', 'equipment'];
-  if (!sk.length) return `<div class="wrap" style="padding:40px 0">${emptyBox(tx('بوابة الإدارة لفريق الأمانة والخبراء المكلفين', 'For the Secretariat and assigned experts'), tx('إن كنت خبيراً معتمداً فادخل بالبريد المسجل لدى الأمانة.', 'Approved experts sign in with the email registered with the Secretariat.'))}</div>`;
-  if (!allowed.includes(sub)) sub = 'xhome';
-  let h = _pagePortal1(sub);
-  h = h.replace(/<aside class="side">[\s\S]*?<\/aside>/, m => m.replace(/<a href="#portal-([a-z]+)"[^>]*>[\s\S]*?<\/a>/g, (a, k) => allowed.includes(k) ? a : ''));
-  return h;
-};
 
 /* ===== شاشات الخبير — النسخة المعتمدة (4 شاشات) وشريط المعاينة — 27 نوفمبر 2026 ===== */
 const X_PAGES = ['xhome', 'xcomps', 'xstages', 'xtrain'];
@@ -2856,15 +2660,6 @@ const _header3 = header;
 header = function (r) { return pvBar() + _header3(r); };
 
 /* ---------- صلاحيات القائمة الجانبية ---------- */
-pagePortal = function (sub) {
-  const expView = !ROLE.admin || state.asExpert;
-  if (!expView) { if (X_PAGES.includes(sub)) sub = 'overview'; let h = _pagePortal1(sub); return h.replace(/<aside class="side">[\s\S]*?<\/aside>/, m => m.replace(/<a href="#portal-([a-z]+)"[^>]*>[\s\S]*?<\/a>/g, (a, k) => X_PAGES.includes(k) ? '' : a)); }
-  const sk = viewerSkills(); const allowed = X_PAGES.concat(['req', 'equipment']);
-  if (!sk.length) return `<div class="wrap" style="padding:40px 0">${emptyBox(tx('بوابة الإدارة لفريق الأمانة والخبراء المكلفين', 'For the Secretariat and assigned experts'), tx('إن كنت خبيراً معتمداً فادخل بالبريد المسجل لدى الأمانة.', 'Approved experts sign in with the email registered with the Secretariat.'))}</div>`;
-  if (!allowed.includes(sub)) sub = 'xhome';
-  let h = _pagePortal1(sub);
-  return h.replace(/<aside class="side">[\s\S]*?<\/aside>/, m => m.replace(/<a href="#portal-([a-z]+)"[^>]*>[\s\S]*?<\/a>/g, (a, k) => X_PAGES.includes(k) ? a : ''));
-};
 function xHead(title, sub) {
   const sk = viewerSkills(); if (!sk.length) return null;
   if (!state.flowSkill || !sk.includes(state.flowSkill)) state.flowSkill = sk[0];
@@ -3136,12 +2931,9 @@ async function wkPublish(n, st, i) {
 }
 async function wkUnpub(n, st, i) { const W = wkDoc(n, st); W.list[i].status = 'draft'; await wkSave(n, st, W); const d = wsDoc(n, st); d.sessions = (d.sessions || []).filter(x => x.wid !== W.list[i].id); await wsSave(n, st, d); render(); }
 async function wkDel(n, st, i) { if (!(await confirmBox(tx('حذف الورشة؟', 'Delete the workshop?')))) return; const W = wkDoc(n, st); const id = W.list[i].id; W.list.splice(i, 1); await wkSave(n, st, W); const d = wsDoc(n, st); d.sessions = (d.sessions || []).filter(x => x.wid !== id); await wsSave(n, st, d); render(); }
-async function wsToggleId(n, st, sid) { const d = wsDoc(n, st); const x = (d.sessions || []).find(s => s.id === sid); if (x) x.open = !x.open; await wsSave(n, st, d); render(); }
 /* ج. الاختبار المعرفي */
 async function xlsxLib() { if (window.XLSX) return window.XLSX; try { await loadScript('assets/js/xlsx.full.min.js'); } catch (e) {} return window.XLSX || null; }
 const ANS = { 'أ': 'a', 'ا': 'a', 'a': 'a', 'A': 'a', '1': 'a', 'ب': 'b', 'b': 'b', 'B': 'b', '2': 'b', 'ج': 'c', 'c': 'c', 'C': 'c', '3': 'c' };
-async function ktSet(n, i, k, v) { const d = ktDoc(n); if (i < 0) d[k] = v; else d.questions[i][k] = v; await ktSave(n, d); render(); }
-async function ktUnpub(n) { const d = ktDoc(n); d.status = 'draft'; await ktSave(n, d); render(); }
 function cutUI(n, st) { const prev = state.flowTest; state.flowTest = st; let h = _flowTests1(n); state.flowTest = prev; return h.replace(/^\s*<div class="toolbar">[\s\S]*?<\/div>/, ''); }
 /* د. الاختبار العملي */
 async function prUpload(n) { const f = document.getElementById('pr-f').files[0]; if (!f) { toast(tx('اختر الملف', 'Choose the file')); return; } if (!/\.(zip|rar|7z)$/i.test(f.name)) { toast(tx('ملف مضغوط فقط', 'Compressed file only')); return; } try { const d = prDoc(n); d.file = await upAsset(f); await prSave(n, d); await auditLog(n, 'رفع ملف الاختبار العملي'); render(); } catch (e) { toast(tx('تعذّر رفع الملف', 'Upload failed')); } }
@@ -3671,7 +3463,6 @@ const finPct = (d, cid) => schScore(d.scheme || [], (d.marks || {})[cid] || {});
 function compFinal(c) { return compMeasure(c); const n = c.skill, d = finDoc(n); if (!c.activated || (!d.from && d.status !== 'approved')) return ''; const pass = +trSetG().finPass || 75; const p = finPct(d, c.id);
   return `<div class="card" style="margin-top:16px"><h3>${tx('التقييم النهائي', 'Final evaluation')}</h3>${d.status === 'approved' && p != null ? `<div class="conn ${p >= pass ? 'b-green' : 'b-red'}">${tx(`درجتك ${p}%`, `Your score: ${p}%`)} — ${p >= pass ? tx('بلغت المستوى المستهدف (700).', 'You reached the target (700).') : tx(`لم تبلغ المستوى المستهدف (${pass}%).`, `Below the target (${pass}%).`)}</div>` : `<p>${tx('الموعد:', 'Date:')} ${d.from ? fmtDate(d.from) : '—'} · ${Math.max(2, +d.days || 2)} ${tx('أيام', 'days')}${d.comp ? ' · ' + esc(d.comp) : ''}</p>`}</div>`; }
 const _pageTrack3 = pageTrack;
-pageTrack = function () { let h = _pageTrack3(); let c = null; if (ROLE.admin && state.asComp) c = Store.get('competitors', state.asComp); else { const q = state.track || {}; if (q.done) c = trackFind(q.email, q.last4); } if (c && c.activated && state.ktRun !== c.id) { const ex = compTraining(c) + compFinal(c); const k = h.lastIndexOf('</div></section>'); if (k > 0) h = h.slice(0, k) + ex + h.slice(k); } return h; };
 /* ملخص الرئيسية: مهام التقييم */
 const _xTasks3 = xTasks;
 xTasks = function (n) { const T = _xTasks3(n).filter(t => t[1] !== 'train'); const tr = trDoc(n); const Tn = trainees(n); if (Tn.length && !trItems(tr).length) T.push([tx('أنشئ البرنامج التدريبي من المسودة الجاهزة وأرسله للاعتماد', 'Build the training programme'), 'train']); const recs = Store.list('flow').filter(x => String(x.id).startsWith(`trs__${n}__`)); const w = recs.filter(r => ((r.file && !String(r.id).includes('__lab')) || (r.ev && r.ev.file)) && r.score == null).length + recs.filter(r => r.joinedAt && !r.confirmed).length; if (w) T.push([tx(`بنود تدريب بانتظار تقييمك أو تأكيدك: ${w}`, `Training items awaiting you: ${w}`), 'trscore']); return T; };
@@ -3769,7 +3560,6 @@ compTraining = function (c) { return _compTraining1(c).replace(/accept="image\/\
 const _grOpen1 = grOpen;
 grOpen = function (n, cid, iid) { _grOpen1(n, cid, iid); const it = trItems(trDoc(n)).find(x => x.id === iid); const r = trsGet(n, cid, iid) || {}; document.querySelectorAll('.gr-a').forEach(e => { const a = e.dataset.a; const inp = document.createElement('input'); inp.className = 'sel-status gr-n'; inp.dataset.a = a; inp.placeholder = tx('ملاحظة', 'Note'); inp.style.cssText = 'width:100%;margin-top:4px'; inp.value = ((r.anotes || {})[a]) || ''; e.closest('.xl').appendChild(inp); e.closest('.xl').style.flexWrap = 'wrap'; }); };
 const _grSave1 = grSave;
-grSave = async function (n, cid, iid) { const an = {}; document.querySelectorAll('.gr-n').forEach(e => { if (e.value.trim()) an[e.dataset.a] = e.value.trim(); }); await _grSave1(n, cid, iid); await trsPut(n, cid, iid, { anotes: an }); render(); };
 /* إتاحة بيانات الجواز للمتسابق (الممثل الفني) — في لوحة ساعات التدريب */
 async function cppToggle(cid, on) { await Store.put('flow', `cpp__${cid}`, { on }); await auditLog((Store.get('competitors', cid) || {}).skill || '—', `${on ? 'إتاحة' : 'إيقاف'} بيانات الجواز للمتسابق`); render(); }
 const _pTrDash1 = pTrDash;
@@ -3821,7 +3611,6 @@ async function teamSign(ev, who) { if (!(await confirmBox(who === 'td' ? tx('ا�
 async function teamReopen(ev) { if (!(await confirmBox(tx('إعادة فتح القائمة يلغي الاعتماد. متابعة؟', 'Reopening clears the approval. Continue?')))) return; const d = teamDoc(ev); d.td = null; d.od = null; await teamSave(ev, d); await auditLog('—', `إعادة فتح قائمة المنتخب (${ev})`); render(); }
 /* بطاقة الاختيار في حساب المتسابق */
 const _meHome1 = meHome;
-meHome = function (c) { const picks = evList().filter(e => { const d = teamDoc(e.id); return teamFinal(d) && ((d.sel || {})[c.skill] || []).includes(c.id); }); const card = picks.map(e => `<div class="card" style="margin-bottom:16px;background:linear-gradient(135deg,#2b1e6e,#1a1147);color:#fff;border:0"><h3 style="color:#fff;margin:0 0 6px">${tx('تم اختيارك لمنتخب المهارات السعودية', 'You have been selected for the Saudi Skills national team')}</h3><p style="margin:0;color:#d9d4f3">${esc(tx(e.ar, e.en))} · ${esc(evWhen(e))}</p></div>`).join(''); return card + _meHome1(c); };
 /* إعداد إيميل الممثل الرسمي (لاحقاً) في مهام الخبراء */
 const _pXTasksAdm1 = pXTasksAdm;
 pXTasksAdm = function () { const h = _pXTasksAdm1(); if (!isAdminView()) return h; const r = Store.get('flow', 'roles') || {}; return h + `<div class="card" style="margin-top:16px"><h3>${tx('الممثل الرسمي', 'Official Delegate')}</h3><p class="stat-l">${tx('عند إدخال إيميله يدخل البوابة بصلاحياته: فتح التسجيل وإغلاقه، والخطط والتجهيزات، وقائمة المنتخب.', 'Once their email is set, they receive their permissions.')}</p><div class="toolbar"><input id="od-e" class="sel-status" dir="ltr" style="min-width:260px" type="email" placeholder="email@example.com" value="${esc(r.odEmail || '')}"><button class="btn sec" onclick="odSave()">${tx('حفظ', 'Save')}</button></div></div>`; };
@@ -3910,7 +3699,7 @@ function expChange(n) {
 async function expChangeGo(n) {
   const sel = (document.getElementById('ec-s') || {}).value, nm = document.getElementById('ec-n').value.trim(), ph = document.getElementById('ec-p').value.trim(), em = document.getElementById('ec-e').value.trim();
   if (!sel && !nm) { toast(tx('اختر خبيراً أو أدخل اسمه', 'Choose or enter an expert')); return; }
-  const prev = Store.list('experts').filter(e => e.skill === n && e.status === 'approved'); for (const e of prev) { if (e.id === sel) continue; const r = Object.assign({}, e, { status: 'former', formerAt: todayISO() }); delete r.id; await Store.put('experts', e.id, r); }
+  const prev = Store.list('experts').filter(e => e.skill === n && e.status === 'approved'); for (const e of prev) { if (e.id === sel) continue; const r = Object.assign({}, e, { status: 'reserve', full: true, formerAt: todayISO() }); delete r.id; await Store.put('experts', e.id, r); }   /* round 61: as in the expert file, the previous main expert becomes secondary */
   let id = sel; if (sel) { const e = Store.get('experts', sel); const r = Object.assign({}, e, { status: 'approved' }); delete r.id; await Store.put('experts', sel, r); } else { id = rid(); await Store.put('experts', id, { nameAr: nm, phone: ph, email: em, skill: n, status: 'approved', role: 'expert', manual: true, createdAt: todayISO() }); }
   /* round 50: a new expert starts from a clean profile built from his own record (as in xaPromoteGo); the previous expert's details never carry over */
   const e = Store.get('experts', id) || { nameAr: nm, phone: ph, email: em }; const same = prev.some(x => x.id === id);
@@ -4322,14 +4111,6 @@ pCompetitors = function () {
 };
 
 /* ---------- 4. التدريب والتقييم ---------- */
-function admTraining() {
-  const T = admTabs('training', [['hours', 'ساعات التدريب', 'Training hours'], ['prog', 'البرامج التدريبية', 'Programmes']]);
-  let body = '';
-  if (T.cur === 'hours') { state.trNoSet = true; body = stripPh(pTrDash()); state.trNoSet = false; }
-  else { const n = state.trSel || '05'; state.flowSkill = n; const sel = `<div class="toolbar"><select class="sel-status" onchange="state.trSel=this.value;state.trD={};state.finD={};render()">${allSk().map(s => { const st = T.cur === 'prog' ? trDoc(s.n).status : finDoc(s.n).status; const lb = st === 'approved' ? ' ✓' : st === 'pending' ? ' ●' : ''; return `<option value="${s.n}" ${n === s.n ? 'selected' : ''}>${s.n} — ${esc(skName(s))}${lb}</option>`; }).join('')}</select><span class="stat-l">${tx('● بانتظار الاعتماد · ✓ معتمد', '● pending · ✓ approved')}</span></div>`;
-    if (T.cur === 'prog') { state.trRO = true; try { body = sel + pTrain(); } finally { state.trRO = false; } } }
-  return admHead(tx('التدريب والتقييم', 'Training & evaluation'), tx('ساعات التدريب الفعلية، والبرامج التدريبية واعتمادها، والتقييم النهائي ونتائجه.', 'Hours, programmes and final evaluation.')) + T.html + body;
-}
 /* ---------- 5. المسابقة الوطنية ---------- */
 function admNational() {
   /* round 60: the national template, the bills of quantities and the preparation delegation in one tab */
@@ -4372,15 +4153,12 @@ function admEqHub() {
     return `<tr><td><b>${n}</b> ${skCell(s)}</td><td>${esc(ex || '—')}</td>
       <td><a href="javascript:void 0" onclick="eqOpenTpl('${n}')">${bqBadge(t.status)}</a></td>
       <td>${B.length ? B.map(r => `<a href="javascript:void 0" onclick="eqOpenBq('${r.key}')" style="display:inline-block;margin:2px 0">${esc(r.city.name || '—')} ${bqBadge(r.doc.status)}</a>`).join('<br>') : `<span class="stat-l">${tx('لا توجد في الخطط', 'Not in any plan')}</span>`}</td>
-      <td><label class="chk" style="gap:6px"><input type="checkbox" style="width:18px;height:18px" ${p.open ? 'checked' : ''} onchange="prepSet('${n}','open',this.checked)"> ${pst(p)}</label>${p.status === 'pending' ? ` <button class="btn sm" onclick="prepDecide('${n}',true)">${tx('اعتماد', 'Approve')}</button> <button class="btn sec sm" onclick="prepDecide('${n}',false)">${tx('إعادة', 'Return')}</button>` : ''}</td>
+      <td><label class="chk" style="gap:6px"><input type="checkbox" style="width:18px;height:18px" ${p.open ? 'checked' : ''} onchange="prepSet('${n}','open',this.checked)"> ${pst(p)}</label><input type="date" aria-label="${tx('تاريخ الفتح', 'Opens on')}" title="${tx('تاريخ الفتح', 'Opens on')}" style="margin-top:6px;max-width:150px" value="${esc(p.from || '')}" onchange="prepSet('${n}','from',this.value)">${p.status === 'pending' ? ` <button class="btn sec sm" onclick="state.asExpert=null;state.flowSkill='${n}';location.hash='#portal-xprep'">${tx('مراجعة', 'Review')}</button> <button class="btn sm" onclick="prepDecide('${n}',true)">${tx('اعتماد', 'Approve')}</button> <button class="btn sec sm" onclick="prepDecide('${n}',false)">${tx('إعادة', 'Return')}</button>` : ''}</td>
       <td>${openAll ? `<span class="badge b-green">${tx('مفتوح للخبراء', 'Open to experts')}</span>` : `<button class="btn sm" onclick="eqAssign('${n}')">${tx('إسناد وفتح', 'Delegate and open')}</button>`}</td></tr>`;
   }).join('');
   return `<div class="card"><p class="stat-l">${tx('لكل مهارة: القالب الوطني وجداول كميات المدن والاستعداد للمسابقة الوطنية. «إسناد وفتح» يفتحها كلها لخبراء المهارة، والضغط على أي حالة يفتح الجدول أسفل الصفحة.', 'Per skill: national template, bills of quantities and preparation. «Delegate and open» opens all three to the skill\'s experts; click a status to open its table below.')}</p>
     <div class="tbl-wrap"><table class="bq-tbl"><thead><tr><th>${tx('المهارة', 'Skill')}</th><th>${tx('الخبير الرئيس', 'Main expert')}</th><th>${tx('القالب الوطني', 'National template')}</th><th>${tx('جداول الكميات', 'Bills of quantities')}</th><th>${tx('الاستعداد للمسابقة الوطنية', 'National competition preparation')}</th><th></th></tr></thead><tbody>${rows}</tbody></table></div></div>
     ${state.tplOpen ? tEditor(state.tplOpen) : ''}${state.reqKey ? bqEditor(state.reqKey) : ''}`;
-}
-function admPrepPart() {
-  return `<div class="card"><p class="stat-l">${tx('تظهر شاشة الاستعداد للخبير من تاريخ الفتح، وتختفي عند إلغاء الإسناد.', 'Visible to the expert from the opening date.')}</p><div class="tbl-wrap"><table class="bq-tbl"><thead><tr><th>${tx('المهارة', 'Skill')}</th><th>${tx('الإسناد', 'Delegated')}</th><th>${tx('تاريخ الفتح', 'Opens on')}</th><th>${tx('الحالة', 'Status')}</th></tr></thead><tbody>${allSk().map(s => { const p = prepDoc(s.n); return `<tr><td>${s.n} ${skCell(s)}</td><td><input type="checkbox" style="width:18px;height:18px" ${p.open ? 'checked' : ''} onchange="prepSet('${s.n}','open',this.checked)"></td><td><input type="date" value="${esc(p.from || '')}" onchange="prepSet('${s.n}','from',this.value)"></td><td>${p.status === 'approved' ? `<span class="badge b-green">${tx('معتمد', 'Approved')}</span>` : p.status === 'pending' ? `<span class="badge b-amber">${tx('بانتظار اعتمادك', 'Awaiting you')}</span> <button class="btn sm" onclick="state.asExpert=null;state.flowSkill='${s.n}';location.hash='#portal-xprep'">${tx('مراجعة', 'Review')}</button> <button class="btn sm" onclick="prepDecide('${s.n}',true)">${tx('اعتماد', 'Approve')}</button> <button class="btn sec sm" onclick="prepDecide('${s.n}',false)">${tx('إعادة', 'Return')}</button>` : p.open ? `<span class="badge">${tx('مسودة', 'Draft')}</span>` : '—'}</td></tr>`; }).join('')}</tbody></table></div></div>`;
 }
 /* ---------- 6. المشاركات (وفيها قائمة المنتخب) ---------- */
 const DL_DEF = { asia27: [{ t: 'إغلاق التسجيل الأولي', te: 'Preliminary registration closes', date: '2026-12-19' }, { t: 'التحقق من الشروط العمرية للمتسابقين المرشحين', te: 'Age check of the nominated competitors', date: '2026-12-19' }] };   /* round 50: te = English label */
@@ -4392,7 +4170,6 @@ const teamFinal2 = d => !!d.td;
 function candScores(n, cid) { const h = compHours(n, cid); return { tr: h.avg, fp: null, fin: null, at: null }; }
 function compMeasure(c) { return ''; }
 const evSkills = ev => (typeof EV_SK === 'object' && EV_SK[ev]) ? EV_SK[ev].filter(r => r.k).map(r => r.k) : ((Store.get('flow', 'evskills') || {})[ev] || []);
-function evSkEdit(ev) { state.evSkTmp = evSkills(ev).slice(); evSkRender(ev); }
 function evSkRender(ev) { const E = evList().find(e => e.id === ev); modal(tx('مهارات المسابقة المعتمدة', 'Approved competition skills') + ' — ' + esc(tx(E.ar, E.en)), `<p class="stat-l">${tx('المهارات المدرجة رسمياً في هذه المسابقة. يظهر تنبيه عند اختيار مهارة غير مدرجة.', 'A warning appears when a skill outside this list is chosen.')}</p><div class="toolbar" style="flex-wrap:wrap">${allSk().map(s => `<label class="chip ${state.evSkTmp.includes(s.n) ? 'on' : ''}" style="cursor:pointer" onclick="event.preventDefault();state.evSkTmp=state.evSkTmp.includes('${s.n}')?state.evSkTmp.filter(x=>x!=='${s.n}'):state.evSkTmp.concat(['${s.n}']);evSkRender('${ev}')">${s.n}</label>`).join('')}</div>`, `<button class="btn sec" onclick="closeModal()">${tx('إلغاء', 'Cancel')}</button><button class="btn" onclick="evSkSave('${ev}')">${tx('حفظ', 'Save')}</button>`); }
 async function evSkSave(ev) { const d = Object.assign({}, Store.get('flow', 'evskills') || {}); delete d.id; d[ev] = state.evSkTmp.slice().sort(); closeModal(); await Store.put('flow', 'evskills', d); render(); }
 async function partSk(ev, n, on) { const L0 = evSkills(ev); if (on && L0.length && !L0.includes(n) && !(await confirmBox(tx(`المهارة ${n} غير مدرجة في قائمة مهارات هذه المسابقة. متابعة؟`, `Skill ${n} is not on this competition's list. Continue?`)))) { render(); return; } const d = partDoc(ev); d.skills[n] = Object.assign({ status: 'initial', sel: [] }, d.skills[n] || {}, { on }); await partSave(ev, d); render(); }
@@ -4483,12 +4260,12 @@ async function skSetSave(L, note) { await Store.put('flow', 'skset', { list: L, 
 function admSettings() {
   const T = admTabs('settings', [['reg', 'التسجيل والعداد', 'Registration & countdown'], ['train', 'إعدادات التدريب', 'Training settings'], ['roles', 'المستخدمون والأدوار', 'Users & roles'], ['tpl', 'القوالب', 'Templates'], ['log', 'سجل القرارات', 'Decision log']]);
   const r = Store.get('flow', 'roles') || {};
-  const body = T.cur === 'reg' ? stripPh(pRegCtl()) : T.cur === 'train' ? trSetCard() : T.cur === 'roles' ? `<div class="card"><h3>${tx('الممثل الرسمي', 'Official Delegate')}</h3><p class="stat-l">${tx('مدير نظام بكل الصلاحيات. يدخل بإيميله بعد حفظه.', 'Full system administrator; signs in with this email.')}</p><div class="toolbar"><input id="od-e" class="sel-status" dir="ltr" style="min-width:260px" type="email" placeholder="email@example.com" value="${esc(r.odEmail || '')}"><button class="btn sec" onclick="odSave()">${tx('حفظ', 'Save')}</button></div></div><div class="card" style="margin-top:16px"><h3>${tx('الخبراء', 'Experts')}</h3><p class="stat-l">${tx('يدخل كل خبير بالإيميل المسجّل له في تبويب «الخبراء ← المعتمدون».', 'Experts sign in with the email in Experts → Approved.')}</p><a class="btn sec" href="#portal-experts" onclick="state.admTab=Object.assign(state.admTab||{},{experts:'ok'})">${tx('الخبراء المعتمدون', 'Approved experts')}</a></div>`
+  const body = T.cur === 'reg' ? stripPh(pRegCtl()) : T.cur === 'train' ? trSetCard() : T.cur === 'roles' ? `<div class="card"><h3>${tx('الممثل الرسمي', 'Official Delegate')}</h3><p class="stat-l">${tx('مدير نظام بكل الصلاحيات. يدخل بإيميله بعد حفظه.', 'Full system administrator; signs in with this email.')}</p><div class="toolbar"><input id="od-e" class="sel-status" dir="ltr" style="min-width:260px" type="email" placeholder="email@example.com" value="${esc(r.odEmail || '')}"><button class="btn sec" onclick="odSave()">${tx('حفظ', 'Save')}</button></div></div><div class="card" style="margin-top:16px"><h3>${tx('الخبراء', 'Experts')}</h3><p class="stat-l">${tx('يدخل كل خبير بالبريد المسجّل في ملف الخبير، وتُدار حساباته من ملف الخبير في صفحة «الخبراء».', 'Experts sign in with the email in their expert file, managed from the Experts page.')}</p><a class="btn sec" href="#portal-experts">${tx('الخبراء', 'Experts')}</a></div>`
     : T.cur === 'tpl' ? `<div class="card"><h3>${tx('قالب السيرة الذاتية للخبراء', 'Expert CV template')}</h3>${(Store.get('flow', 'tpl_cv') || {}).file ? `<div class="xl"><span>📄 ${fileLink(Store.get('flow', 'tpl_cv').file)}</span></div>` : `<p class="stat-l">${tx('لم يُرفع القالب بعد.', 'No template yet.')}</p>`}<div class="toolbar"><input type="file" id="tplcv-f" accept=".doc,.docx"><button class="btn sec" onclick="tplCvUp()">${tx('رفع القالب', 'Upload template')}</button></div></div>`
     : flowLog(allSk().map(s => s.n).concat(['—']));
   return admHead(tx('الإعدادات', 'Settings'), tx('التسجيل ومواعيد العداد، وإعدادات التدريب، والأدوار، والقوالب، وسجل القرارات.', 'Registration, training settings, roles, templates and log.')) + T.html + body;
 }
-var ADM_PAGES = { training: admTraining, national: admNational, parts: admParts, files: admFiles, settings: admSettings, xfiles: pXFiles, xboq: pXBoq };
+var ADM_PAGES = { national: admNational, parts: admParts, files: admFiles, settings: admSettings, xfiles: pXFiles, xboq: pXBoq };
 /* إخفاء زر البيانات التجريبية من الصفحات الأصلية */
 const _pPlansO = pPlans; pPlans = function () { return _pPlansO().replace(/<button[^>]*(seedDemo|clearDemo)\(\)[^>]*>[\s\S]*?<\/button>/g, ''); };
 /* ===== مهارات كل مسابقة من ملفاتها الرسمية (آسيا دلهي 2027، الخليج الكويت 2027)، وفئات الناشئين — 27 نوفمبر 2026 ===== */
@@ -4553,48 +4330,11 @@ pExperts = function () { let h = _pExpertsJ(); if ((state.admTab || {}).experts 
 
 /* ===== بطاقة المهارة في نموذج الخبير، وتسجيل الخبير لمتسابقين (حد 4) — 30 نوفمبر 2026 ===== */
 const _expFields1 = expFields;
-expFields = function (e) { let h = _expFields1(e); if (route() !== 'register') return h;
-  h = h.replace('<select name="skill" required>', '<select name="skill" required onchange="expSkInfo(this)">');
-  return h.replace(/(<select name="role">[\s\S]*?<\/select><\/div>)/, `$1<div class="full" id="skill-info-x" data-k="${esc(e.skill || '')}">${e.skill ? skillInfoHTML(e.skill) : ''}</div>`); };
 function expSkInfo(sel) { const b = document.getElementById('skill-info-x'); if (!b || b.dataset.k === sel.value) return; b.dataset.k = sel.value; b.innerHTML = sel.value ? skillInfoHTML(sel.value) : ''; }
 const NOM_MAX = 4;
 const NOM_REL = [['student', 'طالب لديه', 'Their student'], ['colleague', 'زميل في الجهة', 'Colleague at the organisation'], ['none', 'لا توجد صلة', 'No relation']];
-const nomList = n => Store.list('competitors').filter(c => c.source === 'expert' && c.skill === n);
 const nomBadge = c => c.source === 'expert' ? ` <span class="badge b-gold" title="${esc(lbl(NOM_REL, c.nomRel) || '')}">${tx('مرشح من الخبير', 'Expert-nominated')}</span>` : '';
-function nomOpen(n) { const used = nomList(n).length; if (used >= NOM_MAX) { toast(tx('بلغت الحد الأقصى: أربعة متسابقين', 'Limit reached: four competitors')); return; }
-  modal(tx('تسجيل متسابق', 'Register a competitor'), `<div class="form">
-    ${fld(tx('الاسم', 'Name'), '<input id="nm-n">', { req: 1, full: 1 })}
-    ${fld(tx('رقم الجوال', 'Mobile'), '<input id="nm-p" dir="ltr" placeholder="05XXXXXXXX">', { req: 1 })}
-    ${fld(tx('البريد الإلكتروني', 'Email'), '<input id="nm-e" type="email" dir="ltr">', { req: 1 })}
-    ${fld(tx('تاريخ الميلاد', 'Date of birth'), '<input id="nm-b" type="date">', { req: 1 })}
-    ${fld(tx('صلة المتسابق بك', 'Relationship to you'), `<select id="nm-r"><option value="">—</option>${NOM_REL.map(o => `<option value="${o[0]}">${tx(o[1], o[2])}</option>`).join('')}</select>`, { req: 1 })}
-    <label class="chk full"><input type="checkbox" id="nm-s"> ${tx('المتسابق سعودي الجنسية', 'The competitor is a Saudi national')} <span style="color:var(--red)">*</span></label></div>
-    <p class="stat-l">${tx(`المتبقي لك: ${NOM_MAX - used} من ${NOM_MAX}. لا يعود المقعد إذا استُبعد المتسابق، ويمر المتسابق بمراحل التصفيات نفسها.`, `Remaining: ${NOM_MAX - used} of ${NOM_MAX}. A seat is not returned if the competitor is excluded.`)}</p>`,
-    `<button class="btn sec" onclick="closeModal()">${tx('إلغاء', 'Cancel')}</button><button class="btn" id="nm-go" onclick="nomGo('${n}')">${tx('تسجيل', 'Register')}</button>`); }
-async function nomGo(n) {
-  const v = id => (document.getElementById(id).value || '').trim(); const nm = v('nm-n'), ph = v('nm-p'), em = v('nm-e'), bd = v('nm-b'), rel = v('nm-r'), sa = document.getElementById('nm-s').checked;
-  if (!nm || !ph || !em || !bd || !rel) { toast(tx('أكمل كل الخانات', 'Complete all fields')); return; }
-  if (!PHONE_RE.test(ph)) { toast(tx('رقم الجوال: 10 أرقام يبدأ بـ 05.', 'Mobile: 10 digits starting with 05.')); return; }
-  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(em)) { toast(tx('البريد الإلكتروني غير صحيح', 'Invalid email')); return; }
-  if (!sa) { toast(tx('يشترط أن يكون المتسابق سعودي الجنسية', 'The competitor must be a Saudi national')); return; }
-  const s = skill(n), minY = s && s.age === 25 ? 2003 : 2006, by = +bd.slice(0, 4);
-  if (s && s.jr) { const a = jrAge(by); if (a < 14 || a > 16) { toast(tx(`العمر: الناشئون من 14 إلى 16 سنة في ${jrY()} (مواليد ${jrY() - 16} إلى ${jrY() - 14})`, `Juniors are 14–16 in ${jrY()}`)); return; } }
-  else if (by < minY) { toast(tx(`العمر يتجاوز الحد المسموح لهذه المهارة (مواليد ${minY} فما بعد)`, `Over the age limit (must be born in ${minY} or later)`)); return; }
-  if (!regState().live) { toast(tx('التسجيل مغلق حالياً', 'Registration is closed')); return; }
-  if (nomList(n).length >= NOM_MAX) { toast(tx('بلغت الحد الأقصى: أربعة متسابقين', 'Limit reached')); closeModal(); return; }
-  const dup = Store.list('competitors').find(x => x.phone === ph || (x.email || '').toLowerCase() === em.toLowerCase()); if (dup) { toast(tx('يوجد متسابق مسجل بنفس الجوال أو البريد الإلكتروني', 'A competitor with this mobile number or email already exists')); return; }
-  if (!(await regEligOk(em, ph))) { toast(NOT_ELIG()); return; }
-  const b = document.getElementById('nm-go'); if (b) b.disabled = true;
-  const X = curExpert(n);
-  await Store.put('competitors', rid(), { nameAr: nm, phone: ph, email: em, birthDate: bd, birthYear: String(by), saudi: true, skill: n, stage: 'eligibility', status: 'active', ref: ph.slice(-4), source: 'expert', nomRel: rel, nomBy: X.name || ('خبير المهارة ' + n), nomAt: todayISO() });
-  closeModal(); await auditLog(n, `تسجيل متسابق من الخبير: ${nm} (${lbl(NOM_REL, rel)})`); toast(tx('تم تسجيل المتسابق', 'Competitor registered')); render();
-}
 const _pXComps2 = pXComps;
-pXComps = function () { let h = _pXComps2(); const n = state.flowSkill || viewerSkills()[0]; if (!n || state.xc) return h;
-  const used = nomList(n).length, live = regState().live;
-  const btn = live ? `<button class="btn" ${used >= NOM_MAX ? 'disabled' : ''} onclick="nomOpen('${n}')">+ ${tx('تسجيل متسابق', 'Register a competitor')} (${used} ${tx('من', 'of')} ${NOM_MAX})</button>` : (used ? `<span class="stat-l">${tx('مرشحوك:', 'Your nominees:')} ${used} ${tx('من', 'of')} ${NOM_MAX}</span>` : '');
-  h = h.replace('<div class="toolbar">', `<div class="toolbar">${btn}`);
-  return addNomBadges(h); };
 function addNomBadges(h) { return h.replace(/<tr class="click" style="cursor:pointer" onclick="state\.(xc|acSel)='([^']+)';render\(\)"><td><b>([^<]*)<\/b>/g, (m, k, id, nm) => { const c = Store.get('competitors', id); return c && c.source === 'expert' ? m + nomBadge(c) : m; }); }
 const _pCompetitorsN = pCompetitors;
 pCompetitors = function () { let h = _pCompetitorsN(); const q = state.acQ || {};
@@ -4607,7 +4347,6 @@ pCompetitors = function () { const q = state.acQ || {}; if (q.src !== 'expert' |
   try { return _pCompsInner(); } finally { Store.list = orig; } };
 /* ملف المتسابق: صلة الترشيح */
 const _xProfileN = xProfile;
-xProfile = function (c, ro) { let h = _xProfileN(c, ro); if (c.source !== 'expert') return h; return h.replace(/(<div class="grid g2")/, `<div class="card" style="margin-bottom:12px;border-color:#f7a21b"><b>${tx('مرشح من الخبير', 'Expert-nominated')}</b> — ${esc(c.nomBy || '')} · ${tx('الصلة:', 'Relationship:')} ${esc(lbl(NOM_REL, c.nomRel) || '—')} · ${fmtDate(c.nomAt || '')}</div>$1`); };
 
 /* ===== تعديل 30 نوفمبر: نموذج الخبير المختصر، وإضافة متسابقين من نموذج تسجيل الخبير (حد 4)، والأهلية العمرية لكل مسابقة ===== */
 const isAge25 = n => { const s = skill(n); return !!(s && s.age === 25); };
@@ -4654,27 +4393,9 @@ function nomCheck(m, others) {
   if (Store.list('competitors').some(same) || (others || []).some(same)) return tx('يوجد متسابق مسجل بنفس الجوال أو البريد الإلكتروني', 'A competitor with this mobile number or email already exists');
   return '';
 }
-function nomPubAdd(sk) { const v = id => (document.getElementById(id).value || '').trim(); const bd = v('nm-b');
-  const m = { nameAr: v('nm-n'), phone: v('nm-p'), email: v('nm-e'), birthDate: bd, birthYear: bd ? bd.slice(0, 4) : '', saudi: document.getElementById('nm-s').checked, skill: sk };
-  const err = nomCheck(m, state.expNoms); if (err) { toast(err); return; }
-  state.expNoms.push(m); closeModal(); nomPubRefresh(); }
+function nomPubAdd(sk) {}
 submitExp = function (ev, pub, id) { if (!pub || route() !== 'register') { regSubmit(ev, 'exp', pub, id); return false; } nomPubSubmit(ev); return false; };
-async function nomPubSubmit(ev) {
-  ev.preventDefault(); const form = ev.target; const c = formData(form);
-  if (!regState().live) { toast(tx('التسجيل مغلق حالياً', 'Registration is closed')); return; }
-  const noms = (state.expNoms || []).map(m => Object.assign({}, m, { skill: c.skill }));
-  for (let i = 0; i < noms.length; i++) { const err = nomCheck(noms[i], noms.slice(0, i)); if (err) { toast(`${noms[i].nameAr}: ${err}`); return; } }
-  for (const m of noms) if (!(await regEligOk(m.email, m.phone))) { toast(NOT_ELIG()); return; }
-  if (!PHONE_RE.test(c.phone || '')) { toast(tx('رقم الجوال: 10 أرقام يبدأ بـ 05.', 'Mobile: 10 digits starting with 05.')); return; }
-  const dup = Store.list('experts').find(x => (c.phone && x.phone === c.phone) || (c.email && (x.email || '').toLowerCase() === c.email.toLowerCase())); if (dup) { toast(tx('يوجد طلب مسجل بنفس رقم الجوال أو البريد الإلكتروني.', 'An application with this mobile or email already exists.')); return; }
-  state.regDone = null; const sk = c.skill, nm = c.nameAr;
-  const fake = { preventDefault() {}, target: form };
-  await regSubmit(fake, 'exp', true);
-  if (!state.regDone || state.regDone.kind !== 'exp') return;
-  const ref = state.regDone.no;
-  for (const m of noms) await Store.put('competitors', rid(), { nameAr: m.nameAr, phone: m.phone, email: m.email, birthDate: m.birthDate, birthYear: m.birthYear, saudi: true, skill: sk, stage: 'eligibility', status: 'active', ref: m.phone.slice(-4), source: 'expert', nomBy: nm, nomExpRef: ref, nomAt: todayISO() });
-  state.regDone.noms = noms.length; state.expNoms = []; render();
-}
+async function nomPubSubmit(ev) {}
 /* إلغاء زر التسجيل من حساب الخبير المعتمد، وإخفاء العلامة عنه، وإضافة سطر الأهلية */
 pXComps = function () { return _pXComps2(); };   /* the age colour in the table now carries the Japan 2028 eligibility */
 xProfile = function (c, ro) { let h = _xProfileN(c, ro); if (c.source !== 'expert' || !isAdminView()) return h; return h.replace(/(<div class="grid g2")/, `<div class="card" style="margin-bottom:12px;border-color:#f7a21b"><b>${tx('سُجّل عبر طلب خبير', 'Registered through an expert application')}</b> — ${esc(c.nomBy || '')} ${c.nomExpRef ? '(' + esc(c.nomExpRef) + ')' : ''} · ${fmtDate(c.nomAt || '')}</div>$1`); };

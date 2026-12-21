@@ -68,23 +68,7 @@
   const daysWord = d => d === 0 ? tx('اليوم', 'today') : d === 1 ? tx('منذ يوم', '1 day ago') : d === 2 ? tx('منذ يومين', '2 days ago') : tx(`منذ ${d} ${d <= 10 ? 'أيام' : 'يوماً'}`, `${d} days ago`);
 
   /* ---------- تقييم الخبير: خمسة مؤشرات بأوزان، ويُستبعد المؤشر الذي لا بيانات كافية له ---------- */
-  const frac = v => { const m = String(v || '').match(/(\d+)\s*\/\s*(\d+)/); return m ? [+m[1], +m[2]] : null; };
-  const pc0 = v => v == null ? null : Math.round(+v);
   /* الجولة 39: منظومة القياس المعتمدة. الخبير لا يرى تقييمه؛ يظهر للممثلين ومن تُمنح له شاشة الخبراء */
-  const fracN = str => { const m = String(str || '').match(/(\d+)\s*\/\s*(\d+)/); return m && +m[2] ? { v: +m[1] / +m[2] * 100, raw: `${m[1]}/${m[2]}` } : null; };
-  function tasksOnTime(n) {
-    if (typeof xtForSkill !== 'function') return null;
-    const due = xtForSkill(n).filter(t => t.due && t.due <= todayISO()); if (!due.length) return null;
-    const d = Store.get('flow', `xtdone__${n}`) || {};
-    const ok = due.filter(t => t.auto ? xtAutoDone(n, t.auto) : (d[t.id] && String(d[t.id]).slice(0, 10) <= t.due)).length;
-    return { v: ok / due.length * 100, raw: `${ok}/${due.length}` };
-  }
-  function filesOnTime(n) {
-    if (typeof filesList !== 'function') return null; const now = Date.now(), W = 7 * 864e5; let tot = 0, ok = 0;
-    filesList().filter(f => f.date && fileAud(f, 'exp', n)).forEach(f => { const sent = new Date(f.date).getTime(); if (!sent) return; const r = fileReads(f.id)['exp:' + n], rt = r ? new Date(r).getTime() : null;
-      if (rt != null) { tot++; if (rt - sent <= W) ok++; } else if (now - sent > W) tot++; });
-    return tot ? { v: ok / tot * 100, raw: `${ok}/${tot}` } : null;
-  }
   /* الأكثر عقداً للقاءات: للمتابعة فقط، لا يدخل في الدرجة — الجولة 47: اللقاءات المنعقدة من بيانات الأكاديمية (acad_state) */
   function sesTop() {
     const now = Date.now();
@@ -177,7 +161,7 @@
      the equipment-filling right of a secondary expert, his sign-in account and an additional expert's granted screens.
      رئيسي = the approved record (one per skill); ثانوي = full; إضافي = the other accepted records (assoc account, screens granted by the administrator). */
   const XF_OUT = ['rejected', 'withdrawn'];
-  function xfCls(e) { const st = e.status || ''; if (st === 'approved') return 'main'; if (XF_OUT.includes(st)) return 'out'; if (st === 'inactive') return 'exc'; if (e.full) return 'sec'; if (NOM.includes(st)) return 'req'; return 'add'; }
+  function xfCls(e) { const st = e.status || ''; if (st === 'approved') return 'main'; if (XF_OUT.includes(st)) return 'out'; if (st === 'inactive' || st === 'former') return 'exc'; if (e.full) return 'sec'; if (NOM.includes(st)) return 'req'; return 'add'; }
   window.xfCls = xfCls;
   const XF_L = { main: ['رئيسي', 'Main'], sec: ['ثانوي', 'Secondary'], add: ['إضافي', 'Additional'], req: ['طلب جديد', 'New request'], exc: ['مستبعد', 'Excluded'], out: ['مرفوض / منسحب', 'Rejected / withdrawn'] };
   const xfLbl = c => tx(XF_L[c][0], XF_L[c][1]);
@@ -254,7 +238,7 @@
     const CL = Store.list('competitors').filter(c => mine.includes(c.skill) && !c.skRm).sort((a, b) => String(a.skill).localeCompare(String(b.skill)) || String(a.nameAr || '').localeCompare(String(b.nameAr || ''), 'ar'));
     const Y = new Date().getFullYear(), stc = { active: 'ok', reserve: 'am', ineligible: 'rd', withdrawn: 'rd' };
     box.innerHTML = `<div class="xf-box"><table class="xf-t"><thead><tr><th>${tx('المتسابق', 'Competitor')}</th><th>${tx('المهارة', 'Skill')}</th><th>${tx('المرحلة', 'Stage')}</th><th>${tx('الحالة', 'Status')}</th><th>${tx('الميلاد · العمر', 'Born · age')}</th></tr></thead><tbody>${CL.map(c => { const by = +c.birthYear, a = by ? Y - by : null, lim = (skill(c.skill) || {}).age || 22, over = by && (isJrSk(c.skill) ? (jrAge(by) < 14 || jrAge(by) > 15) : (Y + 1) - by > lim);
-      return `<tr><td>${esc(c.nameAr || dn(c))}</td><td>${esc(c.skill)}</td><td>${esc(stgName(c.stage))}</td><td><span class="xf-pl ${stc[c.status] || ''}">${esc(lbl(COMP_STATUS, c.status))}</span></td><td style="${over ? 'color:var(--red)' : ''}">${by ? `${by} · ${a}` : '—'}</td></tr>`; }).join('')}</tbody></table></div>`;
+      return `<tr><td>${esc(c.nameAr || dn(c))}</td><td>${esc(c.skill)}</td><td>${esc(stgName(c.stage))}</td><td><span class="xf-pl ${stc[c.status || 'active'] || ''}">${esc(lbl(COMP_STATUS, c.status || 'active'))}</span></td><td style="${over ? 'color:var(--red)' : ''}">${by ? `${by} · ${a}` : '—'}</td></tr>`; }).join('')}</tbody></table></div>`;
     if (b) { b.textContent = tx('إخفاء القائمة', 'Hide the list'); b.setAttribute('aria-expanded', 'true'); }
   };
   window.xfSave = async function (id) {
@@ -444,7 +428,7 @@
 
   /* ---------- نموذج تعديل الخبير: الاعتماد يتم من المسار الرسمي فقط (يُنزل السابق ويحدّث ملف المهارة) ---------- */
   openExpert = function (id) {
-    const e = id ? Store.get('experts', id) : {}; const ST = EXP_STATUS.filter(s => s[0] !== 'approved' || e.status === 'approved');
+    const e = id ? Store.get('experts', id) : {}; const ST = EXP_STATUS.filter(s => (s[0] !== 'approved' || e.status === 'approved') && (!['inactive', 'former'].includes(s[0]) || e.status === s[0]));   /* round 61: exclusion goes through the expert file */
     modal(id ? tx('تعديل بيانات الخبير', 'Edit expert') : tx('إضافة خبير', 'Add expert'), `<form id="m-exp" onsubmit="return submitExp(event,false,${id ? `'${id}'` : 'null'})">${expFields(e)}
       ${id ? `<div class="form" style="margin-top:14px">${fld(tx('الحالة', 'Status'), `<select name="status">${opt(ST, e.status)}</select>`)}</div>` : ''}
       <div style="margin-top:16px;display:flex;gap:8px"><button class="btn" type="submit">${tx('حفظ', 'Save')}</button><button class="btn sec" type="button" onclick="closeModal()">${tx('إلغاء', 'Cancel')}</button></div></form>`);

@@ -246,3 +246,16 @@
   - Excluded experts no longer show in the skill card or the expert file. They are listed with their reason and date, as reference, in Data archive → Excluded from skills, alongside the competitors archived with a removed skill. Restore is done from there.
   - A new request has an × in the skill card and in the expert file; it rejects the request.
   - The details form in the expert file uses aligned two-column fields with the label above each input.
+
+## Round 61 — review and clean-up (21 Dec 2026)
+
+- **National competition:** four tabs — the plan, the hosting venues, the committees, and «التجهيزات والإسناد». The last one brings together, per skill, the national template, the bills of quantities and the preparation (with its opening date), plus «إسناد وفتح».
+- **«تغيير الخبير»** works as the expert file does: the previous main expert becomes a secondary expert. Records with the old status «سابق» (former) are classed as excluded and kept in the data archive.
+- **Expert edit form:** the statuses «مستبعد» and «سابق» are not offered; exclusion goes through the expert file.
+- **Account sync (`expert_acc_sync`):** excluded and former records never count.
+- **Competitors:** a competitor without a status is shown as active in the expert file.
+- **Removed code:**
+  - old screens and their code: training and evaluation, the old templates and readiness views, the management-tasks card, the old versions of replaced screens, and unused helpers;
+  - the academy-seed page;
+  - the database functions `part_asia27_r59`, `acad_eval_all`, `acad_ready_get`, `admin_log` and `refdoc_share`.
+- **Kept:** the data of the old management tasks (`docs/mtasks`) and its function `mtask_save` are still in the database.

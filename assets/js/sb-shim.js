@@ -255,13 +255,6 @@
   };
 
   /* ---------- server calls ---------- */
-  window.SS_API = async function (path, body) {
-    if (pvRO()) { pvRes(); return { ok: false, status: 403, body: {} }; }
-    const tok = AUTH.session && AUTH.session.access_token;
-    const r = await fetch('/api/' + path, { method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + (tok || '') }, body: JSON.stringify(body || {}) });
-    let j = null; try { j = await r.json(); } catch (e) {}
-    return { ok: r.ok, status: r.status, body: j || {} };
-  };
   window.SS_ASSOC = () => VIEW.me || [];
   window.SS_RPC = async function (name, args) { if (!sb) return { error: { message: 'offline' } }; return sb.rpc(name, args); };
   /* a visitor with a started practical-test link uploads the solution; the storage rule checks the link */
