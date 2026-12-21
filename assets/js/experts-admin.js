@@ -35,6 +35,20 @@
 .ex-mt .d{text-align:center;background:#fff;border:1px solid var(--line);border-radius:10px;padding:6px 0}.ex-mt .d b{display:block;font-size:18px;line-height:1.1;color:var(--green-d)}
 .ex-side{display:grid;grid-template-rows:repeat(2,minmax(0,1fr));gap:12px}
 .ex-mini{background:#fff;border:1px solid var(--line);border-radius:12px;padding:14px 16px;display:flex;flex-direction:column;gap:2px;text-decoration:none;color:inherit}
+.xf-hd{display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap;padding-bottom:14px;border-bottom:1px solid var(--line)}
+.xf-av{width:46px;height:46px;border-radius:50%;background:var(--green-l);color:var(--green-d);display:flex;align-items:center;justify-content:center;font-weight:700;flex:none}
+.xf-nm{font-size:17px;font-weight:700}.xf-ct{font-size:13px;color:var(--muted);display:flex;gap:10px;flex-wrap:wrap}
+.xf-h{font-size:14px;font-weight:700;color:var(--muted);margin:18px 0 8px;display:flex;justify-content:space-between;align-items:center;gap:8px}
+.xf-t{width:100%;border-collapse:collapse;font-size:14px}.xf-t th{font-size:12.5px;color:var(--muted);font-weight:600;text-align:start;padding:8px 10px;border-bottom:1px solid var(--line);background:#fafbfa}
+.xf-t td{padding:10px;border-bottom:1px solid var(--line);vertical-align:middle}
+.xf-seg{display:inline-flex;border:1px solid var(--line);border-radius:9px;overflow:hidden}.xf-seg button{all:unset;cursor:pointer;padding:5px 12px;font-size:13px;color:var(--muted)}
+.xf-seg button+button{border-inline-start:1px solid var(--line)}.xf-seg button.on{background:var(--green-l);color:var(--green-d);font-weight:700;cursor:default}
+.xf-seg button:focus-visible{outline:2px solid var(--green);outline-offset:-2px}
+.xf-pl{display:inline-block;font-size:12px;border-radius:99px;padding:2px 9px;background:var(--off-l);color:var(--muted);margin:2px}.xf-pl.ok{background:var(--ok-l);color:var(--ok)}.xf-pl.am{background:var(--amber-l);color:#7a4b0a}.xf-pl.rd{background:var(--red-l);color:var(--red)}
+.xf-ic{all:unset;cursor:pointer;width:32px;height:32px;display:inline-flex;align-items:center;justify-content:center;border-radius:8px;color:var(--red);font-size:16px}.xf-ic:hover{background:var(--red-l)}
+.xf-box{max-height:360px;overflow:auto;border:1px solid var(--line);border-radius:10px}
+.xf-det>summary{cursor:pointer;font-size:14px;font-weight:700;color:var(--muted);margin-top:18px;list-style-position:inside}
+.sm-tb{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:10px}.sm-tb input{flex:1;min-width:200px}
 @media (max-width:900px){.ex-pnl{grid-template-columns:1fr}.ex-c.w2{grid-column:auto}.ex-row{grid-template-columns:48px minmax(0,1fr) 56px auto;gap:8px;padding:12px 14px}.ex-row .h1{display:none}}`;
     document.head.appendChild(st);
   })();
@@ -193,31 +207,51 @@
     await xfSync([x.skill]); const acc = await xfAccOf(x); if (acc && !acc.active) await window.ssUeAct(acc.id, true);
     await auditLog(x.skill, `إعادة ${x.nameAr || ''} إلى المهارة ${x.skill}`); toast(tx('تمت الإعادة', 'Restored')); if (state.xfId && document.querySelector('.modal')) xfOpen(state.xfId); else render();
   };
+  const XF_GR = { overview: ['الرئيسية', 'Home'], experts: ['الخبراء', 'Experts'], competitors: ['المتسابقون', 'Competitors'], academy: ['الأكاديمية', 'Academy'], national: ['المسابقة الوطنية', 'National competition'], parts: ['المشاركات', 'Participations'], files: ['الملفات', 'Files'], equip: ['التجهيزات المسندة', 'Assigned equipment'] };
+  const xfIni = s => String(s || '').trim().split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0]).join(' ');
   window.xfOpen = async function (id) {
     if (!isAdminView()) { openExpertProfile(id); return; }
     const e = Store.get('experts', id); if (!e) return; state.xfId = id;
     if (window.ssLoadUsers && !(state.ssU && state.ssU.list)) { modal(tx('ملف الخبير', 'Expert file'), `<p class="stat-l">…</p>`, ''); await window.ssLoadUsers(); }
     const R = xfRecs(e).filter(x => xfCls(x) !== 'out').sort((a, b) => String(a.skill).localeCompare(String(b.skill)));
     const em = String(e.email || '').toLowerCase(), acc = em ? ((state.ssU && state.ssU.list) || []).find(u => String(u.email || '').toLowerCase() === em) : null;
-    const f = (id2, l, v, o) => `<div class="field${o && o.full ? ' full' : ''}"><label>${l}</label><input id="${id2}" value="${esc(v || '')}"${o && o.ltr ? ' dir="ltr"' : ''}${o && o.ro ? ' readonly' : ''}></div>`;
-    const info = `<div class="form">${f('xf-ar', tx('الاسم بالعربية', 'Arabic name'), e.nameAr)}${f('xf-en', tx('الاسم بالإنجليزية', 'English name'), e.nameEn, { ltr: 1 })}${f('xf-ph', tx('الجوال', 'Mobile'), e.phone, { ltr: 1 })}${f('xf-em', tx('البريد الإلكتروني', 'Email'), e.email, { ltr: 1, ro: !!acc })}${f('xf-org', tx('الجهة', 'Organisation'), e.institution || e.org, { full: 1 })}</div>
-      <div style="display:flex;justify-content:flex-end;margin-top:8px"><button class="btn sm" onclick="xfSave('${id}')">${tx('حفظ البيانات', 'Save details')}</button></div>`;
-    const opt = (c, cur) => `<option value="${c}" ${c === cur ? 'selected' : ''}>${xfLbl(c)}</option>`;
-    const rows = R.map(x => { const c = xfCls(x); return `<tr><td><b>${x.skill}</b> ${esc(skName(skill(x.skill)))}</td>
-      <td>${c === 'exc' ? `<span class="badge">${xfLbl('exc')}</span> <button class="btn sec sm" onclick="xfRestore('${x.id}')">${tx('إعادة', 'Restore')}</button>` : `<select id="xf-c-${x.id}">${c === 'req' ? opt('req', c) : ''}${['main', 'sec', 'add'].map(k => opt(k, c)).join('')}</select> <button class="btn sec sm" onclick="xfSetCls('${x.id}')">${tx('تطبيق', 'Apply')}</button>${c !== 'main' ? ` <button class="btn sec sm" style="color:var(--red)" onclick="xfExc('${x.id}')">${tx('استبعاد', 'Exclude')}</button>` : ''}`}</td>
-      <td>${c === 'sec' ? `<label class="chk" style="gap:6px"><input type="checkbox" style="width:18px;height:18px" ${x.eq ? 'checked' : ''} onchange="xfEq('${x.id}',this.checked)"> ${tx('تعبئة التجهيزات وجداول الكميات', 'Fills equipment and BOQ')}</label>` : c === 'main' ? `<span class="stat-l">${tx('كل الشاشات والتعبئة', 'All screens and filling')}</span>` : c === 'add' ? `<span class="stat-l">${tx('الشاشات الممنوحة فقط', 'Granted screens only')}</span>` : ''}</td></tr>`; }).join('');
-    const have = R.map(x => x.skill), skOpts = allSk().filter(k => !have.includes(k.n)).map(k => `<option value="${k.n}">${k.n} ${esc(skName(k))}</option>`).join('');
-    const skills = `<div class="tbl-wrap"><table class="bq-tbl"><thead><tr><th>${tx('المهارة', 'Skill')}</th><th>${tx('التصنيف', 'Class')}</th><th>${tx('الصلاحيات', 'Access')}</th></tr></thead><tbody>${rows}</tbody></table></div>
-      ${skOpts && e.email ? `<div class="toolbar" style="margin-top:8px;gap:8px;flex-wrap:wrap"><select id="xf-ns">${skOpts}</select><select id="xf-nc">${['sec', 'add', 'main'].map(k => opt(k, 'sec')).join('')}</select><button class="btn sec sm" onclick="xfAddSkill('${id}')">${tx('إضافة مهارة', 'Add a skill')}</button></div>` : ''}`;
     const cls = R.map(xfCls), anyFull = cls.includes('main') || cls.includes('sec');
-    const ast = acc ? (!acc.active ? tx('معطّل', 'Disabled') : acc.must_change ? tx('بانتظار أول دخول', 'Awaiting first sign-in') : tx('فعّال', 'Active')) : tx('لا يوجد حساب', 'No account');
-    const accH = `<div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center"><span>${tx('الحساب', 'Account')}: <b>${ast}</b>${acc ? ` · ${acc.role === 'assoc' ? tx('خبير إضافي', 'Additional expert') : acc.role === 'expert' ? tx('خبير', 'Expert') : esc(acc.role)}` : ''}</span>
-      ${acc ? `<button class="btn sec sm" onclick="xfAcc('${id}','act')">${acc.active ? tx('تعطيل', 'Disable') : tx('تفعيل', 'Enable')}</button><button class="btn sec sm" onclick="xfAcc('${id}','pw')">${tx('كلمة مرور مؤقتة', 'Temporary password')}</button>${acc.role === 'assoc' ? `<button class="btn sm" onclick="xfAcc('${id}','grants')">${tx('الشاشات الممنوحة', 'Granted screens')}</button>` : ''}`
-        : e.email && R.length ? `<button class="btn sm" onclick="xfAcc('${id}','new')">${anyFull ? tx('إنشاء حساب خبير', 'Create expert account') : tx('إنشاء حساب خبير إضافي', 'Create additional-expert account')}</button>` : ''}</div>`;
-    const sec = (t, b) => `<div style="margin-top:14px"><h4 style="margin:0 0 8px">${t}</h4>${b}</div>`;
-    modal(tx('ملف الخبير', 'Expert file') + ' — ' + esc(e.nameAr || dn(e)), sec(tx('البيانات', 'Details'), info) + sec(tx('المهارات والتصنيف', 'Skills and class'), skills) + sec(tx('الحساب والشاشات', 'Account and screens'), accH)
-      + `<p class="stat-l" style="margin-top:12px;font-size:12.5px">${tx('الرئيسي واحد لكل مهارة. الثانوي بكل الشاشات، والتعبئة لمن تمنحه. الإضافي يرى الشاشات التي تمنحها له فقط.', 'One main expert per skill. Secondary experts have all screens; filling only when given. Additional experts see only the screens you grant.')}</p>`,
+    const ast = acc ? (!acc.active ? ['rd', tx('الحساب معطّل', 'Account disabled')] : acc.must_change ? ['am', tx('بانتظار أول دخول', 'Awaiting first sign-in')] : ['ok', tx('الحساب فعّال', 'Account active')]) : ['am', tx('لا يوجد حساب', 'No account')];
+    const accB = acc ? `<button class="btn sec sm" onclick="xfAcc('${id}','act')">${acc.active ? tx('تعطيل', 'Disable') : tx('تفعيل', 'Enable')}</button><button class="btn sec sm" onclick="xfAcc('${id}','pw')">${tx('كلمة مرور مؤقتة', 'Temporary password')}</button>`
+      : e.email && R.length ? `<button class="btn sm" onclick="xfAcc('${id}','new')">${anyFull ? tx('إنشاء حساب', 'Create account') : tx('إنشاء حساب خبير إضافي', 'Create additional-expert account')}</button>` : '';
+    const head = `<div class="xf-hd"><div style="display:flex;gap:12px;align-items:center;min-width:0"><div class="xf-av" aria-hidden="true">${esc(xfIni(e.nameAr || dn(e)))}</div><div style="min-width:0"><div class="xf-nm">${esc(e.nameAr || dn(e))}</div>
+      <div class="xf-ct">${e.phone ? `<span dir="ltr">${esc(e.phone)}</span>` : ''}${e.email ? `<span dir="ltr">${esc(e.email)}</span>` : ''}${e.institution || e.org ? `<span>${esc(e.institution || e.org)}</span>` : ''}</div></div></div>
+      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><span class="xf-pl ${ast[0]}">${ast[1]}</span>${accB}</div></div>`;
+    const G = (acc && acc.grants) || {}, gk = Object.keys(G).filter(k => G[k] && G[k] !== 'none');
+    const grH = gk.length ? gk.map(k => `<span class="xf-pl">${esc(tx((XF_GR[k] || [k])[0], (XF_GR[k] || [k, k])[1]))}: ${G[k] === 'edit' ? tx('تعديل', 'edit') : tx('اطلاع', 'view')}</span>`).join('') : `<span class="stat-l">${tx('لا شاشات ممنوحة', 'No screens granted')}</span>`;
+    const seg = (x, c) => `<div class="xf-seg" role="group" aria-label="${tx('التصنيف', 'Class')}">${['main', 'sec', 'add'].map(k => `<button type="button" class="${k === c ? 'on' : ''}" aria-pressed="${k === c}" ${k === c ? '' : `onclick="xfSetCls('${x.id}','${k}')"`}>${xfLbl(k)}</button>`).join('')}</div>`;
+    const rows = R.map(x => { const c = xfCls(x), sk = skill(x.skill);
+      const cl = c === 'exc' ? `<span class="xf-pl rd">${xfLbl('exc')}</span>${x.exclWhy ? ` <span class="stat-l" style="font-size:12px">${esc(x.exclWhy)}</span>` : ''}` : (c === 'req' ? `<span class="xf-pl am">${xfLbl('req')}</span> ` : '') + seg(x, c);
+      const pr = c === 'main' ? `<span class="stat-l">${tx('كل الشاشات وتعبئة التجهيزات', 'All screens and equipment filling')}</span>`
+        : c === 'sec' ? `<label class="chk" style="gap:6px;align-items:center"><input type="checkbox" style="width:18px;height:18px;margin:0" ${x.eq ? 'checked' : ''} onchange="xfEq('${x.id}',this.checked)"> ${tx('تعبئة التجهيزات', 'Equipment filling')}</label>`
+        : c === 'add' ? `${grH}${acc && acc.role === 'assoc' ? ` <button type="button" class="ex-lnk" onclick="xfAcc('${id}','grants')">${tx('تعديل', 'Edit')}</button>` : ''}` : '';
+      const act = c === 'exc' ? `<button class="btn sec sm" onclick="xfRestore('${x.id}')">${tx('إعادة', 'Restore')}</button>` : c !== 'main' ? `<button type="button" class="xf-ic" title="${tx('استبعاد من المهارة', 'Exclude from the skill')}" aria-label="${tx('استبعاد من المهارة', 'Exclude from the skill')} ${x.skill}" onclick="xfExc('${x.id}')">✕</button>` : '';
+      return `<tr><td><b>${x.skill}</b> ${esc(sk ? tx(sk.ar, sk.en) : '')}</td><td>${cl}</td><td>${pr}</td><td style="text-align:end">${act}</td></tr>`; }).join('');
+    const have = R.map(x => x.skill), skOpts = allSk().filter(k => !have.includes(k.n)).map(k => `<option value="${k.n}">${k.n} ${esc(skName(k))}</option>`).join('');
+    const addSk = skOpts && e.email ? `<details style="margin-top:8px"><summary class="ex-lnk" style="display:inline">+ ${tx('إضافة مهارة لهذا الخبير', 'Add a skill to this expert')}</summary><div class="toolbar" style="margin-top:8px;gap:8px;flex-wrap:wrap"><select id="xf-ns">${skOpts}</select><select id="xf-nc">${['sec', 'add', 'main'].map(k => `<option value="${k}">${xfLbl(k)}</option>`).join('')}</select><button class="btn sec sm" onclick="xfAddSkill('${id}')">${tx('إضافة', 'Add')}</button></div></details>` : '';
+    const skills = `<div class="xf-h">${tx('المهارات والصلاحيات', 'Skills and access')}</div><div class="tbl-wrap"><table class="xf-t"><thead><tr><th style="width:30%">${tx('المهارة', 'Skill')}</th><th>${tx('التصنيف', 'Class')}</th><th>${tx('الصلاحيات', 'Access')}</th><th style="width:48px"></th></tr></thead><tbody>${rows}</tbody></table></div>${addSk}`;
+    const mine = R.filter(x => ['main', 'sec', 'add'].includes(xfCls(x))).map(x => x.skill), CL = Store.list('competitors').filter(c => mine.includes(c.skill) && !c.skRm);
+    const comps = `<div class="xf-h"><span>${tx('متسابقوه', 'His competitors')} <span class="stat-l" style="font-weight:400">(${CL.length})</span></span>${CL.length ? `<button type="button" class="btn sec sm" id="xf-cb" aria-expanded="false" onclick="xfComps('${id}')">${tx('عرض القائمة', 'Show the list')}</button>` : ''}</div><div id="xf-cl"></div>`;
+    const f = (id2, l, v, o) => `<div class="field${o && o.full ? ' full' : ''}"><label>${l}</label><input id="${id2}" value="${esc(v || '')}"${o && o.ltr ? ' dir="ltr"' : ''}${o && o.ro ? ' readonly' : ''}></div>`;
+    const info = `<details class="xf-det"><summary>${tx('البيانات', 'Details')}</summary><div class="form" style="margin-top:10px">${f('xf-ar', tx('الاسم بالعربية', 'Arabic name'), e.nameAr)}${f('xf-en', tx('الاسم بالإنجليزية', 'English name'), e.nameEn, { ltr: 1 })}${f('xf-ph', tx('الجوال', 'Mobile'), e.phone, { ltr: 1 })}${f('xf-em', tx('البريد الإلكتروني', 'Email'), e.email, { ltr: 1, ro: !!acc })}${f('xf-org', tx('الجهة', 'Organisation'), e.institution || e.org, { full: 1 })}</div>
+      <div style="display:flex;justify-content:flex-end;margin-top:8px"><button class="btn sm" onclick="xfSave('${id}')">${tx('حفظ البيانات', 'Save details')}</button></div></details>`;
+    modal(tx('ملف الخبير', 'Expert file'), head + skills + comps + info,
       `<button class="btn sec" onclick="openExpertProfile('${id}')">${tx('السجل', 'Record')}</button><button class="btn sec" onclick="closeModal();render()">${tx('إغلاق', 'Close')}</button>`);
+  };
+  window.xfComps = function (id) {
+    const box = document.getElementById('xf-cl'), b = document.getElementById('xf-cb'); if (!box) return;
+    if (box.innerHTML) { box.innerHTML = ''; if (b) { b.textContent = tx('عرض القائمة', 'Show the list'); b.setAttribute('aria-expanded', 'false'); } return; }
+    const e = Store.get('experts', id); if (!e) return; const mine = xfRecs(e).filter(x => ['main', 'sec', 'add'].includes(xfCls(x))).map(x => x.skill);
+    const CL = Store.list('competitors').filter(c => mine.includes(c.skill) && !c.skRm).sort((a, b) => String(a.skill).localeCompare(String(b.skill)) || String(a.nameAr || '').localeCompare(String(b.nameAr || ''), 'ar'));
+    const Y = new Date().getFullYear(), stc = { active: 'ok', reserve: 'am', ineligible: 'rd', withdrawn: 'rd' };
+    box.innerHTML = `<div class="xf-box"><table class="xf-t"><thead><tr><th>${tx('المتسابق', 'Competitor')}</th><th>${tx('المهارة', 'Skill')}</th><th>${tx('المرحلة', 'Stage')}</th><th>${tx('الحالة', 'Status')}</th><th>${tx('الميلاد · العمر', 'Born · age')}</th></tr></thead><tbody>${CL.map(c => { const by = +c.birthYear, a = by ? Y - by : null, lim = (skill(c.skill) || {}).age || 22, over = by && (isJrSk(c.skill) ? (jrAge(by) < 14 || jrAge(by) > 15) : (Y + 1) - by > lim);
+      return `<tr><td>${esc(c.nameAr || dn(c))}</td><td>${esc(c.skill)}</td><td>${esc(stgName(c.stage))}</td><td><span class="xf-pl ${stc[c.status] || ''}">${esc(lbl(COMP_STATUS, c.status))}</span></td><td style="${over ? 'color:var(--red)' : ''}">${by ? `${by} · ${a}` : '—'}</td></tr>`; }).join('')}</tbody></table></div>`;
+    if (b) { b.textContent = tx('إخفاء القائمة', 'Hide the list'); b.setAttribute('aria-expanded', 'true'); }
   };
   window.xfSave = async function (id) {
     const e = Store.get('experts', id); if (!e) return; const v = k => (document.getElementById(k).value || '').trim();
@@ -227,8 +261,8 @@
     for (const x of xfRecs(e)) await xfPut(x.id, { nameAr: ar, nameEn: en, phone: ph, institution: org, email: x.id === id ? em : x.email });
     await auditLog(e.skill, `تحديث بيانات الخبير: ${ar}`); toast(tx('تم الحفظ', 'Saved')); xfOpen(id);
   };
-  window.xfSetCls = async function (rid) {
-    const x = Store.get('experts', rid); if (!x) return; const to = (document.getElementById('xf-c-' + rid) || {}).value, from = xfCls(x); if (!to || to === from || to === 'req') return;
+  window.xfSetCls = async function (rid, toArg) {
+    const x = Store.get('experts', rid); if (!x) return; const to = toArg || (document.getElementById('xf-c-' + rid) || {}).value, from = xfCls(x); if (!to || to === from || to === 'req') return;
     const n = x.skill, back = state.xfId || rid;
     if (to === 'main') { const pv = curExpert(n); if (!(await confirmBox(tx(`جعل ${x.nameAr || ''} الخبير الرئيسي للمهارة ${n}؟${pv.name ? ' يصبح ' + pv.name + ' خبيراً ثانوياً.' : ''}`, 'Make main expert?')))) return; await xaPromoteGo(rid); xfOpen(back); return; }
     if (from === 'main' && !(await confirmBox(tx(`المهارة ${n} ستبقى بلا خبير رئيسي حتى تعيّن غيره. متابعة؟`, 'The skill will have no main expert. Continue?')))) return;
@@ -269,6 +303,63 @@
     const nid = xfNewId(n); await Store.put('experts', nid, { nameAr: ar, email: em, phone: ph, institution: org, skill: n, status: 'reserve', source: 'admin', createdAt: new Date().toISOString(), ...(c === 'sec' ? { full: true } : {}) });
     if (c === 'main') await xaPromoteGo(nid); else await xfSync([n]);
     await auditLog(n, `إضافة خبير للمهارة: ${ar} (${XF_L[c][0]})`); closeModal(); xfOpen(nid);
+  };
+
+  /* ---------- round 61: إدارة المهارات — the administrator adds a skill from the official WorldSkills list (it gets its cards for experts, competitors and
+     preparation) or removes an added one: every expert of it is excluded and every competitor archived, their accounts lose the skill (disabled when nothing is left),
+     and all the data stays. Adding it again brings the archived records back. The 21 approved target skills are fixed here. */
+  const skmBase = n => SKILLS.some(s => s.n === n && !s.int);
+  window.skMgr = function () {
+    modal(tx('إدارة المهارات', 'Manage skills'), `<div class="sm-tb"><input id="sm-q" type="search" placeholder="${tx('بحث بالرقم أو الاسم', 'Search by number or name')}" oninput="skMgrList()" aria-label="${tx('بحث', 'Search')}">
+      <div class="xf-seg" role="group">${[['all', 'الكل', 'All'], ['sr', 'كبار', 'Seniors'], ['jr', 'ناشئين', 'Juniors'], ['our', 'مهاراتنا', 'Ours']].map((f, i) => `<button type="button" data-f="${f[0]}" class="${i ? '' : 'on'}" aria-pressed="${!i}" onclick="skMgrF(this)">${tx(f[1], f[2])}</button>`).join('')}</div></div>
+      <div class="xf-box" style="max-height:440px"><table class="xf-t"><thead><tr><th style="width:64px">${tx('الرقم', 'No.')}</th><th>${tx('المهارة', 'Skill')}</th><th style="width:130px">${tx('الحالة', 'Status')}</th><th style="width:90px"></th></tr></thead><tbody id="sm-b"></tbody></table></div>`,
+      `<button class="btn sec" onclick="closeModal();render()">${tx('إغلاق', 'Close')}</button>`);
+    state.smF = 'all'; skMgrList();
+  };
+  window.skMgrF = function (b) { state.smF = b.dataset.f; b.parentNode.querySelectorAll('button').forEach(x => { x.classList.toggle('on', x === b); x.setAttribute('aria-pressed', x === b); }); skMgrList(); };
+  window.skMgrList = function () {
+    const tb = document.getElementById('sm-b'); if (!tb) return; const q = ((document.getElementById('sm-q') || {}).value || '').trim().toLowerCase(), F = state.smF || 'all', S = skSetDoc();
+    const L = wsCat().map(c => { const x = S.find(y => y.n === c.n), st = skmBase(c.n) ? 'base' : x && x.active !== false ? 'on' : x && x.removedAt ? 'rm' : 'off'; return Object.assign({ st }, c); })
+      .filter(c => (F === 'all' || (F === 'jr' ? c.jr : F === 'sr' ? !c.jr : c.st === 'base' || c.st === 'on')) && (!q || [c.n, c.en, c.ar].join(' ').toLowerCase().includes(q)));
+    const sl = { base: ['ok', tx('ضمن المهارات المعتمدة', 'Approved target skill')], on: ['ok', tx('مضافة', 'Added')], rm: ['rd', tx('أُزيلت · مؤرشفة', 'Removed · archived')], off: ['', tx('غير مضافة', 'Not added')] };
+    tb.innerHTML = L.map(c => `<tr><td><b>${c.n}</b></td><td>${esc(c.ar)} <span class="stat-l" dir="ltr" style="font-size:12px">${esc(c.en)}</span></td><td><span class="xf-pl ${sl[c.st][0]}">${sl[c.st][1]}</span></td>
+      <td style="text-align:end">${c.st === 'on' ? `<button class="btn sec sm" style="color:var(--red)" onclick="skMgrDel('${c.n}')">${tx('إزالة', 'Remove')}</button>` : c.st === 'base' ? '' : `<button class="btn sec sm" onclick="skMgrAdd('${c.n}')">${tx('إضافة', 'Add')}</button>`}</td></tr>`).join('') || `<tr><td colspan="4" class="empty">${tx('لا نتائج.', 'No results.')}</td></tr>`;
+  };
+  const skmAccs = async () => { if (window.ssLoadUsers) await window.ssLoadUsers(); return (state.ssU && state.ssU.list) || []; };
+  window.skMgrAdd = async function (n) {
+    const c = wsCat().find(x => x.n === n); if (!c || skmBase(n)) return; const S = skSetDoc(), i = S.findIndex(x => x.n === n);
+    const XE = Store.list('experts').filter(x => x.skill === n && x.skRm), XC = Store.list('competitors').filter(x => x.skill === n && x.skRm);
+    if (!(await confirmBox(tx(`إضافة المهارة ${n} ${c.ar}؟ تُفتح لها بطاقات الخبراء والمتسابقين والتجهيزات.${XE.length + XC.length ? ` ويُعاد أرشيفها: ${XE.length} خبير و${XC.length} متسابق.` : ''}`, `Add skill ${n}?`)))) return;
+    const ent = Object.assign(i >= 0 ? S[i] : {}, { n, en: c.en, ar: c.ar, sec: c.sec, cat: c.jr ? 'jr' : 'sr', base: c.base || '', team: 1, active: true, addedAt: todayISO() }); delete ent.removedAt;
+    if (i >= 0) S[i] = ent; else S.push(ent);
+    await skSetSave(S, `إضافة مهارة: ${n} ${c.ar}`);
+    for (const x of XE) { const pv = x.skRmPrev || 'add', main = pv === 'main' && !Store.list('experts').some(y => y.skill === n && y.status === 'approved');
+      await xfPut(x.id, Object.assign({ status: main ? 'approved' : pv === 'req' ? 'new' : 'reserve' }, pv === 'sec' || (pv === 'main' && !main) ? { full: true } : {}), ['skRm', 'skRmPrev', 'exclPrev', 'exclAt', 'exclWhy']); }
+    for (const x of XC) { const r = Object.assign({}, x, { status: x.skRmPrev || 'active' }); delete r.id; delete r.skRm; delete r.skRmPrev; delete r.skRmAt; await Store.put('competitors', x.id, r); }
+    if (XE.length) await xfSync([n]);
+    if (XE.length + XC.length) { const em = new Set(XE.concat(XC).map(x => String(x.email || '').toLowerCase()).filter(Boolean)); for (const u of await skmAccs()) if (!u.active && em.has(String(u.email || '').toLowerCase())) await window.ssUeAct(u.id, true); }
+    toast(tx('أُضيفت المهارة', 'Skill added')); skMgrList();
+  };
+  window.skMgrDel = function (n) {
+    const c = wsCat().find(x => x.n === n) || {}, XE = Store.list('experts').filter(x => x.skill === n && ['main', 'sec', 'add', 'req'].includes(xfCls(x))), XC = Store.list('competitors').filter(x => x.skill === n && !x.skRm);
+    modal(tx('إزالة المهارة', 'Remove the skill') + ` ${n}`, `<p><b>${esc(c.ar || n)}</b></p><p>${tx(`يُستبعد خبراؤها (${XE.length}) ويُؤرشف متسابقوها (${XC.length})، وتُسحب صلاحياتهم على المهارة، ويُعطَّل حساب من لا تبقى له مهارة. تبقى كل البيانات في الأرشيف، وتعود عند إضافة المهارة مرة أخرى.`, 'Its experts are excluded and competitors archived; all data is kept.')}</p>
+      <div class="form"><div class="field full"><label>${tx('السبب', 'Reason')}</label><textarea id="sm-w" rows="2"></textarea></div></div>`,
+      `<button class="btn sec" onclick="skMgr()">${tx('رجوع', 'Back')}</button><button class="btn danger" id="sm-go" onclick="skMgrDelGo('${n}')">${tx('إزالة', 'Remove')}</button>`);
+  };
+  window.skMgrDelGo = async function (n) {
+    const w = ((document.getElementById('sm-w') || {}).value || '').trim(); if (!w) { toast(tx('اكتب السبب', 'Enter the reason')); return; }
+    const b = document.getElementById('sm-go'); if (b) b.disabled = true; const S = skSetDoc(), i = S.findIndex(x => x.n === n); if (i < 0 || skmBase(n)) return;
+    const XE = Store.list('experts').filter(x => x.skill === n && ['main', 'sec', 'add', 'req'].includes(xfCls(x))), XC = Store.list('competitors').filter(x => x.skill === n && !x.skRm), why = 'إزالة المهارة: ' + w.slice(0, 280), at = todayISO();
+    for (const x of XE) await xfPut(x.id, { status: 'inactive', skRm: true, skRmPrev: xfCls(x), exclPrev: xfCls(x), exclAt: at, exclWhy: why }, ['full', 'eq']);
+    for (const x of XC) { const r = Object.assign({}, x, { status: 'withdrawn', skRm: true, skRmPrev: x.status || 'active', skRmAt: at }); delete r.id; await Store.put('competitors', x.id, r); }
+    if (XE.length) await xfSync([n]);
+    S[i] = Object.assign({}, S[i], { active: false, removedAt: at }); await skSetSave(S, `إزالة مهارة: ${n} — ${w}`);
+    const live = new Set(Store.list('experts').filter(x => ['main', 'sec', 'add', 'req'].includes(xfCls(x))).map(x => String(x.email || '').toLowerCase()));
+    const xem = new Set(XE.map(x => String(x.email || '').toLowerCase()).filter(Boolean)), cem = new Set(XC.map(x => String(x.email || '').toLowerCase()).filter(Boolean)), cid = new Set(XC.map(x => x.id));
+    for (const u of await skmAccs()) { if (!u.active) continue; const m = String(u.email || '').toLowerCase();
+      if ((u.role === 'expert' || u.role === 'assoc') && xem.has(m) && !live.has(m)) await window.ssUeAct(u.id, false);
+      else if (u.role === 'competitor' && (cem.has(m) || cid.has(u.cid)) && !(u.skills || []).some(s => s !== n)) await window.ssUeAct(u.id, false); }
+    toast(tx('أُزيلت المهارة وأُرشفت بياناتها', 'Skill removed; data archived')); skMgr();
   };
 
   function panel(d) {
@@ -320,7 +411,7 @@
     const secs = SECO.concat([...new Set(D.map(d => d.s.sec))].filter(k => !SECO.includes(k))).map(k => { const L = D.filter(d => (d.s.sec || '') === k || (k === 'other' && !d.s.sec)); if (!L.length) return '';
       return `<section class="ex-sec"><div class="ex-sh"><h3>${esc(secN(k))}</h3><span class="stat-l">${L.length} ${tx('مهارة', 'skills')} · ${tx('بخبير معتمد', 'with approved expert')} ${L.filter(d => d.ok).length}</span></div>${L.map(d => { const on = state.exSel === d.n, X2 = d.ok ? curExpert(d.n).name : ''; const t = d.score && d.score.total;
         return `<div><button type="button" class="ex-row${on ? ' on' : ''}" aria-expanded="${on}" aria-controls="ex-det" onclick="exSel('${d.n}')"><span class="ex-cd">${d.n}</span><span style="font-size:15px;font-weight:600">${skCell(d.s)}</span><span class="h1">${d.ok ? `<span style="font-size:14px">${esc(X2 || tx('خبير معتمد', 'Approved expert'))}</span>` : `<span class="ex-chip ex-no">${tx('بلا خبير', 'No expert')}</span>`}</span><span style="font-size:14px;font-weight:700;color:${t != null ? col(t) : 'var(--muted)'}${t != null ? ';cursor:pointer' : ''}"${t != null ? ` role="link" onclick="exEvalGo('${d.n}',event)"` : ''}>${t != null ? t + '%' : '—'}</span><span class="stat-l h1" style="font-size:14px">${d.active} ${tx('مستمر', 'active')}</span><span style="justify-self:end">${d.req ? `<span class="ex-chip ex-new">${tx('طلبات', 'Requests')} ${d.req}</span>` : ''}</span></button>${on ? panel(d) : ''}</div>`; }).join('')}</section>`; }).join('');
-    return admHead(tx('الخبراء', 'Experts'), '') + `<div class="ex">${kpi}${drop}${secs}</div>`;
+    return `<div class="ph"><div><h2>${tx('الخبراء', 'Experts')}</h2></div>${isAdminView() && ROLE.admin ? `<button class="btn sec" onclick="skMgr()">${tx('إدارة المهارات', 'Manage skills')}</button>` : ''}</div>` + `<div class="ex">${kpi}${drop}${secs}</div>`;
   };
 
   /* ---------- القائمة: إزالة «التدريب والتقييم»، وتحويل روابطها القديمة ---------- */

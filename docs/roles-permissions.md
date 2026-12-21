@@ -229,3 +229,16 @@
 - **المهارات الداخلية:** «الإعدادات ← المهارات» (flow `skset`). المهارة المضافة تظهر تلقائياً في شاشات الإدارة الداخلية كلها، ولا تظهر في الصفحات العامة ولا التسجيل العام (`skVis` و`pubSk`). الإيقاف يخفيها ولا يحذف شيئاً. في قاعدة البيانات `ss_skills_all()` لمسارات الخبير والإدارة، و`ss_skills()` يبقى للتسجيل العام.
 - **الناشئون:** 16J و23J. العمر من 14 إلى 16 سنة في سنة المشاركة القادمة (السنة التالية لتاريخ التسجيل)؛ 16 يُقبل ويظهر بالأحمر «لا يمكنه المشاركة في سنة المشاركة القادمة». في `comp_req_add` والنماذج.
 - **الاستبعاد من المهارة:** علامة × في بطاقة «خبراء المهارة» أو «استبعاد» في ملف الخبير، بسبب مكتوب. السجل يبقى (status inactive مع exclPrev وexclAt وexclWhy)، والحساب يفقد المهارة ويُعطَّل إذا لم تبق له مهارة. «إعادة» ترجعه بتصنيفه السابق وتفعّل حسابه. الرئيسي لا يُستبعد قبل تعيين غيره.
+
+## Round 61 — expert file redesign and managing skills from the WorldSkills list
+
+- **Expert file:** header (name, contact, account status and account buttons). Skills table: class by one click (main / secondary / additional), access in the same row (equipment filling for a secondary expert, granted screens for an additional one), exclude ✕ / restore. His competitors open from a button as a table (name, skill, stage, status, birth year · age). Details are folded at the bottom.
+- **Manage skills** (Experts page header, administrator only) replaces the former Settings → Skills tab. It lists the official WorldSkills skills (Shanghai 2026 numbering) and the WorldSkills Asia junior skills. The code is the WorldSkills number (juniors NNJ). The 21 approved target skills are fixed here; the public pages show only them.
+- **Adding a skill** opens its cards for experts, competitors and preparation.
+- **Removing a skill:**
+  - its experts are excluded (status inactive, `skRm`);
+  - its competitors are archived (status withdrawn, `skRm` with the previous status);
+  - accounts lose the skill, and an account with no skill left is disabled;
+  - nothing is deleted.
+- **Adding a removed skill again** brings back the archived records and accounts.
+- **Database:** the list `flow/skset` (codes and names only) is readable by every role (`docs_public_read`). The removal reason is kept in the audit log (supabase/security_hardening61.sql).
