@@ -296,3 +296,4 @@
   
   It is counted across all tabs (`ss_last`). A notice shows a minute before the end and stays until the page is used. After the sign-out, the sign-in page says the session ended after a time without use.
 - Round 61: the «مقرات الاستضافة» tab and its data (`flow/hosts`) were removed. The host organisation is set only per city in the plan builder, and the committees' safety-officer table takes its venues from the plans' cities. «المسابقة الوطنية» has three tabs: plan builder, committees, equipment and delegation.
+- Round 61: every skill number shown in the participations (skill list, participating skills and the export) is the WorldSkills International number (Shanghai 2026 list), not the WorldSkills Asia order; stored keys and order unchanged.
