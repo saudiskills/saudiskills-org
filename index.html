@@ -1778,7 +1778,7 @@ function tEditor(n) {
         <div class="stat-l">${d.items.length} ${tx('بنداً', 'lines')} · ${PR && unp ? `<span style="color:var(--red)">${unp} ${tx('بلا سعر', 'unpriced')}</span> · ` : ''}${bqBadge(st)}${d.approvedAt ? ' ' + fmtDate(d.approvedAt) : ''}</div></div>
       <div style="display:flex;gap:8px;flex-wrap:wrap">${actions}</div></div>
     <div class="form" style="margin-top:14px">
-      ${fld(tx('المسؤول عن التعبئة (خبير المهارة)', 'Responsible (skill expert)'), ROLE.admin && st !== 'approved' ? `<input id="tq-as" list="tq-exp" value="${esc(d.assignee || '')}" onchange="bqAssignee(this.value)"><datalist id="tq-exp">${[...new Set([CUR_EXPERTS[n], ...Store.list('experts').filter(e => e.skill === n).map(e => e.nameAr)].filter(Boolean))].map(nm => `<option value="${esc(nm)}">`).join('')}</datalist>` : `<input disabled value="${esc(d.assignee || '—')}">`)}
+      ${fld(tx('المسؤول عن التعبئة (خبير المهارة)', 'Responsible (skill expert)'), ROLE.admin && st !== 'approved' ? `${(() => { const L0 = [...new Set([CUR_EXPERTS[n], ...Store.list('experts').filter(e => e.skill === n && !XP_OUT.includes(e.status || '')).map(e => e.nameAr)].filter(Boolean))]; if (d.assignee && !L0.includes(d.assignee)) L0.unshift(d.assignee); return `<select id="tq-as" onchange="bqAssignee(this.value)"><option value="">${tx('— اختر —', '— choose —')}</option>${L0.map(nm => `<option value="${esc(nm)}" ${d.assignee === nm ? 'selected' : ''}>${esc(nm)}</option>`).join('')}</select>`; })()}` : `<input disabled value="${esc(d.assignee || '—')}">`)}
       ${last ? fld(tx('آخر ملاحظة', 'Last note'), `<input disabled value="${esc(last.note)}">`) : ''}
     </div>${info}
     <div class="tbl-wrap" style="margin-top:12px"><table><thead><tr><th>م</th><th>${tx('البند', 'Item')}</th><th>${tx('المواصفة', 'Specification')}</th><th>${tx('الوحدة', 'Unit')}</th><th>${tx('الكمية المرجعية', 'Reference quantity')}</th>${PR ? `<th>${tx('السعر الاسترشادي', 'Reference price')}</th>` : ''}<th>${tx('ملاحظات', 'Notes')}</th>${ed ? '<th></th>' : ''}</tr></thead><tbody>
@@ -3610,15 +3610,47 @@ function curExpert(n) { const e = Store.list('experts').find(x => x.skill === n 
   if (p && p.email && e.email && String(p.email).toLowerCase() !== String(e.email).toLowerCase()) p = null;
   return { e, p, name: e ? ((p && p.nameAr) || e.nameAr || dn(e) || '') : '', phone: e ? ((p && p.phone) || e.phone || '') : '', email: e ? ((p && p.email) || e.email || '') : '' }; }
 
+/* round 61: one way to choose an expert everywhere — every registered expert (archived ones left out), one line per person, this skill's experts first,
+   with a search box. Choosing someone from another skill copies his record into this skill (xpCopyTo); typing a new person is the last, folded option. */
+const XP_OUT = ['rejected', 'withdrawn', 'inactive', 'former'];
+function xpPeople(n) {
+  const M = new Map(), key = e => String(e.email || '').toLowerCase().trim() || ('nm:' + String(e.nameAr || '').trim());
+  Store.list('experts').filter(e => !XP_OUT.includes(e.status || '') && (e.nameAr || e.nameEn)).forEach(e => {
+    const k = key(e), cur = M.get(k), sc = (e.skill === n ? 2 : 0) + (e.status === 'approved' || e.full ? 1 : 0);
+    const sks = new Set(cur ? cur.sks : []); sks.add(e.skill);
+    M.set(k, !cur || sc > cur.sc ? { e, sc, sks } : Object.assign(cur, { sks }));
+  });
+  return [...M.values()].sort((a, b) => (b.e.skill === n) - (a.e.skill === n) || String(a.e.nameAr || '').localeCompare(String(b.e.nameAr || ''), 'ar'));
+}
+function xpPicker(id, n, o) {
+  o = o || {}; const L = xpPeople(n).filter(p => !(o.notIn && p.sks.has(n)));
+  const opt = p => `<option value="${p.e.id}" ${o.sel === p.e.id ? 'selected' : ''}>${esc(p.e.nameAr || dn(p.e))} — ${[...p.sks].sort().join('، ')}${p.e.skill === n ? ' · ' + esc(lbl(EXP_STATUS, p.e.status) || '') : ''}</option>`;
+  const own = L.filter(p => p.e.skill === n), oth = L.filter(p => p.e.skill !== n);
+  if (!L.length) return `<p class="stat-l" style="margin:0">${tx('لا يوجد خبراء مسجلون بعد.', 'No registered experts yet.')}</p><input type="hidden" id="${id}" value="">`;
+  return `<input type="search" placeholder="${tx('بحث بالاسم أو رقم المهارة', 'Search by name or skill number')}" aria-label="${tx('بحث', 'Search')}" oninput="xpFilter(this,'${id}')" style="margin-bottom:6px;width:100%">
+    <select id="${id}" size="${Math.min(9, L.length + (own.length ? 1 : 0) + (oth.length ? 1 : 0) + 1)}" style="width:100%"><option value="">${tx('— لا أحد —', '— none —')}</option>${own.length ? `<optgroup label="${tx('خبراء المهارة', 'This skill')} ${n}">${own.map(opt).join('')}</optgroup>` : ''}${oth.length ? `<optgroup label="${tx('خبراء المهارات الأخرى', 'Other skills')}">${oth.map(opt).join('')}</optgroup>` : ''}</select>`;
+}
+function xpFilter(inp, id) { const q = inp.value.trim().toLowerCase(), s = document.getElementById(id); if (!s || !s.options) return; [...s.options].forEach(op => { if (!op.value) return; const hit = !q || op.text.toLowerCase().includes(q); op.hidden = !hit; op.disabled = !hit; }); }
+/* copy a registered expert into skill n (his record there, if he already has a live one, is used as it is) */
+async function xpCopyTo(srcId, n, extra) {
+  const s = Store.get('experts', srcId); if (!s) return null; if (s.skill === n) return s.id;
+  const em = String(s.email || '').toLowerCase(), have = em && Store.list('experts').find(x => x.skill === n && String(x.email || '').toLowerCase() === em && !XP_OUT.includes(x.status || ''));
+  if (have) return have.id;
+  const id = 'x' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), r = { skill: n, status: 'reserve', source: 'admin', copiedFrom: s.id, createdAt: new Date().toISOString() };
+  ['nameAr', 'nameEn', 'phone', 'email', 'institution', 'org', 'city', 'region', 'cvUrl', 'cvName', 'wsId'].forEach(k => { if (s[k]) r[k] = s[k]; });
+  await Store.put('experts', id, Object.assign(r, extra || {})); return id;
+}
 function expChange(n) {
-  const L2 = Store.list('experts').filter(e => e.skill === n); const X = curExpert(n);
-  modal(tx(`خبير المهارة ${n}`, `Skill ${n} expert`), `<div class="form">${L2.length ? fld(tx('اختر من الخبراء المسجلين', 'Choose a registered expert'), `<select id="ec-s"><option value="">—</option>${L2.map(e => `<option value="${e.id}" ${X.e && X.e.id === e.id ? 'selected' : ''}>${esc(e.nameAr || dn(e))} (${esc(lbl(EXP_STATUS, e.status))})</option>`).join('')}</select>`, { full: 1 }) : ''}
-    ${fld(tx('أو أدخل يدوياً: الاسم', 'Or enter manually: name'), '<input id="ec-n">')}${fld(tx('الجوال', 'Mobile'), '<input id="ec-p" dir="ltr">')}${fld(tx('الإيميل (للدخول)', 'Email (sign-in)'), '<input id="ec-e" dir="ltr" type="email">', { full: 1 })}</div><p class="stat-l">${tx('يُحفظ الخبير السابق في السجل.', 'The previous expert is kept in the log.')}</p>`,
+  const X = curExpert(n);
+  modal(tx(`الخبير الرئيسي للمهارة ${n}`, `Skill ${n} main expert`), `<div class="form"><div class="field full"><label>${tx('اختر من الخبراء المسجلين', 'Choose a registered expert')}</label>${xpPicker('ec-s', n, { sel: X.e ? X.e.id : '' })}</div></div>
+    <details style="margin-top:10px"><summary class="ex-lnk" style="display:inline">${tx('خبير غير مسجل في الموقع', 'An expert not registered on the site')}</summary><div class="form" style="margin-top:8px">${fld(tx('الاسم', 'Name'), '<input id="ec-n">')}${fld(tx('الجوال', 'Mobile'), '<input id="ec-p" dir="ltr">')}${fld(tx('البريد الإلكتروني (للدخول)', 'Email (sign-in)'), '<input id="ec-e" dir="ltr" type="email">', { full: 1 })}</div></details>
+    <p class="stat-l" style="margin-top:10px">${tx('الخبير الرئيسي السابق يصبح خبيرًا ثانويًا.', 'The previous main expert becomes a secondary expert.')}</p>`,
     `<button class="btn sec" onclick="closeModal()">${tx('إلغاء', 'Cancel')}</button><button class="btn" onclick="expChangeGo('${n}')">${tx('حفظ', 'Save')}</button>`);
 }
 async function expChangeGo(n) {
-  const sel = (document.getElementById('ec-s') || {}).value, nm = document.getElementById('ec-n').value.trim(), ph = document.getElementById('ec-p').value.trim(), em = document.getElementById('ec-e').value.trim();
-  if (!sel && !nm) { toast(tx('اختر خبيراً أو أدخل اسمه', 'Choose or enter an expert')); return; }
+  const pick = (document.getElementById('ec-s') || {}).value, nm = document.getElementById('ec-n').value.trim(), ph = document.getElementById('ec-p').value.trim(), em = document.getElementById('ec-e').value.trim();
+  if (!pick && !nm) { toast(tx('اختر خبيراً أو أدخل اسمه', 'Choose or enter an expert')); return; }
+  const sel = pick ? await xpCopyTo(pick, n) : '';   /* round 61: an expert of another skill gets his own record in this skill */
   const prev = Store.list('experts').filter(e => e.skill === n && e.status === 'approved'); for (const e of prev) { if (e.id === sel) continue; const r = Object.assign({}, e, { status: 'reserve', full: true, formerAt: todayISO() }); delete r.id; await Store.put('experts', e.id, r); }   /* round 61: as in the expert file, the previous main expert becomes secondary */
   let id = sel; if (sel) { const e = Store.get('experts', sel); const r = Object.assign({}, e, { status: 'approved' }); delete r.id; await Store.put('experts', sel, r); } else { id = rid(); await Store.put('experts', id, { nameAr: nm, phone: ph, email: em, skill: n, status: 'approved', role: 'expert', manual: true, createdAt: todayISO() }); }
   /* round 50: a new expert starts from a clean profile built from his own record (as in xaPromoteGo); the previous expert's details never carry over */

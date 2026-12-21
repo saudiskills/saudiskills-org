@@ -277,14 +277,29 @@
       if (window.ssLoadUsers) await window.ssLoadUsers();
     }
   };
+  /* round 61: deleting an expert's account from «الصلاحيات» excludes him from every skill (archived, restorable); a main expert leaves his skill without one */
+  window.xfLiveOf = email => { const em = String(email || '').toLowerCase(); return em ? Store.list('experts').filter(x => String(x.email || '').toLowerCase() === em && ['main', 'sec', 'add', 'req'].includes(xfCls(x))).map(x => Object.assign({ clsL: xfLbl(xfCls(x)) }, x)) : []; };
+  window.xfExcAll = async function (email, why) {
+    const L = xfLiveOf(email), at = todayISO(); if (!L.length) return 0;
+    for (const x of L) await xfPut(x.id, { status: 'inactive', exclPrev: xfCls(x), exclAt: at, exclWhy: why }, ['full', 'eq']);
+    await xfSync([...new Set(L.map(x => x.skill))]);
+    for (const x of L) await auditLog(x.skill, `استبعاد خبير (${why}): ${x.nameAr || ''}`);
+    return L.length;
+  };
   window.xfNew = function (n) {
-    const f = (k, l, o) => `<div class="field${o && o.full ? ' full' : ''}"><label>${l}</label><input id="${k}"${o && o.ltr ? ' dir="ltr"' : ''}></div>`;
-    modal(tx('إضافة خبير للمهارة', 'Add an expert') + ` ${n}`, `<div class="form">${f('xn-ar', tx('الاسم بالعربية', 'Arabic name'))}${f('xn-ph', tx('الجوال', 'Mobile'), { ltr: 1 })}${f('xn-em', tx('البريد الإلكتروني', 'Email'), { ltr: 1 })}${f('xn-org', tx('الجهة', 'Organisation'))}
-      <div class="field full"><label>${tx('التصنيف', 'Class')}</label><select id="xn-c">${['sec', 'add', 'main'].map(k => `<option value="${k}">${xfLbl(k)}</option>`).join('')}</select></div></div>`,
+    const f = (k, l, o) => `<div class="xf-fd${o && o.full ? ' full' : ''}"><label for="${k}">${l}</label><input id="${k}"${o && o.ltr ? ' dir="ltr"' : ''}></div>`;
+    modal(tx('إضافة خبير للمهارة', 'Add an expert') + ` ${n}`, `<div class="xf-fd full"><label>${tx('اختر من الخبراء المسجلين', 'Choose a registered expert')}</label>${xpPicker('xn-p', n, { notIn: true })}</div>
+      <details style="margin-top:10px"><summary class="ex-lnk" style="display:inline">${tx('خبير غير مسجل في الموقع', 'An expert not registered on the site')}</summary><div class="xf-fm">${f('xn-ar', tx('الاسم بالعربية', 'Arabic name'))}${f('xn-ph', tx('الجوال', 'Mobile'), { ltr: 1 })}${f('xn-em', tx('البريد الإلكتروني', 'Email'), { ltr: 1 })}${f('xn-org', tx('الجهة', 'Organisation'))}</div></details>
+      <div class="xf-fd" style="margin-top:12px;max-width:240px"><label for="xn-c">${tx('التصنيف', 'Class')}</label><select id="xn-c">${['sec', 'add', 'main'].map(k => `<option value="${k}">${xfLbl(k)}</option>`).join('')}</select></div>`,
       `<button class="btn sec" onclick="closeModal()">${tx('إلغاء', 'Cancel')}</button><button class="btn" onclick="xfNewGo('${n}')">${tx('إضافة', 'Add')}</button>`);
   };
   window.xfNewGo = async function (n) {
-    const v = k => (document.getElementById(k).value || '').trim(); const ar = v('xn-ar'), ph = v('xn-ph'), em = v('xn-em').toLowerCase(), org = v('xn-org'), c = v('xn-c');
+    const v = k => ((document.getElementById(k) || {}).value || '').trim(); const ar = v('xn-ar'), ph = v('xn-ph'), em = v('xn-em').toLowerCase(), org = v('xn-org'), c = v('xn-c'), pick = v('xn-p');
+    if (pick) {   /* round 61: a registered expert, from this or another skill */
+      const s = Store.get('experts', pick); const nid = await xpCopyTo(pick, n, c === 'sec' ? { full: true } : {}); if (!nid) return;
+      if (c === 'main') await xaPromoteGo(nid); else { if (c === 'sec') await xfPut(nid, { full: true }); await xfSync([n]); }
+      await auditLog(n, `إضافة خبير للمهارة: ${(s && s.nameAr) || ''} (${XF_L[c][0]})`); closeModal(); xfOpen(nid); return;
+    }
     if (!ar || !em) { toast(tx('الاسم والبريد مطلوبان', 'Name and email required')); return; } if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(em)) { toast(tx('البريد الإلكتروني غير صحيح', 'Invalid email')); return; }
     if (ph && !/^05\d{8}$/.test(ph)) { toast(tx('رقم الجوال: 10 أرقام يبدأ بـ 05.', 'Mobile: 10 digits starting with 05.')); return; }
     if (Store.list('experts').some(x => x.skill === n && String(x.email || '').toLowerCase() === em && !XF_OUT.includes(x.status || ''))) { toast(tx('هذا الخبير مسجل في المهارة', 'Already in this skill')); return; }

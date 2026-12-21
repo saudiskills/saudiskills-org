@@ -268,3 +268,14 @@
   - every minute, and on returning to the window, the account is checked: a change of role, skills, screens or status reloads the page;
   - the copies read through functions (`expert_docs`, `assoc_data`, `viewer_data`, `granted_data`, `part_mine`, `my_files`, `my_docs`) are read again; a row no longer returned leaves the page;
   - an expert's save of the national template or a bill of quantities shows on his own screen at once.
+
+## Round 61 — one way to choose an expert; account deletion reaches the expert record (21 Dec 2026)
+
+- **Choosing an expert:** «تعيين خبير» and «إضافة خبير للمهارة» choose from every registered expert. The list has one line per person, this skill's experts first, and a search box. Archived experts are left out.
+- **An expert from another skill:** choosing him copies his record into this skill (`xpCopyTo`: name, mobile, email, organisation, CV) with the chosen class, and his account gets the skill. Typing a person who is not registered is a folded, last option.
+- **The national template's «المسؤول عن التعبئة»** is a list of the skill's experts (no free text).
+- **Committee member names** suggest the registered experts as they are typed, and accept a name from outside.
+- **Deleting an expert's account in «الصلاحيات»:**
+  - the dialog first lists his skills and classes;
+  - on deletion he is excluded from all of them (archived, restorable), and a main expert leaves his skill without one (`xfExcAll`).
+- **Data:** the main expert of skill 56, whose account was deleted on 21 Dec, was excluded and archived; skill 56 has no main expert.
