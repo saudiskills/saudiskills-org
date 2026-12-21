@@ -298,3 +298,4 @@
 - Round 61: the «مقرات الاستضافة» tab and its data (`flow/hosts`) were removed. The host organisation is set only per city in the plan builder, and the committees' safety-officer table takes its venues from the plans' cities. «المسابقة الوطنية» has three tabs: plan builder, committees, equipment and delegation.
 - Round 61: every skill number shown in the participations (skill list, participating skills and the export) is the WorldSkills International number (Shanghai 2026 list), not the WorldSkills Asia order; stored keys and order unchanged.
 - Round 61: WorldSkills Aichi 2028 (ws28) has its official skills list in the participations: 64 skills from the WorldSkills International registry (event 630, read 21 Dec 2026), 61 numbered skills (no 51, 52, 55) and PO1–PO3, our 21 marked as ours, numbers shown as listed.
+- Round 61: in WorldSkills Aichi 2028 our 21 skills participate as in Asia (preselected; one competitor each, two in 23 and 54).
