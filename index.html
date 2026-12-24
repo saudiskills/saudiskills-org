@@ -2348,6 +2348,9 @@ const _pageHome1 = pageHome;
 pageHome = function () { const r = route(); if (r === 'track') return pageTrack(); if (r.startsWith('checkin-')) return pageCheckin(r.slice(8)); if (r.startsWith('exam-')) return pageExam(r.slice(5)); return _pageHome1(); };
 const _header1 = header;
 header = function (r) { let h = _header1(r); const on = r === 'track' ? ' class="on"' : ''; h = h.replace(/(<a [^>]*href="#register"[^>]*>[\s\S]*?<\/a>)/, `$1<a href="#track"${on}>${tx('متابعة الطلب', 'Track application')}</a>`); return h; };
+/* FAQ page link (24 Dec 2026) */
+const _headerFaq = header;
+header = function (r) { return _headerFaq(r).replace(/(<a [^>]*href="#track"[^>]*>[\s\S]*?<\/a>)/, `$1<a href="faq.html">${tx('الأسئلة الشائعة', 'FAQ')}</a>`); };
 const _pagePortal1 = pagePortal;
 
 /* ===== الجوائز والفرص — 26 نوفمبر 2026 ===== */
