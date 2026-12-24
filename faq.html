@@ -55,17 +55,22 @@ header nav a{text-decoration:none;opacity:.85}header nav a.on{opacity:1;color:va
 .orn::after{transform:scaleX(-1)}
 .hero h1{font-size:clamp(32px,5.2vw,58px);font-weight:800;line-height:1.3;max-width:860px;margin:0 auto}
 .hero h1 span{background:linear-gradient(90deg,var(--g),var(--o));-webkit-background-clip:text;background-clip:text;color:transparent}
-.stats{display:flex;justify-content:center;gap:0;flex-wrap:wrap;margin-top:42px}
-.stats div{padding:0 34px;border-inline-start:1px solid rgba(255,255,255,.18)}.stats div:first-child{border:0}
-.stats b{display:block;font-family:var(--kufi);font-size:38px;line-height:1.1;color:var(--g)}.stats span{font-size:14px;opacity:.85}
-.hero .acts{display:flex;gap:12px;justify-content:center;flex-wrap:wrap;margin-top:36px}
+.vid{position:relative;max-width:920px;margin:40px auto 0;aspect-ratio:16/9;border-radius:22px;padding:3px;background:linear-gradient(135deg,var(--g),var(--o));box-shadow:0 30px 60px -25px rgba(0,0,0,.6)}
+.vp,.vp iframe{position:absolute;inset:3px;width:calc(100% - 6px);height:calc(100% - 6px);border:0;border-radius:19px;overflow:hidden;background:#1a1147 url(assets/img/hero.jpg) center/cover}
+.vp iframe{inset:0;width:100%;height:100%;pointer-events:none}
+.vbar{position:absolute;inset-inline:18px;bottom:18px;display:flex;justify-content:space-between;align-items:center;gap:10px;z-index:2}
+.vbar button{display:inline-flex;align-items:center;gap:8px;min-height:46px;border:0;border-radius:999px;font:inherit;font-weight:700;cursor:pointer;color:#fff;background:rgba(26,17,71,.78);backdrop-filter:blur(6px)}
+.snd{padding:0 20px 0 22px;background:linear-gradient(90deg,var(--g),var(--o))!important;animation:pulse 1.8s ease-in-out infinite}
+.snd[aria-pressed=true]{animation:none;background:rgba(26,17,71,.78)!important}
+.pp{width:46px;justify-content:center}
+@keyframes pulse{0%,100%{box-shadow:0 0 0 0 rgba(247,162,27,.55)}50%{box-shadow:0 0 0 12px rgba(247,162,27,0)}}
+.hero .wrap{padding-bottom:96px}
 </style>
 <section class="hero"><div class="wrap">
   <div class="lock"><img src="assets/img/logo-white.png" alt="المهارات السعودية"><i></i><div><b>المملكة العربية السعودية</b><span>KINGDOM OF SAUDI ARABIA</span></div></div>
   <div class="orn">الأسئلة الشائعة</div>
   <h1>رحلتك نحو <span>منصات التتويج العالمية</span></h1>
-  <div class="stats"><div><b>21</b><span>مهارة معتمدة</span></div><div><b>3</b><span>محطات دولية قادمة</span></div><div><b>6</b><span>مراحل للتأهل</span></div></div>
-  <div class="acts"><a class="btn" href="/#register">سجّل الآن</a><a class="btn sec" href="/#skills">اكتشف مهارتك</a></div>
+  <div class="vid" id="vid"><div class="vp" id="yt"></div><div class="vbar"><button type="button" class="snd" id="snd" aria-pressed="false"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H2v6h4l5 4z"/><path id="snw" d="M23 9l-6 6M17 9l6 6"/></svg><span id="sntx">شغّل الصوت</span></button><button type="button" class="pp" id="pp" aria-label="إيقاف الفيديو"><svg id="ppi" width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg></button></div></div>
 </div></section>
 
 <style>
@@ -179,6 +184,24 @@ const V=[
 '<p>في التدريب تعلمت أن جودة اللحام تُقاس بالفحص، لا بالمظهر. اشتغلت على المواصفات والرسومات وإجراءات السلامة كما تُطبَّق في المشاريع الصناعية.</p><p>المسابقة عرّفتني بخبراء وجهات في القطاع داخل المملكة، وفتحت لي فرصاً عملية ما كنت لأصل إليها بهذه السرعة.</p>',['فرص عمل','الصناعة الوطنية','السلامة والجودة']]
 ];
 document.getElementById('cards').innerHTML=V.map(([img,n,ev,tx,g])=>`<article class="vc"><div class="im" style="background-image:url(${img})"><img src="assets/img/logo-white.png" alt="المهارات السعودية"></div><div class="bd"><h3>${n}</h3><div class="ev" dir="ltr" style="text-align:right">${ev}</div><div class="tx">${tx}</div></div></article>`).join('');
+}
+</script>
+
+<script>
+{
+const ID='XhXnIrivjSM',snd=document.getElementById('snd'),sntx=document.getElementById('sntx'),snw=document.getElementById('snw'),pp=document.getElementById('pp'),ppi=document.getElementById('ppi');
+let pl=null,muted=true,playing=true;
+const PAUSE='<rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/>',PLAY='<path d="M7 4.5v15l13-7.5z"/>';
+function setMute(m){muted=m;if(pl){m?pl.mute():(pl.unMute(),pl.setVolume(100))}snd.setAttribute('aria-pressed',String(!m));sntx.textContent=m?'شغّل الصوت':'كتم الصوت';snw.setAttribute('d',m?'M23 9l-6 6M17 9l6 6':'M15.5 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14')}
+function setPlay(p){playing=p;if(pl){p?pl.playVideo():pl.pauseVideo()}ppi.innerHTML=p?PAUSE:PLAY;pp.setAttribute('aria-label',p?'إيقاف الفيديو':'تشغيل الفيديو')}
+snd.addEventListener('click',e=>{e.stopPropagation();setMute(!muted);first=false});
+pp.addEventListener('click',e=>{e.stopPropagation();setPlay(!playing)});
+let first=true;const wake=()=>{if(first&&pl){first=false;setMute(false)}};
+addEventListener('pointerdown',wake,{once:false});addEventListener('keydown',wake);
+if(/(^|\.)saudiskills\.org$/.test(location.hostname)){
+  window.onYouTubeIframeAPIReady=()=>{pl=new YT.Player('yt',{host:'https://www.youtube-nocookie.com',videoId:ID,playerVars:{autoplay:1,mute:1,controls:0,loop:1,playlist:ID,rel:0,playsinline:1,modestbranding:1,iv_load_policy:3,disablekb:1},events:{onReady:e=>{e.target.mute();e.target.playVideo()}}})};
+  const s=document.createElement('script');s.src='https://www.youtube.com/iframe_api';document.head.appendChild(s);
+}
 }
 </script>
 </body>

@@ -104,3 +104,9 @@
   for = "/readme.md"
   [headers.values]
     Content-Security-Policy = "default-src 'self'; script-src 'self' 'unsafe-inline' https://accounts.google.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https://effqwcadqczxoruceymq.supabase.co; connect-src 'self' https://effqwcadqczxoruceymq.supabase.co wss://effqwcadqczxoruceymq.supabase.co https://www.googleapis.com https://accounts.google.com; frame-src 'self' blob: https://effqwcadqczxoruceymq.supabase.co https://accounts.google.com; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'"
+
+# FAQ page: own content policy; allows only the privacy-mode YouTube player for the hero video (24 Dec 2026)
+[[headers]]
+  for = "/faq.html"
+  [headers.values]
+    Content-Security-Policy = "default-src 'self'; script-src 'self' 'unsafe-inline' https://www.youtube.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data:; connect-src 'self'; frame-src https://www.youtube-nocookie.com; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'"
