@@ -96,6 +96,8 @@ details[open] summary::after{content:'−';background:var(--o);color:#fff}
 .vh{text-align:center;max-width:720px;margin:0 auto}
 .vh .orn{margin:0 auto 12px}
 .vh h2{font-size:clamp(28px,4vw,40px)}
+.vh h2.orn{font-family:'IBM Plex Sans Arabic',sans-serif;font-weight:600;color:var(--g);margin:0 auto;gap:18px}
+.vh h2.orn::before,.vh h2.orn::after{width:110px}
 .vh p{opacity:.82;margin:12px 0 0}
 .cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:22px;margin-top:44px}
 .vc{background:#fff;color:#1c2321;border-radius:18px;overflow:hidden;display:flex;flex-direction:column}
@@ -113,7 +115,7 @@ details[open] summary::after{content:'−';background:var(--o);color:#fff}
 .vc .gain span{font-size:12.5px;font-weight:600;color:#2b1e6e;background:#efedf8;padding:3px 10px;border-radius:8px}
 </style>
 <section class="voices"><div class="wrap">
-  <div class="vh"><h2>تجارب المتسابقين</h2></div>
+  <div class="vh"><h2 class="orn">تجارب المتسابقين</h2></div>
   <div class="cards" id="cards"></div>
 </div></section>
 
