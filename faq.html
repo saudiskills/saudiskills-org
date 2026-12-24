@@ -198,18 +198,21 @@ document.getElementById('cards').innerHTML=V.map(([img,n,ev,tx,g])=>`<article cl
 <script>
 {
 const ID='XhXnIrivjSM',snd=document.getElementById('snd'),sntx=document.getElementById('sntx'),snw=document.getElementById('snw'),pp=document.getElementById('pp'),ppi=document.getElementById('ppi');
-let pl=null,muted=true,playing=true;
+const touch=matchMedia('(pointer:coarse)').matches;
+let pl=null,ready=false,muted=true,first=true;
 const PAUSE='<rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/>',PLAY='<path d="M7 4.5v15l13-7.5z"/>';
-function setMute(m){muted=m;if(pl){m?pl.mute():(pl.unMute(),pl.setVolume(100))}snd.setAttribute('aria-pressed',String(!m));sntx.textContent=m?'شغّل الصوت':'كتم الصوت';snw.setAttribute('d',m?'M23 9l-6 6M17 9l6 6':'M15.5 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14')}
-function setPlay(p){playing=p;if(pl){p?pl.playVideo():pl.pauseVideo()}ppi.innerHTML=p?PAUSE:PLAY;pp.setAttribute('aria-label',p?'إيقاف الفيديو':'تشغيل الفيديو')}
-snd.addEventListener('click',e=>{e.stopPropagation();setMute(!muted);first=false});
-pp.addEventListener('click',e=>{e.stopPropagation();setPlay(!playing)});
-let tried=false;function autoSound(){if(!first||!muted||!pl)return;pl.unMute();pl.setVolume(100);setTimeout(()=>{if(!first)return;const st=pl.getPlayerState();if(pl.isMuted()||st===2||st===-1){pl.mute();pl.playVideo()}else{first=false;setMute(false)}},700)}
-let first=true;const wake=()=>{if(!first)return;first=false;setMute(false)};
-addEventListener('pointerdown',wake,{once:false});addEventListener('keydown',wake);
+const isPlaying=()=>ready&&pl.getPlayerState()===1;
+function ui(){snd.setAttribute('aria-pressed',String(!muted));sntx.textContent=muted?'شغّل الصوت':'كتم الصوت';snw.setAttribute('d',muted?'M23 9l-6 6M17 9l6 6':'M15.5 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14')}
+function setMute(m){muted=m;if(ready){if(m)pl.mute();else{pl.unMute();pl.setVolume(100);pl.playVideo()}}ui()}
+function ppUi(p){ppi.innerHTML=p?PAUSE:PLAY;pp.setAttribute('aria-label',p?'إيقاف الفيديو':'تشغيل الفيديو')}
+snd.addEventListener('click',e=>{e.stopPropagation();first=false;setMute(!muted)});
+pp.addEventListener('click',e=>{e.stopPropagation();if(!ready)return;if(isPlaying())pl.pauseVideo();else{if(first){first=false;muted=false;pl.unMute();pl.setVolume(100);ui()}pl.playVideo()}});
+function autoSound(){if(touch||!first||!muted||!ready)return;pl.unMute();pl.setVolume(100);setTimeout(()=>{if(!first)return;const st=pl.getPlayerState();if(pl.isMuted()||st!==1){pl.mute();pl.playVideo()}else{first=false;muted=false;ui()}},700)}
+const wake=()=>{if(!first)return;first=false;setMute(false)};
+for(const ev of['click','touchend','keydown'])addEventListener(ev,wake,{passive:true});
 if(/(^|\.)saudiskills\.org$/.test(location.hostname)){
-  window.onYouTubeIframeAPIReady=()=>{pl=new YT.Player('yt',{host:'https://www.youtube-nocookie.com',videoId:ID,playerVars:{autoplay:0,mute:1,controls:0,loop:1,playlist:ID,rel:0,playsinline:1,modestbranding:1,iv_load_policy:3,disablekb:1},events:{onReady:e=>{setTimeout(()=>{muted?e.target.mute():(e.target.unMute(),e.target.setVolume(100));e.target.playVideo();setTimeout(autoSound,250)},Math.max(0,2000-performance.now()))},onStateChange:e=>{if(e.data===1){document.querySelector('.vp').classList.add('on');}}}})};
-  setTimeout(()=>{const s=document.createElement('script');s.src='https://www.youtube.com/iframe_api';document.head.appendChild(s)},0);
+  window.onYouTubeIframeAPIReady=()=>{pl=new YT.Player('yt',{host:'https://www.youtube-nocookie.com',videoId:ID,playerVars:{autoplay:1,mute:1,controls:0,loop:1,playlist:ID,rel:0,playsinline:1,modestbranding:1,iv_load_policy:3,disablekb:1},events:{onReady:e=>{ready=true;if(muted)e.target.mute();else{e.target.unMute();e.target.setVolume(100)}e.target.playVideo();setTimeout(autoSound,300)},onStateChange:e=>{ppUi(e.data===1||e.data===3);if(e.data===1)document.querySelector('.vp').classList.add('on')}}})};
+  setTimeout(()=>{const s=document.createElement('script');s.src='https://www.youtube.com/iframe_api';document.head.appendChild(s)},Math.max(0,1200-performance.now()));
 }
 }
 </script>
