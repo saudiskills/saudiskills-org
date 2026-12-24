@@ -203,10 +203,11 @@ function setMute(m){muted=m;if(pl){m?pl.mute():(pl.unMute(),pl.setVolume(100))}s
 function setPlay(p){playing=p;if(pl){p?pl.playVideo():pl.pauseVideo()}ppi.innerHTML=p?PAUSE:PLAY;pp.setAttribute('aria-label',p?'إيقاف الفيديو':'تشغيل الفيديو')}
 snd.addEventListener('click',e=>{e.stopPropagation();setMute(!muted);first=false});
 pp.addEventListener('click',e=>{e.stopPropagation();setPlay(!playing)});
+let tried=false;function autoSound(){if(!first||!muted||!pl)return;pl.unMute();pl.setVolume(100);setTimeout(()=>{if(!first)return;const st=pl.getPlayerState();if(pl.isMuted()||st===2||st===-1){pl.mute();pl.playVideo()}else{first=false;setMute(false)}},700)}
 let first=true;const wake=()=>{if(!first)return;first=false;setMute(false)};
 addEventListener('pointerdown',wake,{once:false});addEventListener('keydown',wake);
 if(/(^|\.)saudiskills\.org$/.test(location.hostname)){
-  window.onYouTubeIframeAPIReady=()=>{pl=new YT.Player('yt',{host:'https://www.youtube-nocookie.com',videoId:ID,playerVars:{autoplay:1,mute:1,controls:0,loop:1,playlist:ID,rel:0,playsinline:1,modestbranding:1,iv_load_policy:3,disablekb:1},events:{onReady:e=>{muted?e.target.mute():(e.target.unMute(),e.target.setVolume(100));e.target.playVideo()},onStateChange:e=>{if(e.data===1)document.querySelector('.vp').classList.add('on')}}})};
+  window.onYouTubeIframeAPIReady=()=>{pl=new YT.Player('yt',{host:'https://www.youtube-nocookie.com',videoId:ID,playerVars:{autoplay:1,mute:1,controls:0,loop:1,playlist:ID,rel:0,playsinline:1,modestbranding:1,iv_load_policy:3,disablekb:1},events:{onReady:e=>{muted?e.target.mute():(e.target.unMute(),e.target.setVolume(100));e.target.playVideo()},onStateChange:e=>{if(e.data===1){document.querySelector('.vp').classList.add('on');if(!tried){tried=true;setTimeout(autoSound,3000)}}}}})};
   setTimeout(()=>{const s=document.createElement('script');s.src='https://www.youtube.com/iframe_api';document.head.appendChild(s)},5000);
 }
 }
