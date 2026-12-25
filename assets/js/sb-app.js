@@ -298,7 +298,7 @@
     toast(tx('الحذف لمدير النظام فقط.', 'Deletion is for the administrator only.')); throw new Error('forbidden');
   };
   /* round 49: calls that write are refused in the previews too (reads go through) */
-  const PV_WRITE_RPC = ['assoc_save', 'assoc_sync', 'editreq_mark', 'editreq_submit', 'equip_mark', 'equip_note', 'equip_save', 'part_pick', 'part_rm', 'trlist_exclude_rest', 'ws_checkin', 'ws_code', 'ws_invite'];
+  const PV_WRITE_RPC = ['assoc_save', 'assoc_sync', 'editreq_mark', 'editreq_submit', 'equip_mark', 'equip_note', 'equip_save', 'part_pick', 'part_rm', 'trlist_exclude_rest', 'ws_checkin', 'ws_code', 'ws_invite', 'ws_wk_invite'];
   if (typeof window.SS_RPC === 'function') { const _rpcPv = window.SS_RPC; window.SS_RPC = async function (name, args) { if ((PVU() || PVX()) && PV_WRITE_RPC.includes(name)) { toast(tx('معاينة فقط', 'Preview only')); return { error: { message: 'preview' } }; } return _rpcPv(name, args); }; }
   window.grDiscard = function () { GQ.clear(); location.reload(); };
   window.grSend = async function () {

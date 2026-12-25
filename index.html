@@ -2830,8 +2830,7 @@ function xsWS(n) {
   return `<div class="toolbar">${WS_ST.map(k => `<button class="chip ${st === k ? 'on' : ''}" onclick="state.xsWs='${k}';render()">${esc(stgName(k))}</button>`).join('')}${!d.closed ? `<button class="btn" onclick="wkEdit('${n}','${st}')">+ ${tx('ورشة جديدة', 'New workshop')}</button>` : ''}</div>
   ${(W.list || []).map((w, i) => `<div class="wsc"><div class="wk-h"><div><b style="font-size:16px">${w.file ? fileLink(w.file, w.name) : esc(w.name)}</b> ${w.status === 'published' ? `<span class="badge b-green">${tx('منشورة', 'Published')}</span>` : `<span class="badge">${tx('مسودة', 'Draft')}</span>`}
       <div class="stat-l">${fmtDate(w.from)}${w.to && w.to !== w.from ? ' – ' + fmtDate(w.to) : ''}${w.time ? ' · ' + esc(w.time) : ''}${w.link ? ` · <a href="${esc(safeUrl(w.link))}" target="_blank" rel="noopener">${tx('رابط اللقاء', 'Meeting link')}</a>` : ` · <span style="color:var(--red)">${tx('بلا رابط لقاء', 'No meeting link')}</span>`}</div>${w.goal ? `<div style="font-size:14px;margin-top:4px">${esc(w.goal)}</div>` : ''}</div>
-      ${!d.closed ? `<div style="display:flex;gap:6px;flex-wrap:wrap">${w.status !== 'published' ? `<button class="btn sm" onclick="wkPublish('${n}','${st}',${i})">${tx('اعتماد ونشر', 'Approve and publish')}</button><button class="btn sec sm" onclick="wkEdit('${n}','${st}',${i})">${tx('تعديل', 'Edit')}</button>` : `<button class="btn sec sm" onclick="wkUnpub('${n}','${st}',${i})">${tx('إلغاء النشر', 'Unpublish')}</button>`}<button class="btn sec sm" onclick="wkDel('${n}','${st}',${i})">×</button></div>` : ''}</div></div>`).join('') || `<div class="card">${emptyBox(tx('لا توجد ورش في هذه المرحلة', 'No workshops at this stage'), tx('أنشئ ورشة بملف محتواها وتاريخها، ثم اعتمدها للنشر.', 'Create a workshop, then publish it.'))}</div>`}
-  ${(W.list || []).length && !d.closed ? wsInvBar(n, st) : ''}
+      ${!d.closed ? `<div style="display:flex;gap:6px;flex-wrap:wrap">${w.status !== 'published' ? `<button class="btn sm" onclick="wkPublish('${n}','${st}',${i})">${tx('اعتماد ونشر', 'Approve and publish')}</button><button class="btn sec sm" onclick="wkEdit('${n}','${st}',${i})">${tx('تعديل', 'Edit')}</button>` : `<button class="btn sm" onclick="wkSendOpen('${n}','${st}','${esc(w.id)}')">${tx('إرسال للمتسابقين', 'Send to competitors')}</button><button class="btn sec sm" onclick="wkUnpub('${n}','${st}',${i})">${tx('إلغاء النشر', 'Unpublish')}</button>`}<button class="btn sec sm" onclick="wkDel('${n}','${st}',${i})">×</button></div>` : ''}</div></div>`).join('') || `<div class="card">${emptyBox(tx('لا توجد ورش في هذه المرحلة', 'No workshops at this stage'), tx('أنشئ ورشة بملف محتواها وتاريخها، ثم اعتمدها للنشر.', 'Create a workshop, then publish it.'))}</div>`}
   ${(d.sessions || []).length ? `<div class="card" style="margin-top:16px"><h3>${tx('الحضور', 'Attendance')} <span class="stat-l">(${tx('الحد الأدنى', 'minimum')} ${ATT_MIN}%)</span></h3>
     ${d.closed ? `<div class="conn b-green">${tx('أُنهيت هذه المرحلة وطُبّقت نتيجة الحضور.', 'This stage is closed and attendance has been applied.')}</div>` : ''}
     ${L2.length ? `<div class="tbl-wrap"><table class="bq-tbl"><thead><tr><th>${tx('المتسابق', 'Competitor')}</th>${d.sessions.map(x => `<th style="font-size:12px">${esc(x.date ? x.date.slice(5) : '')}${x.t2 ? `<br><span style="font-weight:400">${esc(x.t1 || '')}–${esc(x.t2)}</span>` : ''}${!d.closed ? `<br><button class="btn sec sm" style="padding:2px 8px;margin-top:4px" onclick="wsLink('${n}','${st}','${x.id}')">${tx('رابط الحضور', 'Check-in link')}</button>` : ''}</th>`).join('')}<th>${tx('الحضور', 'Attendance')}</th><th>${tx('استثناء', 'Exception')}</th></tr></thead><tbody>
@@ -2885,13 +2884,57 @@ async function wkSaveGo(n, st, i) {
   if (!name || !from) { toast(tx('الاسم وتاريخ البداية مطلوبان', 'Name and start date are required')); return; } if (to < from) { toast(tx('تاريخ النهاية قبل البداية', 'End is before start')); return; }
   const t1 = document.getElementById('wk-t1').value, t2 = document.getElementById('wk-t2').value;
   const link = document.getElementById('wk-u').value.trim();
-  if (link && !/^https:\/\/[^\s<>"']{4,390}$/.test(link)) { toast(tx('رابط اللقاء يبدأ بـ https://', 'The meeting link must start with https://')); return; }
+  if (link && !/^https:\/\//.test(link)) { toast(tx('رابط اللقاء يجب أن يبدأ بـ https://', 'The meeting link must start with https://')); return; }
+  if (link && link.length > 2000) { toast(tx('رابط اللقاء طويل جداً (الحد 2000 حرف)', 'The meeting link is too long (2000 characters max)')); return; }
+  if (link && /[\s<>"']/.test(link)) { toast(tx('رابط اللقاء يحتوي مسافات أو رموزاً غير مقبولة. انسخه كما هو من دعوة اللقاء.', 'The meeting link contains spaces or invalid characters. Copy it exactly from the meeting invitation.')); return; }
   if (!/^\d{2}:\d{2}$/.test(t1) || !/^\d{2}:\d{2}$/.test(t2) || t2 <= t1) { toast(tx('حدّد وقت البداية والنهاية، والنهاية بعد البداية', 'Set the start and end time; the end must be after the start')); return; }
   const fe = document.getElementById('wk-f'); const f = fe.files && fe.files[0]; let file = null;
   if (f) { if (!/\.(pdf|pptx?)$/i.test(f.name)) { toast(tx('الملف يجب أن يكون PDF أو PowerPoint', 'PDF or PowerPoint only')); return; } if (f.size > 50 * 1024 * 1024) { toast(tx('الحد 50 ميجابايت', 'Max 50 MB')); return; } try { file = await upAsset(f); } catch (e) { toast(tx('تعذّر رفع الملف', 'Upload failed')); return; } }
   const W = wkDoc(n, st); const base = i != null ? W.list[i] : { id: rid(), status: 'draft' };
   const w = Object.assign({}, base, { name, from, to, t1, t2, link, time: t1 + ' – ' + t2, goal: document.getElementById('wk-g').value.trim() }); if (file) w.file = file;
   if (i != null) W.list[i] = w; else W.list = (W.list || []).concat([w]); closeModal(); await wkSave(n, st, W); render();
+}
+/* الجولة 63: إرسال كل ورشة على حدة — لجميع المستمرين في المرحلة أو لمتسابقين محددين */
+const wkIssue = k => k === 'draft' ? tx('الورشة غير منشورة', 'The workshop is not published') : k === 'notime' ? tx('حدّد تاريخ الورشة ووقتها', 'Set the date and time') : k === 'nolink' ? tx('أضف رابط لقاء صحيحاً', 'Add a valid meeting link') : tx('الورشة بلا اسم', 'The workshop has no name');
+async function wkSendOpen(n, st, wid) {
+  let v = null; try { const r = await window.SS_RPC('ws_wk_info', { p_n: n, p_st: st, p_wid: wid }); if (r && !r.error && r.data && r.data.ok) v = r.data; } catch (e) {}
+  if (!v) { toast(tx('تعذّر التحقق. حاول مرة أخرى.', 'Could not check. Please try again.')); return; }
+  const iss = (v.issues || []).map(wkIssue); const R = v.rcpt || [];
+  if (!R.length) iss.push(tx('لا يوجد متسابقون مستمرون في هذه المرحلة', 'No active competitors at this stage'));
+  if (iss.length) { modal(tx('لا يمكن الإرسال', 'Cannot send'), iss.map(x => `<div class="xl"><span style="color:var(--red)">${esc(x)}</span></div>`).join(''), `<button class="btn" onclick="closeModal()">${tx('إغلاق', 'Close')}</button>`); return; }
+  const okN = R.filter(x => x.ok).length;
+  const days = (v.days || []).map(x => `<tr><td>${fmtDate(x.date)}</td><td dir="ltr">${esc(x.t1)} – ${esc(x.t2)}</td></tr>`).join('');
+  modal(tx('إرسال الورشة للمتسابقين', 'Send the workshop to competitors') + ' — ' + esc(v.name || ''), `
+    ${v.sentAt ? `<div class="conn" style="margin-bottom:10px">${tx(`أُرسلت هذه الورشة سابقاً إلى ${v.sentCnt} متسابقاً، آخرها ${fmtDate(v.sentAt)}.`, `Already sent to ${v.sentCnt} competitors, last on ${fmtDate(v.sentAt)}.`)}</div>` : ''}
+    <div style="display:grid;gap:8px;margin-bottom:12px">
+      <label class="chk" style="gap:8px"><input type="radio" name="wks-m" value="all" checked onchange="wkSendMode()"> ${tx(`جميع المتسابقين المستمرين في المرحلة (${okN})`, `All active competitors at this stage (${okN})`)}</label>
+      <label class="chk" style="gap:8px"><input type="radio" name="wks-m" value="sel" onchange="wkSendMode()"> ${tx('متسابقون محددون', 'Selected competitors')}</label></div>
+    <div id="wks-l" style="display:none;max-height:240px;overflow:auto;border:1px solid var(--line);border-radius:10px;padding:8px 12px;margin-bottom:12px">
+      ${R.map(x => `<label class="chk" style="gap:8px;padding:4px 0${x.ok ? '' : ';opacity:.55'}"><input type="checkbox" class="wks-c" value="${esc(x.cid)}" ${x.ok ? '' : 'disabled'} onchange="wkSendCount()"> ${esc(x.name || '—')}${x.ok ? '' : ` <span class="stat-l">(${tx('بلا بريد صحيح', 'no valid email')})</span>`}${x.sent ? ` <span class="badge b-green">${tx('أُرسلت له', 'sent')}</span>` : ''}</label>`).join('')}</div>
+    <div class="card" style="background:var(--bg);margin:0 0 12px"><div class="stat-l" style="margin-bottom:6px">${tx('نص الرسالة', 'Message')}</div>
+      <div style="font-size:14px;line-height:1.9"><b>${tx('العنوان:', 'Subject:')}</b> ${esc(`دعوة لحضور ورشة «${v.name || ''}» – المهارات السعودية`)}<br>
+      السلام عليكم ورحمة الله وبركاته، [${tx('اسم المتسابق', 'name')}]<br>يسرّنا دعوتك لحضور ورشة «${esc(v.name || '')}» ضمن مرحلة ${esc(stgName(st))} في مهارة ${esc(v.skill || n)}.
+      <table class="bq-tbl" style="margin:8px 0"><thead><tr><th>${tx('التاريخ', 'Date')}</th><th>${tx('الوقت', 'Time')}</th></tr></thead><tbody>${days}</tbody></table>
+      ${v.goal ? `الهدف من الورشة: ${esc(v.goal)}<br>` : ''}• الحضور شرط للاستمرار في المسابقة، والحد الأدنى 90% من ورش المرحلة.<br>• يُسجَّل حضورك في آخر 15 دقيقة من الورشة، برابط ورمز يعرضهما الخبير.<br>• يصلك تذكير قبل بدء الورشة بثلاثين دقيقة.<br>مع تمنياتنا لك بالتوفيق،<br>المهارات السعودية</div></div>
+    <div class="stat-l" id="wks-n" data-all="${okN}" data-left="${+v.left || 0}"></div>`,
+    `<button class="btn sec" onclick="closeModal()">${tx('إلغاء', 'Cancel')}</button><button class="btn" id="wks-go" onclick="wkSendGo('${n}','${st}','${esc(wid)}')">${tx('إرسال', 'Send')}</button>`);
+  wkSendCount();
+}
+function wkSendMode() { const sel = (document.querySelector('input[name="wks-m"]:checked') || {}).value === 'sel'; const l = document.getElementById('wks-l'); if (l) l.style.display = sel ? 'block' : 'none'; wkSendCount(); }
+function wkSendCount() {
+  const el = document.getElementById('wks-n'); if (!el) return; const sel = (document.querySelector('input[name="wks-m"]:checked') || {}).value === 'sel';
+  const k = sel ? document.querySelectorAll('.wks-c:checked').length : +el.dataset.all, left = +el.dataset.left;
+  el.innerHTML = tx(`عدد المستلمين: <b>${k}</b> · رصيد البريد المتبقي اليوم: ${left}`, `Recipients: <b>${k}</b> · Email allowance left today: ${left}`) + (k > left ? ` <span style="color:var(--red)">${tx('— الرصيد لا يكفي', '— not enough allowance')}</span>` : '');
+  const b = document.getElementById('wks-go'); if (b) { b.textContent = tx(`إرسال إلى ${k}`, `Send to ${k}`); b.disabled = !k || k > left; }
+}
+async function wkSendGo(n, st, wid) {
+  const sel = (document.querySelector('input[name="wks-m"]:checked') || {}).value === 'sel';
+  const ids = sel ? [...document.querySelectorAll('.wks-c:checked')].map(x => x.value) : null; if (sel && !ids.length) { toast(tx('اختر متسابقاً واحداً على الأقل', 'Select at least one competitor')); return; }
+  const b = document.getElementById('wks-go'); if (b) b.disabled = true; let v = null;
+  try { const r = await window.SS_RPC('ws_wk_invite', { p_n: n, p_st: st, p_wid: wid, p_ids: ids }); if (r && !r.error) v = r.data; } catch (e) {}
+  closeModal();
+  if (v && v.ok) { const w = (wkDoc(n, st).list || []).find(x => x.id === wid) || {}; await auditLog(n, `إرسال ورشة «${w.name || ''}» إلى ${v.sent} متسابقاً`); toast(tx(`أُرسلت الورشة إلى ${v.sent} متسابقاً`, `Sent to ${v.sent} competitors`)); }
+  else toast(v && v.reason === 'cap' ? tx('رصيد البريد اليوم لا يكفي', 'Not enough email allowance left today') : v && v.reason === 'incomplete' ? tx('بيانات الورشة غير مكتملة', 'The workshop details are incomplete') : v && v.reason === 'none' ? tx('لا يوجد مستلمون ببريد صحيح', 'No recipients with a valid email') : tx('تعذّر الإرسال', 'Could not send'));
 }
 async function wkPublish(n, st, i) {
   const W = wkDoc(n, st); const w = W.list[i]; if (!w.file) { if (!(await confirmBox(tx('لا يوجد ملف محتوى لهذه الورشة. نشرها بدون ملف؟', 'No content file. Publish anyway?')))) return; }
