@@ -2883,10 +2883,7 @@ async function wkSaveGo(n, st, i) {
   const name = document.getElementById('wk-n').value.trim(), from = document.getElementById('wk-a').value, to = document.getElementById('wk-b').value || from;
   if (!name || !from) { toast(tx('الاسم وتاريخ البداية مطلوبان', 'Name and start date are required')); return; } if (to < from) { toast(tx('تاريخ النهاية قبل البداية', 'End is before start')); return; }
   const t1 = document.getElementById('wk-t1').value, t2 = document.getElementById('wk-t2').value;
-  const link = document.getElementById('wk-u').value.trim();
-  if (link && !/^https:\/\//.test(link)) { toast(tx('رابط اللقاء يجب أن يبدأ بـ https://', 'The meeting link must start with https://')); return; }
-  if (link && link.length > 2000) { toast(tx('رابط اللقاء طويل جداً (الحد 2000 حرف)', 'The meeting link is too long (2000 characters max)')); return; }
-  if (link && /[\s<>"']/.test(link)) { toast(tx('رابط اللقاء يحتوي مسافات أو رموزاً غير مقبولة. انسخه كما هو من دعوة اللقاء.', 'The meeting link contains spaces or invalid characters. Copy it exactly from the meeting invitation.')); return; }
+  let link = document.getElementById('wk-u').value.trim(); if (link && !/^[a-z][a-z0-9+.-]*:\/\//i.test(link)) link = 'https://' + link;   /* round 64: no link checks; only the scheme is added when missing */
   if (!/^\d{2}:\d{2}$/.test(t1) || !/^\d{2}:\d{2}$/.test(t2) || t2 <= t1) { toast(tx('حدّد وقت البداية والنهاية، والنهاية بعد البداية', 'Set the start and end time; the end must be after the start')); return; }
   const fe = document.getElementById('wk-f'); const f = fe.files && fe.files[0]; let file = null;
   if (f) { if (!/\.(pdf|pptx?)$/i.test(f.name)) { toast(tx('الملف يجب أن يكون PDF أو PowerPoint', 'PDF or PowerPoint only')); return; } if (f.size > 50 * 1024 * 1024) { toast(tx('الحد 50 ميجابايت', 'Max 50 MB')); return; } try { file = await upAsset(f); } catch (e) { toast(tx('تعذّر رفع الملف', 'Upload failed')); return; } }
