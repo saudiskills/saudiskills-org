@@ -2046,7 +2046,7 @@ async function setRes(c, from, r, v, extra) {
   const rec = Object.assign({}, c, { res }, extra || {}); delete rec.id; await Store.put('competitors', c.id, rec);
 }
 async function cAdvance(c, from, v) { await setRes(c, from, 'pass', v, { stage: nextStg(from), status: 'active' }); }
-async function cExclude(c, from, v) { await setRes(c, from, 'fail', v, { status: 'excluded', exAt: today0(), exStage: from, exReason: v }); }
+async function cExclude(c, from, v, by) { await setRes(c, from, 'fail', v, Object.assign({ status: 'excluded', exAt: today0(), exStage: from, exReason: v }, by ? { exBy: by } : {})); }
 
 /* ---------- لوحة المتابعة ---------- */
 function pFlow() {
@@ -2084,8 +2084,8 @@ function flowManualEx(id) {
   modal(tx('استبعاد متسابق', 'Exclude competitor'), fld(tx('السبب (يظهر للمتسابق)', 'Reason (shown to the competitor)'), '<textarea id="fx-r"></textarea>', { full: 1 }),
     `<button class="btn sec" onclick="closeModal()">${tx('إلغاء', 'Cancel')}</button><button class="btn" onclick="flowManualExGo('${id}')">${tx('استبعاد', 'Exclude')}</button>`);
 }
-async function flowManualExGo(id) { const r = document.getElementById('fx-r').value.trim(); if (!r) { toast(tx('اكتب السبب', 'Enter a reason')); return; } const c = Store.get('competitors', id); closeModal(); await cExclude(c, c.stage, r); await auditLog(c.skill, `استبعاد ${c.nameAr}: ${r}`); render(); }
-async function flowRestore(id) { const c = Store.get('competitors', id); if (!(await confirmBox(tx('إعادة المتسابق إلى المرحلة التي استُبعد منها؟', 'Restore the competitor to the stage they were excluded from?')))) return; const res = Object.assign({}, c.res || {}); delete res[c.exStage || c.stage]; const rec = Object.assign({}, c, { res, status: 'active', stage: c.exStage || c.stage, exAt: '', exStage: '', exReason: '' }); delete rec.id; await Store.put('competitors', id, rec); await auditLog(c.skill, `إعادة ${c.nameAr} إلى ${stgName(rec.stage)}`); render(); }
+async function flowManualExGo(id) { const r = document.getElementById('fx-r').value.trim(); if (!r) { toast(tx('اكتب السبب', 'Enter a reason')); return; } const c = Store.get('competitors', id); closeModal(); await cExclude(c, c.stage, r, 'admin'); await auditLog(c.skill, `استبعاد ${c.nameAr}: ${r}`); render(); }
+async function flowRestore(id) { const c = Store.get('competitors', id); if (!(await confirmBox(tx('إعادة المتسابق إلى المرحلة التي استُبعد منها؟', 'Restore the competitor to the stage they were excluded from?')))) return; const res = Object.assign({}, c.res || {}); delete res[c.exStage || c.stage]; const rec = Object.assign({}, c, { res, status: 'active', stage: c.exStage || c.stage, exAt: '', exStage: '', exReason: '' }); delete rec.id; delete rec.exBy; await Store.put('competitors', id, rec); await auditLog(c.skill, `إعادة ${c.nameAr} إلى ${stgName(rec.stage)}`); render(); }
 
 /* ---------- ورش العمل والحضور ---------- */
 function wsDoc(n, st) { return flowGet(`ws__${n}__${st}`, { sessions: [], att: {}, closed: false }); }
@@ -2779,11 +2779,26 @@ function xProfile(c, ro) {
   </div>
   ${ro ? '' : `<div class="grid g2" style="margin-top:16px;align-items:start">
     <div class="card"><h3>${tx('الملاحظات الداخلية', 'Internal notes')}</h3>${(c.notes || []).slice().reverse().map(x => `<div class="xl"><span>${esc(x.t)}</span><span class="stat-l">${fmtDate(x.at)}</span></div>`).join('') || `<p class="stat-l">${tx('لا ملاحظات.', 'No notes.')}</p>`}<div class="toolbar" style="margin-top:8px"><input id="nt-t" class="sel-status" style="flex:1;min-width:200px" placeholder="${tx('أضف ملاحظة', 'Add a note')}"><button class="btn sec" onclick="noteGo('${c.id}')">${tx('حفظ', 'Save')}</button></div></div>
+    ${out && xcCanRs(c) ? `<div class="card"><h3>${tx('إعطاء فرصة أخرى', 'Give another chance')}</h3><p class="stat-l" style="margin:0 0 10px">${tx(`يعود المتسابق إلى مرحلة ${stgName(c.exStage || c.stage)} ليعيدها.`, `The competitor returns to the ${stgName(c.exStage || c.stage)} stage to take it again.`)}</p><button class="btn" onclick="xcRestore('${c.id}')">${tx('إعطاء فرصة أخرى', 'Give another chance')}</button></div>` : ''}
     ${!out ? `<div class="card"><h3>${tx('طلب استبعاد', 'Request exclusion')}</h3>${exr && exr.status === 'pending' ? `<span class="badge b-amber">${tx('بانتظار اعتماد الإدارة', 'Awaiting approval')}</span> <span class="stat-l">${esc(exr.note)}</span>` : `<div class="toolbar"><input id="er-t" class="sel-status" style="flex:1;min-width:200px" placeholder="${tx('السبب (يظهر للمتسابق بعد الاعتماد)', 'Reason')}"><button class="btn sec" onclick="exrGo('${c.id}')">${tx('إرسال', 'Send')}</button></div>`}</div>` : '<div></div>'}
   </div>`}`;
 }
 async function noteGo(id) { const el = document.getElementById('nt-t'); const t = el && el.value.trim(); if (!t) return; const c = Store.get('competitors', id); const rec = Object.assign({}, c, { notes: (c.notes || []).concat([{ t, at: todayISO(), by: isAdminView() ? 'مدير النظام' : 'خبير المهارة' }]) }); delete rec.id; if (document.getElementById('modal')) try { closeModal(); } catch (e) {} await Store.put('competitors', id, rec); render(); }
 async function exrGo(id) {}
+/* الجولة 60: الخبير يعيد المتسابق المستبعد من مهارته مباشرة خلال 30 يوماً (يتحقق الخادم من الشروط نفسها) */
+function xcCanRs(c) {
+  if (!c || isAdminView() || c.status !== 'excluded' || c.exBy === 'admin' || (c.exStage || '') === 'eligibility' || !c.exAt) return false;
+  const d = new Date(today0() + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() - 30); if (String(c.exAt).slice(0, 10) < d.toISOString().slice(0, 10)) return false;
+  const TL = trListDoc(c.skill); return !(TL && !TL.ids.includes(c.id));
+}
+async function xcRestore(id) {
+  const c = Store.get('competitors', id); if (!xcCanRs(c)) return;
+  const st = c.exStage || c.stage; if (!(await confirmBox(tx(`إعادة ${c.nameAr || ''} إلى مرحلة ${stgName(st)} لإعطائه فرصة أخرى؟`, `Return ${c.nameEn || c.nameAr || ''} to the ${stgName(st)} stage for another chance?`)))) return;
+  const res = Object.assign({}, c.res || {}); delete res[st];
+  const rec = Object.assign({}, c, { res, status: 'active', stage: st }); delete rec.id; delete rec.exAt; delete rec.exStage; delete rec.exReason; delete rec.exBy;
+  const ok = await Store.put('competitors', id, rec); if (ok === false) { toast(tx('تعذّرت الإعادة', 'Could not restore')); return; }
+  await auditLog(c.skill, `إعطاء ${c.nameAr || ''} فرصة أخرى: إعادته إلى ${stgName(st)}`); toast(tx('أُعيد المتسابق', 'Competitor restored')); render();
+}
 
 /* ---------- 3. التصفيات ---------- */
 function pXStages() {

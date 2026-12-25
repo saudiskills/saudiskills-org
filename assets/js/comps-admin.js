@@ -233,7 +233,7 @@
     if (ok && r.kind === 'doc_put') { try { await Store.put(r.target_col, r.target_id, Object.assign({}, (r.patch || {}).data || {})); await auditLog(r.skill || '—', `${REQ_L.doc_put} — ${SCR_L[r.screen] || ''}: ${docName(r.target_col, r.target_id, (r.patch || {}).data)} (بطلب من ${r.by_name || r.by_email})`); } catch (e) { return; } }
     else if (ok) {
       const t = Store.get(r.target_col, r.target_id); if (!t) { toast(REQ_ERR.not_found); return; }
-      if (r.kind === 'comp_exclude') { if (!activeC(t)) { toast(REQ_ERR.state); return; } await cExclude(t, t.stage, r.patch.reason); await auditLog(t.skill, `استبعاد ${t.nameAr} (بطلب من ${r.by_name || r.by_email}): ${r.patch.reason}`); }
+      if (r.kind === 'comp_exclude') { if (!activeC(t)) { toast(REQ_ERR.state); return; } await cExclude(t, t.stage, r.patch.reason, 'admin'); await auditLog(t.skill, `استبعاد ${t.nameAr} (بطلب من ${r.by_name || r.by_email}): ${r.patch.reason}`); }
       else { const rec = Object.assign({}, t, r.patch); delete rec.id; await Store.put(r.target_col, r.target_id, rec); await auditLog(t.skill || '—', `${REQ_L[r.kind]} ${t.nameAr || ''} (بطلب من ${r.by_name || r.by_email})`); }
     }
     const m = await window.SS_RPC('editreq_mark', { p_id: +id, p_status: ok ? 'approved' : 'rejected' }); const e = m.error ? 'error' : (m.data || {}).error;
