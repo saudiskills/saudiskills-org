@@ -2787,7 +2787,8 @@ async function noteGo(id) { const el = document.getElementById('nt-t'); const t 
 async function exrGo(id) {}
 /* الجولة 60: الخبير يعيد المتسابق المستبعد من مهارته مباشرة خلال 30 يوماً (يتحقق الخادم من الشروط نفسها) */
 function xcCanRs(c) {
-  if (!c || isAdminView() || c.status !== 'excluded' || c.exBy === 'admin' || (c.exStage || '') === 'eligibility' || !c.exAt) return false;
+  if (!c || isAdminView() || c.status !== 'excluded' || c.exBy === 'admin' || !c.exAt) return false;
+  try { if (eligibility(c).length) return false; } catch (e) {}   /* round 66: blocked only when the registration rules are not met */
   const d = new Date(today0() + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() - 30); if (String(c.exAt).slice(0, 10) < d.toISOString().slice(0, 10)) return false;
   const TL = trListDoc(c.skill); return !(TL && !TL.ids.includes(c.id));
 }
@@ -2883,7 +2884,7 @@ async function wkSaveGo(n, st, i) {
   const name = document.getElementById('wk-n').value.trim(), from = document.getElementById('wk-a').value, to = document.getElementById('wk-b').value || from;
   if (!name || !from) { toast(tx('الاسم وتاريخ البداية مطلوبان', 'Name and start date are required')); return; } if (to < from) { toast(tx('تاريخ النهاية قبل البداية', 'End is before start')); return; }
   const t1 = document.getElementById('wk-t1').value, t2 = document.getElementById('wk-t2').value;
-  let link = document.getElementById('wk-u').value.trim(); if (link && !/^[a-z][a-z0-9+.-]*:\/\//i.test(link)) link = 'https://' + link;   /* round 64: no link checks; only the scheme is added when missing */
+  let link = document.getElementById('wk-u').value.trim(); if (link && !/^[a-z][a-z0-9+.-]*:\/\//i.test(link)) link = 'https://' + link; link = link.replace(/^http:\/\//i, 'https://').replace(/\s+/g, '%20');   /* round 64: no link checks; only the scheme is added when missing */
   if (!/^\d{2}:\d{2}$/.test(t1) || !/^\d{2}:\d{2}$/.test(t2) || t2 <= t1) { toast(tx('حدّد وقت البداية والنهاية، والنهاية بعد البداية', 'Set the start and end time; the end must be after the start')); return; }
   const fe = document.getElementById('wk-f'); const f = fe.files && fe.files[0]; let file = null;
   if (f) { if (!/\.(pdf|pptx?)$/i.test(f.name)) { toast(tx('الملف يجب أن يكون PDF أو PowerPoint', 'PDF or PowerPoint only')); return; } if (f.size > 50 * 1024 * 1024) { toast(tx('الحد 50 ميجابايت', 'Max 50 MB')); return; } try { file = await upAsset(f); } catch (e) { toast(tx('تعذّر رفع الملف', 'Upload failed')); return; } }
