@@ -329,7 +329,7 @@ function wsCat() {
   (typeof WSA_SKILLS !== 'undefined' ? WSA_SKILLS : []).filter(r => /J$/.test(r.k || '')).forEach(r => { const b = r.k.slice(0, -1), s = L.find(x => x.n === b); L.push({ n: r.k, en: r.en, ar: r.ar, sec: s ? s.sec : '', jr: true, base: b }); });
   return (wsCat.c = L);
 }
-const jrY = () => new Date().getFullYear() + 1;
+const jrY = () => 2027;   /* round 65: juniors are 14–16 in 2027 (WorldSkills Asia, India) — fixed, not the coming year */
 const jrAge = by => +by ? jrY() - (+by) : null;
 const isJrSk = n => { const k = SKILLS.find(x => x.n === n); return !!(k && k.jr); };
 
