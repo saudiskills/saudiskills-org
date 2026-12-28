@@ -4656,8 +4656,8 @@ pagePortal = function (sub) {
   return h.replace(/(<a href="#portal-settings") class="on"/, '$1 class=""').replace(/<a href="#portal-archive" class="[^"]*"/, '<a href="#portal-archive" class="on"');
 };
 if (!X_PAGES.includes('xparts')) X_PAGES.splice(X_PAGES.indexOf('xfiles') < 0 ? X_PAGES.length : X_PAGES.indexOf('xfiles'), 0, 'xparts');
-/* ===== round 59: the expert adds a competitor (the public registration form and checks) → request to the TD in «الصلاحيات» →
-   approval opens the account at once (comp_req_add / comp_req_decide). Available at all times, registration open or closed. ===== */
+/* ===== round 59 / 67: the expert adds a competitor (the public registration form and checks). Round 67: added at once,
+   as a self-registered competitor (stage eligibility, no account, no notice to the TD). Available at all times. ===== */
 const CREQ_ERR = () => ({ forbidden: tx('غير مصرّح', 'Not allowed'), name: tx('اكتب الاسم الثلاثي بالعربية: الاسم واسم الأب واللقب.', 'Enter the three-part Arabic name.'), phone: tx('رقم الجوال: 10 أرقام يبدأ بـ 05.', 'Mobile: 10 digits starting with 05.'), email: tx('البريد الإلكتروني غير صحيح', 'Invalid email'),
   region: tx('أكمل كل الخانات', 'Complete all fields'), city: tx('أكمل كل الخانات', 'Complete all fields'), institution: tx('أكمل كل الخانات', 'Complete all fields'), gender: tx('أكمل كل الخانات', 'Complete all fields'), consent: tx('أكمل كل الخانات', 'Complete all fields'),
   birth: tx('راجع الملاحظات تحت النموذج.', 'Please review the notes below the form.'), age: tx('راجع الملاحظات تحت النموذج.', 'Please review the notes below the form.'), saudi: tx('راجع الملاحظات تحت النموذج.', 'Please review the notes below the form.'), team: tx('راجع الملاحظات تحت النموذج.', 'Please review the notes below the form.'),
@@ -4666,7 +4666,7 @@ function creqOpen() { const S = (typeof viewerSkills === 'function' ? viewerSkil
   const h = compFields({ skill: n }).replace('<div class="full" id="skill-info"></div>', '').replace(/<select name="skill"[^>]*>[\s\S]*?<\/select>/, () => `<select name="skill" required onchange="eligCheck()">${S.map(k => `<option value="${k}" ${k === n ? 'selected' : ''}>${k} — ${esc(skName(skill(k)))}</option>`).join('')}</select>`);
   modal(tx('إضافة متسابق', 'Add competitor'), `<form id="m-comp" onsubmit="return creqGo(event)">${h}
     <div id="elig-box" style="margin-top:14px"></div>
-    <div style="margin-top:16px;display:flex;gap:8px"><button class="btn" type="submit" id="cq-go">${tx('إرسال الطلب', 'Submit request')}</button><button class="btn sec" type="button" onclick="closeModal()">${tx('إلغاء', 'Cancel')}</button></div></form>`);
+    <div style="margin-top:16px;display:flex;gap:8px"><button class="btn" type="submit" id="cq-go">${tx('إضافة المتسابق', 'Add competitor')}</button><button class="btn sec" type="button" onclick="closeModal()">${tx('إلغاء', 'Cancel')}</button></div></form>`);
   eligCheck(); }
 async function creqGo(ev) { if (ev && ev.preventDefault) ev.preventDefault(); const form = ev.target, c = formData(form); delete c.cvFile; const E = CREQ_ERR();
   const nm = String(c.nameAr || '').replace(/\s+/g, ' ').trim(); if (!/^[؀-ۿ]{2,}(\s+[؀-ۿ]{2,}){2,}$/.test(nm)) { toast(E.name); return false; }
@@ -4683,8 +4683,9 @@ async function creqGo(ev) { if (ev && ev.preventDefault) ev.preventDefault(); co
     const cv = await regUploadCV(form);
     const r = await window.SS_RPC('comp_req_add', { p: Object.assign({}, c, cv, { nameAr: nm }) }); const v = r && !r.error ? r.data : null;
     if (!v || !v.ok) { toast(E[(v || {}).error] || tx('تعذّر الحفظ. حاول مرة أخرى.', 'Could not save. Please try again.')); return false; }
-    if (window.SS_FETCH) await window.SS_FETCH('flow', v.id);
-    closeModal(); toast(tx('أُرسل الطلب إلى الممثل الفني', 'Request sent to the Technical Delegate')); render();
+    /* round 67: the competitor is added at once, as a self-registered one (v.cid); older server: a request to the TD */
+    if (window.SS_FETCH) await (v.cid ? window.SS_FETCH('competitors', v.cid) : window.SS_FETCH('flow', v.id));
+    closeModal(); toast(v.cid ? tx('أُضيف المتسابق', 'Competitor added') : tx('أُرسل الطلب إلى الممثل الفني', 'Request sent to the Technical Delegate')); render();
   } catch (e) { toast(e && e.message ? e.message : tx('تعذّر الحفظ. حاول مرة أخرى.', 'Could not save. Please try again.')); }
   finally { if (btn) btn.disabled = false; }
   return false; }

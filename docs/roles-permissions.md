@@ -299,3 +299,10 @@
 - Round 61: every skill number shown in the participations (skill list, participating skills and the export) is the WorldSkills International number (Shanghai 2026 list), not the WorldSkills Asia order; stored keys and order unchanged.
 - Round 61: WorldSkills Aichi 2028 (ws28) has its official skills list in the participations: 64 skills from the WorldSkills International registry (event 630, read 21 Dec 2026), 61 numbered skills (no 51, 52, 55) and PO1–PO3, our 21 marked as ours, numbers shown as listed.
 - Round 61: in WorldSkills Aichi 2028 our 21 skills participate as in Asia (preselected; one competitor each, two in 23 and 54).
+
+## الجولة 67 (28 ديسمبر 2026): المتسابق الذي يضيفه الخبير يُضاف مباشرة
+- **الإضافة:** «إضافة متسابق» عند الخبير (لمهارته فقط) تُدخل المتسابق قائمة المتسابقين فوراً عبر `comp_req_add`، بلا طلب للممثل الفني ولا تنبيه.
+- **المعاملة:** مثل المسجّل بنفسه تماماً: مرحلة «التحقق من الأهلية» بلا حالة، بلا حساب ولا بريد؛ يُفتح الحساب لاحقاً بالطريقة نفسها. الشروط ومنع التكرار ومنع عودة المحذوف كما هي.
+- **للرجوع فقط:** السجل يحفظ `source = expert_req` و`nomBy` و`nomAt`، ولا يُحسب من ترشيحات الخبير الأربعة.
+- **الإدخال المباشر:** يبقى ممنوعاً على الخبير إلا السجل الذي تضيفه `comp_req_add` (`ss.creq_add`).
+- **الطلبات المعلقة قبل الجولة:** أُضيفت بالطريقة نفسها؛ ما لم يطابق الشروط بقي معلقاً في «الصلاحيات».
