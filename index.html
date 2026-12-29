@@ -626,7 +626,7 @@ function pageSkills() {
       <div class="skill-no">${tx('المهارة','Skill')} ${s.n}</div>
       <h3>${esc(skNameL(s))}</h3><div class="en">${L() === 'ar' ? esc(s.en) : esc(s.ar)}</div>
       <p style="font-size:13.5px">${esc(tx(s.dAr, s.dEn)).slice(0, 130)}…</p>
-      <div class="meta"><span class="badge">${esc(tx(SECTORS[s.sec].ar, SECTORS[s.sec].en))}</span><span class="badge ${s.team === 2 ? 'b-gold' : ''}">${s.team === 2 ? tx('فريق من متسابقَين اثنين','Team of two') : tx('فردية','Individual')}</span><span class="badge b-green">${tx('حتى','Up to')} ${s.age} ${tx('سنة','years')}</span></div>
+      <div class="meta"><span class="badge">${esc(tx(SECTORS[s.sec].ar, SECTORS[s.sec].en))}</span><span class="badge">${tx('فردية', 'Individual')}</span><span class="badge b-green">${tx('حتى','Up to')} ${s.age} ${tx('سنة','years')}</span></div>
     </div>`).join('') || `<div class="empty">${tx('لا توجد نتائج','No results')}</div>`}</div>
   </div></section>`;
 }
@@ -1706,7 +1706,7 @@ footer{background:#1a1147;color:#cfc9ee}
 const SK_IMG = n => `assets/img/skill-${n}.jpg`;
 function skCard(s) {
   return `<a class="sk" href="#skill-${s.n}"><div class="ph" style="background-image:url(${SK_IMG(s.n)})"><span class="no">${tx('المهارة', 'Skill')} ${s.n}</span></div><div class="bd"><h3>${esc(skNameL(s))}</h3><div class="en">${L() === 'ar' ? esc(s.en) : esc(s.ar)}</div>
-    <div class="meta"><span class="badge">${esc(tx(SECTORS[s.sec].ar, SECTORS[s.sec].en))}</span><span class="badge ${s.team === 2 ? 'b-gold' : ''}">${s.team === 2 ? tx('فريق من متسابقَين اثنين', 'Team of two') : tx('فردية', 'Individual')}</span><span class="badge b-green">${tx('حتى', 'Up to')} ${s.age} ${tx('سنة', 'years')}</span></div><div class="sk-born">${tx('مواليد', 'Born')} ${s.age === 25 ? 2003 : 2006} ${tx('فما بعد', 'or later')}</div></div></a>`;
+    <div class="meta"><span class="badge">${esc(tx(SECTORS[s.sec].ar, SECTORS[s.sec].en))}</span><span class="badge">${tx('فردية', 'Individual')}</span><span class="badge b-green">${tx('حتى', 'Up to')} ${s.age} ${tx('سنة', 'years')}</span></div><div class="sk-born">${tx('مواليد', 'Born')} ${s.age === 25 ? 2003 : 2006} ${tx('فما بعد', 'or later')}</div></div></a>`;
 }
 const _header0 = header;
 header = function (r) {
@@ -1894,7 +1894,6 @@ function pageRegister() {
     <div class="rc"><b>${tx('العمر', 'Age')}</b><ul>
       <li>${tx('22 سنة لجميع المهارات (مواليد 2006 فما بعد).', '22 for all skills (born 2006 or later).')}</li>
       <li>${tx('25 سنة للمهارات (مواليد 2003 فما بعد):', '25 for these skills (born 2003 or later):')} ${AGE25().map(skNameNo).join(tx('، ', ', '))}.</li></ul></div>
-    <div class="rc"><b>${tx('المهارات الجماعية', 'Team skills')}</b><div>${TEAM_SKILLS().map(skNameNo).join(tx(' و', ' and '))}: ${tx('فريق مكوّن من متسابقَين اثنين.', 'a team of two competitors.')}</div></div>
     <div class="rc"><b>${tx('الالتزام', 'Commitment')}</b><div>${tx('حضور ورش العمل، وأداء الاختبارين المعرفي والعملي، والتقيد بأنظمة السلامة والسرية.', 'Attend the workshops, sit the knowledge and practical tests, and follow safety and confidentiality rules.')}</div></div>`;
   return `<style>.rc{padding:9px 0;border-bottom:1px solid var(--line)}.rc:last-child{border-bottom:0}.rc div,.rc li{color:var(--muted);font-size:13.5px}.rc ul{margin:4px 0 0;padding-inline-start:18px}
     .skinfo{border:1px solid var(--line);border-radius:14px;overflow:hidden;margin-top:6px}.skinfo .ph{height:150px;background:#2b1e6e center 25%/cover no-repeat;position:relative}.skinfo .ph::after{content:'';position:absolute;left:-10%;right:-10%;bottom:-16px;height:32px;background:linear-gradient(90deg,#f7a21b,#ea5b1f);transform:rotate(-4deg)}
@@ -1963,7 +1962,7 @@ function skillInfoHTML(n) {
   const t = Store.get('natlist', n); const tools = t && t.v === 2 && t.status === 'approved' ? t.items.filter(x => x.ch === 'sw' || x.ch === 'hw' || x.ch === 'eq').slice(0, 10).map(x => x.ar || x.en) : [];
   return `<div class="skinfo"><div class="ph" style="background-image:url(${SK_IMG(n)})"></div><div class="bd">
     <h4>${tx('المهارة', 'Skill')} ${s.n}: ${esc(skName(s))}</h4><div style="font-size:13.5px;color:var(--muted)">${esc(tx(s.dAr, s.dEn))}</div>
-    <div style="display:flex;gap:6px;flex-wrap:wrap;margin:10px 0"><span class="badge ${s.team === 2 ? 'b-gold' : ''}">${s.team === 2 ? tx('فريق من متسابقَين اثنين', 'Team of two') : tx('فردية', 'Individual')}</span><span class="badge b-green">${tx('حتى', 'Up to')} ${s.age} ${tx('سنة', 'years')} (${tx('مواليد', 'born')} ${s.age === 25 ? 2003 : 2006} ${tx('فما بعد', 'or later')})</span></div>
+    <div style="display:flex;gap:6px;flex-wrap:wrap;margin:10px 0"><span class="badge">${tx('فردية', 'Individual')}</span><span class="badge b-green">${tx('حتى', 'Up to')} ${s.age} ${tx('سنة', 'years')} (${tx('مواليد', 'born')} ${s.age === 25 ? 2003 : 2006} ${tx('فما بعد', 'or later')})</span></div>
     <b style="font-size:13.5px">${tx('ما يُقاس في المسابقة', 'What is assessed')}</b>
     ${(s.s || []).map(x => `<div class="wt"><span>${esc(tx(x[1], x[0]))}</span><div class="bar"><i style="width:${x[2]}%"></i></div><b style="text-align:end">${x[2]}%</b></div>`).join('')}
     ${tools.length ? `<b style="font-size:13.5px;display:block;margin-top:10px">${tx('أبرز البرمجيات والتجهيزات', 'Main software and equipment')}</b><div style="font-size:13px;color:var(--muted)">${tools.map(esc).join('، ')}</div>` : ''}
@@ -2764,7 +2763,7 @@ function xProfile(c, ro) {
     ${out && c.exReason ? `<div style="color:var(--red);margin-top:8px">${esc(c.exReason)}</div>` : ''}
     <div class="xc-info"><div><span>${tx('الجوال', 'Mobile')}</span><b dir="ltr">${esc(c.phone || '—')}</b></div><div><span>${tx('البريد', 'Email')}</span><b dir="ltr">${esc(c.email || '—')}</b></div><div><span>${tx('الجهة', 'Institution')}</span><b>${esc(c.institution || '—')}</b></div><div><span>${tx('المنطقة', 'Region')}</span><b>${esc(c.region ? lbl(REGIONS, c.region) : '—')}</b></div>
       <div><span>${tx('العمر', 'Age')}</span><b style="color:${age == null ? 'inherit' : jp ? '#1e7a4a' : 'var(--red)'}">${age == null ? '—' : tx(`${age} سنة · ${jp ? 'مؤهل لليابان 2028' : 'غير مؤهل لليابان 2028'}`, `${age} · ${jp ? 'eligible for Japan 2028' : 'not eligible for Japan 2028'}`)}</b></div>
-      <div><span>${tx('السيرة الذاتية', 'CV')}</span><b>${c.cvUrl ? `<a href="${esc(safeUrl(c.cvUrl))}" target="_blank" rel="noopener">${esc(c.cvName || 'CV')}</a>` : '—'}</b></div></div></div>
+      <div><span>${tx('السيرة الذاتية', 'CV')}</span><b>${c.cvUrl ? `<a href="${esc(safeUrl(c.cvUrl))}" target="_blank" rel="noopener">${esc(c.cvName || 'CV')}</a>` : '—'}</b></div>${c.teamWith ? `<div><span>${tx('زميل الفريق', 'Teammate')}</span><b>${esc([c.teamWith, c.teamBirthYear, c.teamPhone].filter(Boolean).join(' · '))}</b></div>` : ''}</div></div>
   <div class="xc-kpi">
     <div class="card"><div class="xc-v">${X.total == null ? none : typeof csEvalLink === 'function' ? csEvalLink(c, 'p', `${X.total}<small> / 100</small>`) : `${X.total}<small> / 100</small>`}</div><div class="stat-l">${tx('المجموع النهائي', 'Final score')}</div>${typeof csBrk === 'function' ? csBrk(c) : ''}</div>
     <div class="card">${pct == null || !trainee ? `<div class="xc-v">${none}</div>` : `<div class="xc-ring" style="background:conic-gradient(#ea5b1f 0 ${pct}%,#eceaf5 0)"><i>${pct}%</i></div>`}<div class="stat-l">${tx('إنجاز مهام التدريب', 'Training tasks completed')}${pct != null && trainee ? ` · ${done} ${tx('من', 'of')} ${its.length}` : ''}</div></div>
