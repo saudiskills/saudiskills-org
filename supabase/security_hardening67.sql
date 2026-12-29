@@ -44,7 +44,7 @@ end $fn$;
 revoke all on function public.comp_req_noins() from public, anon, authenticated;
 
 -- 3. pending requests: added the same way
-do $r67_3$ declare q record; x jsonb; em text; ph text; cid text;
+do $r67_3$ declare q record; x jsonb; em text; ph text; ncid text;
 begin
   for q in select id, data from public.docs where col = 'flow' and id like 'creq\_\_%' and data->>'st' = 'pending' order by data->>'at' loop
     x := coalesce(q.data->'data', '{}'::jsonb); em := btrim(coalesce(x->>'email', '')); ph := coalesce(x->>'phone', '');
@@ -52,10 +52,10 @@ begin
     continue when public.person_hit(em, ph);
     continue when exists (select 1 from public.docs d where d.col = 'competitors' and (lower(btrim(coalesce(d.data->>'email', ''))) = lower(em)
                           or right(regexp_replace(coalesce(d.data->>'phone', ''), '\D', '', 'g'), 9) = right(ph, 9)));
-    cid := 'cx' || substr(replace(gen_random_uuid()::text, '-', ''), 1, 12);
-    insert into public.docs (col, id, data) values ('competitors', cid, (x - 'status') || jsonb_build_object('stage', 'eligibility',
+    ncid := 'cx' || substr(replace(gen_random_uuid()::text, '-', ''), 1, 12);
+    insert into public.docs (col, id, data) values ('competitors', ncid, (x - 'status') || jsonb_build_object('stage', 'eligibility',
       'ref', right(ph, 4), 'source', 'expert_req', 'nomBy', coalesce(q.data->>'byName', ''), 'nomAt', left(coalesce(q.data->>'at', public.now_riyadh()), 10), 'saudi', true));
-    update public.docs set data = q.data || jsonb_build_object('st', 'approved', 'cid', cid, 'data', jsonb_build_object('nameAr', x->>'nameAr'),
+    update public.docs set data = q.data || jsonb_build_object('st', 'approved', 'cid', ncid, 'data', jsonb_build_object('nameAr', x->>'nameAr'),
       'decidedAt', public.now_iso(), 'decidedBy', 'round 67 (auto)') where col = 'flow' and id = q.id;
   end loop;
 end $r67_3$;
