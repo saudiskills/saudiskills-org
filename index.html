@@ -2810,12 +2810,15 @@ function pXStages() {
   ${tab === 'ws' ? xsWS(n) : tab === 'kt' ? xsKT(n) + exInvBar(n, 'kt') : tab === 'pr' ? xsPR(n) + exInvBar(n, 'pr') : tab === 'nom' ? xsNom(n) : xsElig(n)}`;
 }
 /* أ. الأهلية */
+/* over the age limit of the skill (WorldSkills 2028): shown in red only */
+const ageOver = c => !!(c && +c.birthYear && !isJrSk(c.skill) && !japanOk(c));
+const ageOverTxt = () => tx('تجاوز العمر، لا يمكنه المشاركة', 'Over the age limit, cannot take part');
 function xsElig(n) {
   const L2 = compsAt(n, 'eligibility').filter(activeC);
   if (!L2.length) return emptyBox(tx('لا توجد طلبات تنتظر قرار الأهلية', 'No applications awaiting eligibility check'), '');
   return `<div class="card"><div class="wk-h"><p style="margin:0">${tx('نتيجة التحقق الآلي من شروط التسجيل أمام كل طلب. اقبل أو استبعد، أو اعتمد النتيجة الآلية للكل.', 'The automatic check result is shown for each application.')}</p><button class="btn" onclick="flowEligibility('${n}')">${tx('اعتماد النتيجة الآلية للكل', 'Apply the automatic result to all')}</button></div>
   <div class="tbl-wrap" style="margin-top:12px"><table class="bq-tbl"><thead><tr><th>${tx('المتسابق', 'Competitor')}</th><th>${tx('التحقق الآلي', 'Automatic check')}</th><th></th></tr></thead><tbody>
-  ${L2.map(c => { const iss = eligibility(c); return `<tr><td><b>${esc(c.nameAr)}</b><div class="stat-l">${esc(c.institution || '')}</div></td><td>${iss.length ? `<span style="color:var(--red);font-size:13.5px">${esc(iss.join(' '))}</span>` : `<span class="badge b-green">${tx('مستوفٍ للشروط', 'Meets the requirements')}</span>`}</td>
+  ${L2.map(c => { const iss = eligibility(c); return `<tr><td><b>${esc(c.nameAr)}</b><div class="stat-l">${esc(c.institution || '')}</div></td><td>${ageOver(c) ? `<span style="color:var(--red);font-size:13.5px"><b>${esc(c.birthYear)}</b><br>${ageOverTxt()}${c.saudi ? '' : `<br>${esc(iss[0])}`}</span>` : iss.length ? `<span style="color:var(--red);font-size:13.5px">${esc(iss.join(' '))}</span>` : `<span class="badge b-green">${tx('مستوفٍ للشروط', 'Meets the requirements')}</span>`}</td>
     <td style="white-space:nowrap"><button class="btn sm" onclick="elDecide('${c.id}',true)">${tx('قبول', 'Accept')}</button> <button class="btn sec sm" onclick="elDecide('${c.id}',false)">${tx('استبعاد', 'Exclude')}</button></td></tr>`; }).join('')}</tbody></table></div></div>`;
 }
 async function elDecide(id, ok) {

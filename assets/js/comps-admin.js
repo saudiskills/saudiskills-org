@@ -82,7 +82,7 @@
     return `<div class="cp-it"><div class="cp-tr"><span style="display:flex;flex-direction:column;gap:3px;min-width:0"><b style="font-size:14px">${esc(c.nameAr || dn(c))}</b>${c.status === 'past' ? `<span class="ex-chip ex-mut" style="align-self:flex-start">${esc(lbl(COMP_STATUS, 'past'))}</span>` : `<span class="ex-chip ex-ok" style="align-self:flex-start">${esc(stName(cur))}</span>`}</span>
       <span dir="ltr" style="text-align:end">${esc(c.phone || '—')}</span><span dir="ltr" style="text-align:end;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(c.email || '—')}</span>
       <span>${esc([regN(c.region), c.city].filter(Boolean).join(' · ') || '—')}</span><span>${esc(c.institution || '—')}</span>
-      <span>${+c.birthYear ? `${esc(c.birthYear)} <span class="stat-l">· ${a} ${tx('سنة', 'y')}</span>` : '—'}</span>
+      <span>${ageOver(c) ? `<span style="color:var(--red)"><b>${esc(c.birthYear)}</b> · ${a} ${tx('سنة', 'y')}<br><span style="font-size:12.5px">${ageOverTxt()}</span></span>` : +c.birthYear ? `${esc(c.birthYear)} <span class="stat-l">· ${a} ${tx('سنة', 'y')}</span>` : '—'}</span>
       <button type="button" class="cp-dots" aria-label="${tx('خيارات المتسابق', 'Competitor options')}" aria-expanded="${on}" onclick="cpOpt('${c.id}')">⋯</button></div>
       ${on ? `<div class="cp-acts">${acts.map(x => `<button type="button" class="btn sm sec"${x[2] ? ' style="color:var(--red)"' : ''} onclick="${x[1]}">${x[0]}</button>`).join('')}</div>` : ''}</div>`;
   }
